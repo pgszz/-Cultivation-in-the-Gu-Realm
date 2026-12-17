@@ -101,8 +101,15 @@ func run(test: CanonTests) -> void:
 		await _click(test,game.village_ui.actions.get_node("Talk_service"))
 		test.expect(game.village_ui.visible and game.village_ui.direction_buttons.size()==9,"street resident gives a nine-building directory: "+data.id)
 		var destination:=SettlementData.building(data.clan+"_spring")
+		if data.id==SettlementData.PEOPLE[0].id:
+			var profile:String=game.character_id
+			var original_pos:Vector2=game.waypoint
+			game.character_id="missing_profile"
+			await _click(test,game.village_ui.direction_buttons[destination.id])
+			game.character_id=profile
+			test.expect(game.village_ui.visible and game.village_ui.message.text.contains("保存失败") and game.waypoint==original_pos,"directory shows the save failure without replacing the old destination or closing")
 		await _click(test,game.village_ui.direction_buttons[destination.id])
-		test.expect(game.waypoint==destination.pos+Vector2(0,40) and game.waypoint_name==destination.name,"directory marks the selected building's actual door: "+data.id)
+		test.expect(game.waypoint==destination.pos+Vector2(0,40) and game.waypoint_name==destination.name and game.village_ui.message.text.contains("已标记"),"directory marks the selected building's actual door: "+data.id)
 		game.village_ui.close()
 		person.hostile=true
 		await test.key(KEY_E)

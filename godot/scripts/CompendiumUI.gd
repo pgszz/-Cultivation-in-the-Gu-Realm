@@ -3,6 +3,9 @@ extends Control
 
 ## 已接入蛊虫的图片与用养说明。
 
+signal close_requested
+
+var close_button: Button
 var player: Player
 var grid: GridContainer
 var count_label: Label
@@ -24,16 +27,16 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.04, 0.025, 0.48)
+	bg.color = Color(0.02, 0.04, 0.05, 0.72)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
 	var panel := Panel.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.add_theme_stylebox_override("panel",UIStyle.box(Color("102321"),Color("72816a")))
+	panel.add_theme_stylebox_override("panel",UIStyle.surface())
 	var arrange:=func():
-		var mx:=maxf(18,(size.x-850)/2)
-		var my:=maxf(18,(size.y-460)/2)
+		var mx:=maxf(18,(size.x-1040)/2)
+		var my:=maxf(18,(size.y-630)/2)
 		panel.offset_left=mx
 		panel.offset_right=-mx
 		panel.offset_top=my
@@ -65,10 +68,8 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(spacer)
-	var close := Button.new()
-	close.text = "关闭（K）"
-	close.pressed.connect(hide)
-	header.add_child(close)
+	close_button=UIStyle.button("关闭  K / Esc",close_requested.emit)
+	header.add_child(close_button)
 
 	var filters:=HBoxContainer.new()
 	vb.add_child(filters)
@@ -96,7 +97,9 @@ func _build_ui() -> void:
 	list_scroll=scroll
 	scroll.size_flags_horizontal = Control.SIZE_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size = Vector2(240, 0)
+	scroll.custom_minimum_size = Vector2(276, 0)
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus=true
 	body.add_child(scroll)
 	grid = GridContainer.new()
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -105,11 +108,8 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	scroll.add_child(grid)
 
-	var right := VBoxContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(right)
-	portrait=GuArt.portrait(112)
+	var right:=UIStyle.card(body)
+	portrait=GuArt.portrait(140)
 	right.add_child(portrait)
 	detail = RichTextLabel.new()
 	detail.bbcode_enabled = true
@@ -125,7 +125,8 @@ func _build_ui() -> void:
 		var g: Dictionary = GameData.GU[id]
 		var b := UIStyle.button("")
 		b.custom_minimum_size = Vector2(220, 52)
-		b.add_theme_font_size_override("font_size", 12)
+		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 14)
 		b.text = String(g["name"])
 		GuArt.decorate(b,id,38)
 		b.pressed.connect(_show_detail.bind(id))
@@ -135,7 +136,8 @@ func _build_ui() -> void:
 	var hope:=UIStyle.button("希望蛊 · 开窍消耗\n转数与稀有度未定",_show_detail.bind("hope_gu"))
 	GuArt.decorate(hope,"hope_gu",38)
 	hope.custom_minimum_size=Vector2(220,52)
-	hope.add_theme_font_size_override("font_size",12)
+	hope.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	hope.add_theme_font_size_override("font_size",14)
 	grid.add_child(hope)
 	grid.move_child(hope,0)
 	_buttons["hope_gu"]=hope
@@ -169,6 +171,7 @@ func refresh() -> void:
 
 func _apply_filter() -> void:
 	if search==null or category==null: return
+	list_scroll.scroll_vertical=0
 	var query:=search.text.strip_edges()
 	var group:=category.get_item_text(category.selected)
 	var show_hope:bool=(query=="" or "希望蛊".contains(query)) and group in ["全部","辅助"] and rank_filter.selected==0
@@ -181,6 +184,7 @@ func _apply_filter() -> void:
 		_buttons[id].visible=shown
 		if shown and first=="": first=id
 	if first=="":
+		portrait.hide()
 		portrait.texture=null
 		detail.text="没有匹配的蛊虫。可清空搜索或切换分类。"
 	elif selected_id=="" or not _buttons[selected_id].visible:
@@ -190,10 +194,15 @@ func _apply_filter() -> void:
 
 
 func _show_detail(id: String) -> void:
+	if selected_id!=id:
+		detail.scroll_to_line(0)
+		if _buttons.has(selected_id): UIStyle.selected(_buttons[selected_id],false)
 	selected_id = id
+	UIStyle.selected(_buttons[id],true)
+	portrait.visible=id=="hope_gu" or (player!=null and player.discovered.has(id))
 	if id=="hope_gu":
 		portrait.texture=GuArt.texture("hope_gu")
-		detail.text="[color=#d8bc7c]希望蛊 · 开窍消耗[/color]\n"+AwakeningUI.HOPE_TEXT+"\n\n[color=#d8bc7c]使用方式[/color]\n凡人到古月地下溶洞，走近月兰花海按 E，引动希望蛊。无需真元，完成开窍后成为一转初阶。\n\n资质丁/丙/乙/甲对应元海20–39%/40–59%/60–79%/80–99%。创建时随机固定；这是本版玩法分布，不是原著概率。\n\n依据：第一卷第5–7章。开窍后无法重复使用来提升资质。"
+		detail.text="[color=#d8bc7c]希望蛊 · 开窍消耗蛊[/color]\n"+AwakeningUI.HOPE_TEXT+"\n\n[color=#d8bc7c]使用方式[/color]\n凡人到古月地下溶洞，走近月兰花海按 E，引动希望蛊。无需真元，完成开窍后成为一转初阶。\n\n资质丁/丙/乙/甲对应元海20–39%/40–59%/60–79%/80–99%。创建时随机固定；这是本版玩法分布，不是原著概率。\n\n依据：第一卷第5–7章。开窍后无法重复使用来提升资质。"
 		return
 	var g: Dictionary = GameData.GU[id]
 	var discovered: Array = player.discovered if player != null else []

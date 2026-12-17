@@ -13,7 +13,14 @@ const SPECIES := {
 	"green_wolf":{"radius":23.0,"speed":88.0,"mature":1200.0,"temper":"aggressive"},
 	"iron_bear":{"radius":28.0,"speed":60.0,"mature":1500.0,"temper":"territorial"},
 }
-const HABITATS := [
+# 南境只在玩家接近各自栖息地时尝试补位，沿用原有的视野、镜头与冷却保护。
+const SOUTH_SPAWN_RANGE := 64.0 * GameData.TILE
+const SOUTH_HABITATS := [
+	{"id":"huanglong_deer","name":"黄龙江西岸鹿坪","species":"deer","tile":Vector2i(51,400),"radius":210.0,"capacity":3,"cooldown":300.0},
+	{"id":"baigu_bear","name":"白骨山南麓熊洞","species":"bear","tile":Vector2i(182,466),"radius":170.0,"capacity":2,"cooldown":480.0},
+	{"id":"sancha_wolf","name":"三叉山北麓青狼巢","species":"green_wolf","tile":Vector2i(334,378),"radius":170.0,"capacity":2,"cooldown":720.0},
+]
+static var HABITATS:Array = [
 	{"id":"bamboo_hare","name":"山林兔窝","species":"rabbit","tile":Vector2i(41,24),"radius":180.0,"capacity":4,"cooldown":180.0},
 	{"id":"east_deer","name":"东麓鹿坪","species":"deer","tile":Vector2i(90,31),"radius":210.0,"capacity":3,"cooldown":300.0},
 	{"id":"ridge_wolf","name":"高岭狼穴","species":"wolf","tile":Vector2i(123,24),"radius":180.0,"capacity":3,"cooldown":360.0},
@@ -27,12 +34,13 @@ const HABITATS := [
 	{"id":"reed_boar","name":"芦岸野猪林","species":"boar","tile":Vector2i(74,141),"radius":210.0,"capacity":3,"cooldown":300.0},
 	{"id":"east_fox","name":"东岭狐穴","species":"fox","tile":Vector2i(172,73),"radius":180.0,"capacity":2,"cooldown":300.0},
 	{"id":"deep_iron","name":"荒山铁背巢","species":"iron_bear","tile":Vector2i(205,155),"radius":210.0,"capacity":2,"cooldown":900.0},
-]
+]+SOUTH_HABITATS
 const CULTIVATION_THRESHOLDS := [180.0,480.0,900.0]
 const CULTIVATION_NAMES := ["初醒","凝息","强健","精壮"]
 const SAFE_DISTANCE := 640.0
 
 var game: Node
+var tracks: WildlifeTracks
 var slots := {}
 var actors := {}
 var fading_actors: Array[Enemy] = []
@@ -59,8 +67,11 @@ static func habitat_for(id: String) -> Dictionary:
 func setup(main: Node) -> void:
 	game=main
 	rng.randomize()
+	tracks=WildlifeTracks.new()
+	tracks.setup(main)
 
 func clear() -> void:
+	tracks.clear()
 	for actor in fading_actors:
 		if is_instance_valid(actor): actor.queue_free()
 	fading_actors.clear()
@@ -85,7 +96,7 @@ func initialize() -> void:
 	try_spawns()
 
 func is_safe_area(pos: Vector2) -> bool:
-	if game.world.zone_at(pos) in ["village","bai","xiong"]: return true
+	if game.world.surface_zone_at(pos) in ["village","bai","xiong"]: return true
 	if pos.distance_to(GameData.BONFIRE)<320: return true
 	for house in World.HOUSE_DATA:
 		if pos.distance_to(house.pos)<180: return true
@@ -97,11 +108,14 @@ func spawn_allowed(pos: Vector2, habitat: Dictionary) -> bool:
 	if not game.world.on_surface(): return false
 	if pos.distance_to(center(habitat))>float(habitat.radius): return false
 	var radius:float=SPECIES[habitat.species].radius
+	var avoid_roads:=habitat in SOUTH_HABITATS
 	# Check every covered tile: corner-only sampling can skip a narrow obstacle.
 	if game.world.collides(pos.x,pos.y,radius+3): return false
 	for y in range(floori((pos.y-radius-3)/32),floori((pos.y+radius+3)/32)+1):
 		for x in range(floori((pos.x-radius-3)/32),floori((pos.x+radius+3)/32)+1):
 			if game.world.is_solid_tile(game.world.tile_at(x,y)): return false
+			# 进巢小径也属于道路，体型边缘不能压到路面。
+			if avoid_roads and game.world.road_tiles.has(y*GameData.MAP_W+x): return false
 	if is_safe_area(pos): return false
 	if pos.distance_to(game.player.position)<maxf(SAFE_DISTANCE,game.fog.radius_world()+128): return false
 	# Check the whole window as well as fog; zooming out must never expose a spawn.
@@ -115,6 +129,7 @@ func spawn_allowed(pos: Vector2, habitat: Dictionary) -> bool:
 func try_spawns() -> void:
 	if not initialized or not game.world.on_surface(): return
 	for habitat in HABITATS:
+		if habitat in SOUTH_HABITATS and game.player.position.distance_to(center(habitat))>SOUTH_SPAWN_RANGE: continue
 		for index in int(habitat.capacity):
 			var key:String=habitat.id+":"+str(index)
 			if actors.has(key) or float(slots[key].cooldown)>0: continue
@@ -195,7 +210,7 @@ func resolve_attack(actor: Enemy) -> void:
 	for i in range(1,steps):
 		var point:Vector2=actor.position+offset*float(i)/steps
 		if game.world.collides(point.x,point.y,2): return
-	game.damage_player(actor.atk+game._rng.randf_range(0,3),actor.element)
+	game.damage_player(actor.atk+game._rng.randf_range(0,3),actor.element,offset)
 
 func animate_actor(actor: Enemy, delta: float) -> void:
 	var animation:=actor.wildlife_animation

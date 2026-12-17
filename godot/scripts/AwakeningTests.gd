@@ -77,6 +77,13 @@ func run(main: Node) -> void:
 	await test.key(KEY_Q)
 	expect(game.aperture_ui.mortal_panel.visible and not game.aperture_ui.cols.visible,"Q shows unopened guidance instead of an aperture")
 	await shot("mortal")
+	var profile:String=game.character_id
+	game.character_id="missing_profile"
+	await test.click(game.aperture_ui.awaken_button)
+	game.character_id=profile
+	expect(game.journal.visible and game.paused and game.journal.footer.text.contains("保存失败"),"failed grotto marker keeps Q open for retry and shows the save error")
+	expect(game.waypoint==Vector2.ZERO and game.waypoint_name.is_empty() and p.rank==0 and p.aperture.potential==potential,"failed guide leaves a new mortal without a false destination or aptitude change")
+	await shot("guide_retry")
 	await test.click(game.aperture_ui.awaken_button)
 	expect(not game.journal.visible and game.waypoint_name.contains("希望蛊"),"guide button marks the real grotto entrance")
 	game.open_awakening()

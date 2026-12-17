@@ -1,0 +1,37 @@
+{
+  "created": "2026-12-14",
+  "generator": "Built-in image_gen.imagegen",
+  "usage": "《蛊道修仙》首页和身体检查界面原画。",
+  "assets": [
+    {
+      "file": "moon_valley.png",
+      "dimensions": [
+        1672,
+        941
+      ],
+      "sha256": "0d0eb2952a2f2fe0eae1f452e451a09608f9266bef735bad7aa83796779773e1",
+      "usage": "《蛊道修仙》角色选择首页背景。标题、角色、操作按钮和群号由 StartScreen 独立显示。",
+      "prompt_summary": "横幅国风水墨月夜山谷。苍青群峰、竹影、云海、明月、瀑布和山寨暖灯。左侧留暗色空间供界面使用，画中无人物、文字或按钮。"
+    },
+    {
+      "file": "meridian_figure.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "44e2c495c277204ef0525fdb4294a7742d27a30b5dd4049f5c0f6e4daaf04aac",
+      "usage": "BodyDiagram 的通用正面人体图，部位坐标、引线和伤势由游戏计算。",
+      "prompt_summary": "透明背景中国风工笔插画。成年修士束发，正面直立，双臂稍向外展，穿青黑练功裤和布鞋。以细金线点缀经脉，画中无文字、标签和边框。"
+    },
+    {
+      "file": "injury_decals.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "e9ca705fad64c2489d5fea8b35e7562dd3f3ac0ff417533567fea1c2f5ecaefd",
+      "usage": "玩家身体图和场景角色共用的六格伤势贴花。InjuryArt 在运行时分格、减淡纸色边缘并生成缩略层。",
+      "prompt_summary": "透明底、三列两行的国风水彩贴花。擦痕、淤青、带毛边的青灰裂布、红色血斑、垂落血滴和交叠的麻布绷带。无人物和文字。"
+    }
+  ]
+}

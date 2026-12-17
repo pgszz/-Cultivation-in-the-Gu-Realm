@@ -20,7 +20,7 @@ func _draw() -> void:
 		return
 	for pr in game.projectiles:
 		if GameData.is_utility_gu(pr.get("gu_id","")):
-			UtilityGuEffects.draw_projectile(self,pr)
+			GuSpellArt.projectile(self,pr,game.low_quality)
 			continue
 		if pr.get("gu_id","") in ["moon_blade","moon_glow"]:
 			GuVfx.draw_moon(self,pr,game.low_quality)

@@ -6,6 +6,7 @@ extends Node2D
 const TILE := GameData.TILE
 const MW := GameData.MAP_W
 const MH := GameData.MAP_H
+const SouthWilds = preload("res://scripts/SouthWilds.gd")
 
 var map := PackedByteArray()
 var road_tiles := {}
@@ -20,6 +21,7 @@ var terrain_prefetch: Dictionary = {}
 var _terrain_visible: Array[Vector2i] = []
 var minimap_image: Image
 var destruction: DestructionSystem
+var walls:=SettlementWalls.new()
 var minimap_texture: ImageTexture
 var tile_var := PackedFloat32Array()
 var camera_pos := Vector2.ZERO
@@ -67,7 +69,7 @@ static func migrate_outdoor_position(pos: Vector2, source_version: int) -> Vecto
 			return settlement.current+(pos-settlement.old)
 	return pos
 
-const MOUNTAINS := [
+static var MOUNTAINS:Array = [
 	{"pos":Vector2(1150,1030),"size":Vector2(330,350)},
 	{"pos":Vector2(1800,620),"size":Vector2(390,410)},
 	{"pos":Vector2(2300,1370),"size":Vector2(360,380)},
@@ -112,7 +114,7 @@ const MOUNTAINS := [
 	{"pos":Vector2(6600,8800),"size":Vector2(620,650)},
 	{"pos":Vector2(4100,10100),"size":Vector2(560,600)},
 	{"pos":Vector2(1600,8800),"size":Vector2(580,620)},
-]
+]+SouthWilds.MOUNTAINS
 
 static func mountain_footprint(config: Dictionary) -> Rect2:
 	return Rect2(config.pos+Vector2(-config.size.x*0.36,-config.size.y*0.12),Vector2(config.size.x*0.72,config.size.y*0.12))
@@ -305,15 +307,24 @@ func generate() -> void:
 	_extend_frontier()
 	_extend_outer_ranges()
 	_extend_settlement_routes()
+	SouthWilds.generate(self)
 	_build_settlement_grounds()
 	_prepare_habitats()
-	_bake_textures()
+	walls.build(self)
+	# 首次生成时山体还未建立，_ready 会在分层地形就绪后统一烘焙。
+	if blocks!=null: _bake_textures()
 
 
 
+
+# 两处旧路岔口没有单独站名，从接入岔口的上一处可踏查地点开始指路。
+const SOUTH_FROM_GROVE := "沿东南山径到岔口，转西南去黄龙江西岸柳林。"
+const SOUTH_FROM_BAMBOO := "沿西南古道可到黄龙江渡口营。"
+const SOUTH_FROM_WATCH := "沿南路穿过溪谷，可到白骨山石峡口。"
+const SOUTH_FROM_BRIDGE := "沿东南山道到岔口，转南去三叉山西麓杉林。"
 
 # New named sites are sandbox geography, not asserted novel locations.
-const EXPLORATION_SITES := [
+static var EXPLORATION_SITES:Array = [
 	{"id":"bamboo_hollow","name":"东麓竹坳","pos":Vector2i(87,24),"kind":"timber","text":"竹坳内倒伏的青矛竹可收集成木料，带回商铺换取补给。"},
 	{"id":"river_ford","name":"溪谷渡口","pos":Vector2i(107,48),"kind":"lookout","text":"木桥连接两岸；北行通往高岭，南路绕过水潭。"},
 	{"id":"high_ridge","name":"远山观景台","pos":Vector2i(138,18),"kind":"lookout","text":"山岭连绵。这里适合停步辨认山路，也可以自行打坐温养。"},
@@ -336,17 +347,17 @@ const EXPLORATION_SITES := [
 	{"id":"gravel_valley","name":"东南砾谷","pos":Vector2i(266,204),"kind":"rubble","text":"溪水搬运的松散石料聚在谷底，沿岸可向西进入南泽。"},
 	{"id":"south_islet","name":"南泽芦洲","pos":Vector2i(188,212),"kind":"lookout","text":"芦洲旁的木桥连通两岸，向西沿古道返回竹林，向北可回南荒。"},
 	{"id":"trail_camp","name":"古道行脚营","pos":Vector2i(108,216),"kind":"camp","text":"古道旁设有行脚营，补给仅可领取一次，之后仍可包扎与歇脚。"},
-	{"id":"south_grove","name":"南境竹海","pos":Vector2i(36,206),"kind":"timber","text":"竹林间留有宽敞山径，枯竹可以收集；北行可回芦岸歇脚地。"},
+	{"id":"south_grove","name":"南境竹海","pos":Vector2i(36,206),"kind":"timber","text":"竹林间留有宽敞山径，枯竹可以收集；北行可回芦岸歇脚地。"+SOUTH_FROM_GROVE,"south_hint":SOUTH_FROM_GROVE},
 	{"id":"switchback_camp","name":"盘山歇脚棚","pos":Vector2i(332,52),"kind":"camp","text":"翻过云脊后的落脚处。东行沿盘山道抵达白家寨，棚下有一份行路补给。"},
 	{"id":"white_stream","name":"白溪渡口","pos":Vector2i(354,92),"kind":"lookout","text":"北路通往白家寨，南路绕过山脊下往南泽与熊家寨；两寨之间仍隔着长途山路。"},
 	{"id":"east_scree","name":"东崖石坪","pos":Vector2i(412,54),"kind":"rubble","text":"崖下散石可供拾取。西返白家寨，东南可沿鹰回岭继续游历。"},
 	{"id":"eagle_pass","name":"鹰回岭","pos":Vector2i(444,142),"kind":"lookout","text":"高岭山路在此折向南方，沿路可经杉林驿棚前往谷底。"},
 	{"id":"cedar_station","name":"杉林驿棚","pos":Vector2i(390,206),"kind":"camp","text":"白家至熊家的长路中段，可领取一次补给并包扎歇脚。"},
-	{"id":"long_bridge","name":"叠溪长桥","pos":Vector2i(344,256),"kind":"lookout","text":"桥下溪水汇入山脚。向西南经歇脚营下到熊家寨，北路回白溪。"},
+	{"id":"long_bridge","name":"叠溪长桥","pos":Vector2i(344,256),"kind":"lookout","text":"桥下溪水汇入山脚。向西南经歇脚营下到熊家寨，北路回白溪。"+SOUTH_FROM_BRIDGE,"south_hint":SOUTH_FROM_BRIDGE},
 	{"id":"foothill_camp","name":"山脚行旅营","pos":Vector2i(278,284),"kind":"camp","text":"靠近熊家寨的行旅营，可领取一份补给；西南继续下行即到寨口。"},
-	{"id":"lowland_bamboo","name":"低地竹湾","pos":Vector2i(160,292),"kind":"timber","text":"古月至熊家的南行古道穿过竹湾，可收集枯竹补充木料。"},
-	{"id":"south_watch","name":"山脚望溪台","pos":Vector2i(218,336),"kind":"lookout","text":"溪谷地势渐低，东北可返回熊家寨；向西接回低地竹湾的环路。"},
-]
+	{"id":"lowland_bamboo","name":"低地竹湾","pos":Vector2i(160,292),"kind":"timber","text":"古月至熊家的南行古道穿过竹湾，可收集枯竹补充木料。"+SOUTH_FROM_BAMBOO,"south_hint":SOUTH_FROM_BAMBOO},
+	{"id":"south_watch","name":"山脚望溪台","pos":Vector2i(218,336),"kind":"lookout","text":"溪谷地势渐低，东北可返回熊家寨；向西接回低地竹湾的环路。"+SOUTH_FROM_WATCH,"south_hint":SOUTH_FROM_WATCH},
+]+SouthWilds.SITES
 
 func _extend_frontier() -> void:
 	# Separate seed and coordinates preserve every tile of the previous interior.
@@ -441,13 +452,14 @@ func _extend_outer_ranges() -> void:
 
 func _extend_settlement_routes() -> void:
 	_rng.seed=20261121
-	for y in MH:
+	# 旧区保留原来的随机数消耗顺序。扩图只增行，不改变旧档的格索引。
+	for y in 360:
 		for x in MW:
 			if x>=320 or y>=240: tile_var[_idx(x,y)]=_rng.randf()
 	for y in range(1,240): map[_idx(319,y)]=GameData.T_GRASS
 	for x in range(1,320): map[_idx(x,239)]=GameData.T_GRASS
 	for i in 2100:
-		var q:=Vector2i(_rng.randi_range(4,MW-5),_rng.randi_range(4,MH-5))
+		var q:=Vector2i(_rng.randi_range(4,MW-5),_rng.randi_range(4,360-5))
 		if q.x<323 and q.y<243: continue
 		for j in _rng.randi_range(4,10):
 			var p:=q+Vector2i(_rng.randi_range(-2,2),_rng.randi_range(-2,2))
@@ -478,7 +490,7 @@ func _extend_settlement_routes() -> void:
 	]
 	for route in routes:
 		for i in range(route.size()-1): _carve_road(route[i],route[i+1])
-	for site in EXPLORATION_SITES.slice(23):
+	for site in EXPLORATION_SITES.slice(23,32):
 		for dy in range(-2,3):
 			for dx in range(-2,3):
 				var p:Vector2i=site.pos+Vector2i(dx,dy)
@@ -663,10 +675,9 @@ func collides(x: float, y: float, radius: float, allow_water: bool = false) -> b
 			if not blocks.valid(cell,layer): return true
 			if blocks.solid(cell,layer) and not (allow_water and blocks.kind_at(cell,layer)==2): return true
 		return false
+	if walls.blocks(Vector2(x,y),radius): return true
 	for h in HOUSE_DATA:
-		if destruction.broken("house:"+h.id): continue
-		var hp: Vector2 = h.pos
-		if Rect2(hp+Vector2(-54,-40),Vector2(108,40)).grow(radius).has_point(Vector2(x,y)):
+		if destruction.structure_blocks("house:"+h.id,Rect2(h.pos+Vector2(-54,-40),Vector2(108,40)),Vector2(x,y),radius):
 			return true
 	for i in 5:
 		var px := x
@@ -694,10 +705,14 @@ func move_body(body: Node2D, dx: float, dy: float, radius: float) -> void:
 	var steps:=maxi(1,ceili(maxf(absf(dx),absf(dy))/maxf(4.0,radius*0.5)))
 	var step:=Vector2(dx,dy)/steps
 	for i in steps:
-		if not collides(body.position.x + step.x, body.position.y, radius, body is Player):
+		if step.x!=0 and can_step(body,body.position+Vector2(step.x,0),radius):
 			body.position.x += step.x
-		if not collides(body.position.x, body.position.y + step.y, radius, body is Player):
+		if step.y!=0 and can_step(body,body.position+Vector2(0,step.y),radius):
 			body.position.y += step.y
+
+func can_step(body: Node2D, to: Vector2, radius: float) -> bool:
+	if on_surface() and not blocks.can_cross(TerrainLayers.cell_at(body.position),TerrainLayers.cell_at(to)): return false
+	return not collides(to.x,to.y,radius,body is Player)
 
 func water_at(pos: Vector2) -> bool:
 	if shang!=null and shang.active: return false
@@ -727,12 +742,13 @@ func attack_obstacle(pos: Vector2, attack_height: int = 0, radius: float = 0) ->
 		for id in HouseInterior.FIXTURES:
 			var full_id:String="interior:"+interior.house_id+":"+id
 			if not destruction.objects.has(full_id) or destruction.broken(full_id): continue
-			if Rect2(destruction.objects[full_id].rect).grow(radius).has_point(pos): return {"id":full_id,"pos":pos,"block":false}
+			if destruction.structure_blocks(full_id,destruction.objects[full_id].rect,pos,radius): return {"id":full_id,"pos":pos,"block":false}
 		return {}
 	if layer==0:
+		if walls.blocks(pos,radius): return {"id":"settlement_wall","pos":pos,"block":false}
 		for house in HOUSE_DATA:
 			var id:String="house:"+house.id
-			if not destruction.broken(id) and Rect2(destruction.objects[id].rect).grow(radius).has_point(pos): return {"id":id,"pos":pos,"block":false}
+			if destruction.structure_blocks(id,destruction.objects[id].rect,pos,radius): return {"id":id,"pos":pos,"block":false}
 	for offset in [Vector2.ZERO,Vector2(-radius,-radius),Vector2(radius,-radius),Vector2(-radius,radius),Vector2(radius,radius)]:
 		var cell:=TerrainLayers.cell_at(pos+offset)
 		if not blocks.valid(cell,layer): return {"id":"boundary","pos":pos,"block":false}
@@ -740,7 +756,10 @@ func attack_obstacle(pos: Vector2, attack_height: int = 0, radius: float = 0) ->
 		if layer==0:
 			var tile_id:="tile:%d:%d"%[cell.x,cell.y]
 			if destruction.objects.has(tile_id) and not destruction.broken(tile_id): return {"id":tile_id,"pos":pos,"block":false}
-			if blocks.height_at(cell)>attack_height: return {"id":blocks.key(cell,0,blocks.height_at(cell)),"cell":cell,"pos":pos,"block":true}
+			var h:=blocks.walk_height(cell)
+			if h>maxi(attack_height,0):
+				var lateral:=attack_height<=0
+				return {"id":blocks.key(cell,0,1 if lateral else h),"cell":cell,"pos":pos,"block":true,"lateral":lateral}
 	if layer==0:
 		for id in ["bonfire","furnace"]:
 			if destruction.objects.has(id) and not destruction.broken(id) and Rect2(destruction.objects[id].rect).grow(radius).has_point(pos): return {"id":id,"pos":pos,"block":false}
@@ -748,7 +767,7 @@ func attack_obstacle(pos: Vector2, attack_height: int = 0, radius: float = 0) ->
 
 func attack_trace(from: Vector2, to: Vector2, radius: float = 0) -> Dictionary:
 	var steps:=maxi(1,ceili(from.distance_to(to)/4.0))
-	var height:=blocks.height_at(TerrainLayers.cell_at(from)) if on_surface() else 0
+	var height:=blocks.walk_height(TerrainLayers.cell_at(from)) if on_surface() else 0
 	for i in range(1,steps+1):
 		var point:=from.lerp(to,float(i)/steps)
 		var obstacle:=attack_obstacle(point,height,radius)
@@ -774,7 +793,7 @@ func aimed_block(from: Vector2, target: Vector2, reach: float = 80) -> Dictionar
 	var end:=from+delta.limit_length(reach)
 	var obstacle:=attack_trace(from,end)
 	if not obstacle.is_empty():
-		return blocks.info(obstacle.cell,layer) if obstacle.block else {}
+		return blocks.info(obstacle.cell,layer,obstacle.get("lateral",false)) if obstacle.block else {}
 	return blocks.info(TerrainLayers.cell_at(end),layer)
 
 func safe_position(pos: Vector2, allow_water: bool = false) -> Vector2:
@@ -809,6 +828,8 @@ func _draw() -> void:
 
 	_draw_stations(tsec)
 	if blocks!=null: blocks.draw(self,Rect2(camera_pos,view_size),0)
+	if camera_pos.y+view_size.y>=SouthWilds.START_Y*TILE:
+		preload("res://scripts/SouthWildsArt.gd").draw(self,Rect2(camera_pos,view_size))
 	environment.draw(self,get_parent(),Rect2(camera_pos,view_size))
 
 
@@ -837,19 +858,34 @@ func _bake_textures() -> void:
 			surface.convert(Image.FORMAT_RGBA8)
 			surface.resize(256,256,Image.INTERPOLATE_LANCZOS)
 			ground_tiles[6+i]=surface
+	var mini := Image.create(MW, MH, false, Image.FORMAT_RGBA8)
+	for y in MH: _paint_minimap_row(mini,y)
+	_publish_minimap(mini)
+	print("WORLD minimap ms=%d; terrain cache limit=%d" % [Time.get_ticks_msec()-t0,MAX_TERRAIN_CHUNKS])
+
+func bake_loaded_map() -> void:
+	# 进档时保留完整旧图，分帧绘制后一次替换，避免显示半张地图。
+	var mini:=Image.create(MW,MH,false,Image.FORMAT_RGBA8)
+	var until:=Time.get_ticks_usec()+10000
+	for y in MH:
+		_paint_minimap_row(mini,y)
+		if Time.get_ticks_usec()>=until:
+			await get_tree().process_frame
+			until=Time.get_ticks_usec()+10000
+	_publish_minimap(mini)
+
+func _paint_minimap_row(mini:Image,y:int) -> void:
+	for x in MW: mini.set_pixel(x,y,_minimap_color(x,y))
+
+func _publish_minimap(mini:Image) -> void:
 	terrain_chunks.clear()
 	terrain_prefetch.clear()
 	_terrain_visible.clear()
 	dirty_chunks.clear()
 	minimap_dirty=false
-	var mini := Image.create(MW, MH, false, Image.FORMAT_RGBA8)
-	for y in MH:
-		for x in MW:
-			mini.set_pixel(x, y, _minimap_color(x, y))
 	minimap_image=mini
 	minimap_texture = ImageTexture.create_from_image(mini)
 	queue_redraw()
-	print("WORLD minimap ms=%d; terrain cache limit=%d" % [Time.get_ticks_msec()-t0,MAX_TERRAIN_CHUNKS])
 
 func _ensure_terrain(view: Rect2) -> Array[Vector2i]:
 	var visible_keys:Array[Vector2i]=[]
@@ -959,7 +995,9 @@ func _paint_tile(image: Image, x: int, y: int, origin: Vector2i = Vector2i.ZERO)
 	var cell:=Rect2i((x%8)*TILE,(y%8)*TILE,TILE,TILE)
 	image.blit_rect(ground_tiles[9],cell,p)
 	var base:=_natural_ground_material(x,y)
-	if base!=9:
+	if y>=SouthWilds.START_Y and (absi(x-160)<=10 or absi(x-320)<=10):
+		_paint_south_foothill(image,p,cell,x,y)
+	elif base!=9:
 		var base_edges:=0
 		for i in 4:
 			var side:Vector2i=[Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN][i]
@@ -997,14 +1035,39 @@ func _paint_tile(image: Image, x: int, y: int, origin: Vector2i = Vector2i.ZERO)
 		_image_circle(image,p.x+22,p.y+23,2,Color("bda9d0"))
 
 
+# 两侧山脚仅混合底纹。分区、道路、物件和可破坏山体仍用原坐标。
+static func _foothill_edge(border:int,row:float) -> float:
+	var phase:=row+border*0.37
+	return border+3.2*sin(phase*0.19)+1.6*sin(phase*0.47)+0.48*cos(phase*1.32)
+
+func _paint_south_foothill(image:Image,p:Vector2i,cell:Rect2i,x:int,y:int) -> void:
+	var border:=160 if x<240 else 320
+	var west:Image=ground_tiles[11 if border==160 else 12]
+	var east:Image=ground_tiles[12 if border==160 else 10]
+	var edge:=_foothill_edge(border,y+0.5)
+	if absf(x+0.5-edge)>6.0:
+		image.blit_rect(west if x<edge else east,cell,p)
+		return
+	# 用世界像素连续取样。只在过渡带烘焙时计算，切换地块不会重置纹理。
+	for dy in TILE:
+		var rim:=_foothill_edge(border,y+(dy+0.5)/TILE)
+		var sy:=cell.position.y+dy
+		for dx in TILE:
+			var sx:=cell.position.x+dx
+			var a:=west.get_pixel(sx,sy)
+			var b:=east.get_pixel(sx,sy)
+			var offset:=x+(dx+0.5)/TILE-rim
+			var grain:=(b.g-a.g)*1.7
+			image.set_pixel(p.x+dx,p.y+dy,a.lerp(b,smoothstep(-3.4,3.4,offset+grain)))
+
 func _natural_ground_material(x: int, y: int) -> int:
 	# Surface art only; geology, walkability and the saved map remain authoritative.
 	for side in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 		if tile_at(x+side.x,y+side.y)==GameData.T_WATER: return 12
 	var zone:=zone_at(Vector2(x*TILE,y*TILE))
-	if zone in ["marsh","southern_marsh","valley"]: return 11
-	if zone in ["forest","south_forest","east_frontier"]: return 10
-	if zone in ["rock","ridge","outer_ridge","cloud_range"]: return 12
+	if zone in ["marsh","southern_marsh","valley",SouthWilds.RIVER]: return 11
+	if zone in ["forest","south_forest","east_frontier",SouthWilds.RIDGES]: return 10
+	if zone in ["rock","ridge","outer_ridge","cloud_range",SouthWilds.GORGE]: return 12
 	return 9
 
 
@@ -1042,7 +1105,18 @@ func _image_circle(image: Image, cx: int, cy: int, r: int, col: Color) -> void:
 
 
 func _minimap_color(x: int, y: int) -> Color:
+	if walls.cells.has(Vector2i(x,y)): return Color("464d45")
 	if blocks!=null and blocks.height_at(Vector2i(x,y))!=0: return blocks.color_at(Vector2i(x,y),0)
+	if y>=SouthWilds.START_Y:
+		var idx:=_idx(x,y)
+		# 桥板、驿路与浅滩都使用泥土地块。山志和随行图按实际铺设范围着色。
+		if bridge_tiles.has(idx): return Color("ae7948")
+		if x<160 and map[idx]==GameData.T_DIRT and not road_tiles.has(idx): return Color("a99a74")
+		if map[idx] in [GameData.T_GRASS,GameData.T_FLOWER] and (absi(x-160)<=10 or absi(x-320)<=10):
+			var border:=160 if x<240 else 320
+			var blend:=smoothstep(-3.4,3.4,x+0.5-_foothill_edge(border,y+0.5))
+			return SouthWilds.minimap_color(border-1,y,map[idx]).lerp(SouthWilds.minimap_color(border,y,map[idx]),blend)
+		return SouthWilds.minimap_color(x,y,map[idx])
 	match map[_idx(x, y)]:
 		GameData.T_WATER: return Color("#448b8a")
 		GameData.T_ROCK: return Color("#3a3f3a")
@@ -1086,13 +1160,9 @@ func _draw_stations(tsec: float) -> void:
 func _draw_settlements() -> void:
 	for district in SettlementData.DISTRICTS:
 		if not Rect2(camera_pos,view_size).grow(160).intersects(district.bounds): continue
-		var gate:Vector2=district.pos+Vector2(0,768)
+		var gate:Vector2=district.pos+Vector2(16,880)
 		var color:Color=district.color
-		for x in [-76,76]:
-			draw_line(gate+Vector2(x,12),gate+Vector2(x,-84),Color("675742"),9)
-			draw_rect(Rect2(gate+Vector2(x-12,-72),Vector2(24,46)),color.darkened(0.2))
-		draw_line(gate+Vector2(-86,-84),gate+Vector2(86,-84),Color("8f7753"),13)
-		draw_string(font,gate+Vector2(-80,-96),district.name+" · 寨口",HORIZONTAL_ALIGNMENT_CENTER,160,18,color)
+		draw_string(font,gate+Vector2(-80,45),district.name+" · 南门",HORIZONTAL_ALIGNMENT_CENTER,160,18,color)
 		for offset in [Vector2(-160,160),Vector2(160,480)]:
 			var p:Vector2=district.pos+offset
 			draw_line(p,p+Vector2(0,-64),Color("6d5a40"),4)
@@ -1104,11 +1174,15 @@ func _draw_settlements() -> void:
 
 func zone_at(pos: Vector2) -> String:
 	if layer>0: return "underground_"+str(layer)
+	return surface_zone_at(pos)
+
+func surface_zone_at(pos: Vector2) -> String:
 	if Rect2(224,560,640,752).has_point(pos): return "village"
 	for district in SettlementData.DISTRICTS:
 		if district.bounds.has_point(pos): return district.id
 	var tx := int(pos.x / TILE)
 	var ty := int(pos.y / TILE)
+	if ty>=SouthWilds.START_Y: return SouthWilds.zone_at(tx,ty)
 	if ty>=240: return "foothills"
 	if tx>=320: return "outer_ridge"
 	if tx>=240: return "cloud_range"
@@ -1125,6 +1199,7 @@ func zone_at(pos: Vector2) -> String:
 
 
 func zone_name(zone: String) -> String:
+	if zone.begins_with("southland_"): return SouthWilds.zone_name(zone)
 	if zone.begins_with("underground_"): return TerrainLayers.NAMES[layer]
 	match zone:
 		"outer_ridge": return "青茅山 · 白溪远山"
@@ -1147,6 +1222,7 @@ func zone_name(zone: String) -> String:
 
 
 func zone_color(zone: String) -> Color:
+	if zone.begins_with("southland_"): return SouthWilds.zone_color(zone)
 	match zone:
 		"village": return Color("#d9c46a")
 		"forest": return Color("#6fbf73")
@@ -1160,6 +1236,7 @@ func _build_props() -> void:
 	props.name = "VillageAndForest"
 	props.y_sort_enabled = true
 	get_parent().add_child(props)
+	walls.mount(props)
 	for y in range(1,MH-1):
 		for x in range(1,MW-1):
 			var t := tile_at(x,y)
@@ -1218,16 +1295,21 @@ func _create_prop_visual(obj: Dictionary, pos: Vector2) -> void:
 	var v:float=tile_var[_idx(obj.tile.x,obj.tile.y)]
 	prop.draw_size=Vector2(42,42) if obj.kind=="rock" else (Vector2(90,128) if obj.kind=="bamboo" else (Vector2(112,96) if v>0.45 else Vector2(96,88)))
 	prop.max_hp=obj.max_hp
+	prop.wood_impact=int(destruction.wood_impacts.get(obj.id,1))
 	prop.sync_damage(obj.hp)
 	props.add_child(prop)
 	obj.visual=prop
 	active_props[obj.id]=prop
 
 
+func entrance_open(id:String) -> bool:
+	# 天然洞口外岩碎裂后仍有窄缝。保留废墟与一次性产料记录。
+	return id in ["spring_cave","flower_cave"] or not destruction.broken("house:"+id)
+
 func house_at(pos: Vector2) -> Dictionary:
 	if layer>0: return {}
 	for h in HOUSE_DATA:
-		if destruction.broken("house:"+h.id): continue
+		if not entrance_open(h.id): continue
 		if pos.distance_to(h.pos+Vector2(0,20)) < 58:
 			return h
 	return {}
@@ -1242,6 +1324,7 @@ func interaction_prompt(pos: Vector2) -> String:
 		var site:=blocks.site_at(pos,layer)
 		return "E  "+site.name if not site.is_empty() else "左键开凿 · F 查看方块 · M 分层地图"
 	var h := house_at(pos)
+	if not h.is_empty() and destruction.broken("house:"+h.id): return "E  从碎岩裂口进入"+h.name
 	if not h.is_empty(): return "E  进入%s · %s" % [h.name,h.hint]
 	for house in HOUSE_DATA:
 		if destruction.broken("house:"+house.id) and destruction.within_reach("house:"+house.id,pos,""):
@@ -1375,6 +1458,12 @@ func _register_fixtures() -> void:
 		var pos: Vector2=Vector2(lm.pos)*TILE
 		destruction.register("landmark:"+lm.type,"landmark",Rect2(pos-Vector2(20,20),Vector2(40,40)),180,2.0)
 	for house in HOUSE_DATA:
+		if not SettlementData.is_cave(house.id):
+			for y in 6:
+				for x in 10:
+					var cell:=Vector2i(x,y)
+					var corner:=HouseInterior.ORIGIN+HouseInterior.FLOOR.position+Vector2(cell)*64
+					destruction.register(HouseInterior.plank_id(house.id,cell),"plank",Rect2(corner,Vector2(64,64)),36,1,null,Vector2i(-1,-1),house.id)
 		for id in HouseInterior.FIXTURES:
 			if SettlementData.is_cave(house.id) and not id.begins_with("wall"): continue
 			var rect: Rect2=HouseInterior.FIXTURES[id]

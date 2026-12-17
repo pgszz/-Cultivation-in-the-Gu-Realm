@@ -56,6 +56,16 @@ static func status_speed(state: Dictionary) -> float:
 func person_speed(person: Npc) -> float:
 	return status_speed(person_status.get(person.resident_id,{}))
 
+func tick_distant_movement(id: String, delta: float) -> void:
+	# 仅由异场景的纪事行人调用。燃烧、中毒及其未结算伤害留给当前场景逻辑。
+	if delta<=0 or not person_status.has(id): return
+	var state:Dictionary=person_status[id]
+	for key in ["frozen","bind","slow"]:
+		if state.has(key): state[key]=maxf(0,float(state[key])-delta)
+	for value in state.values():
+		if float(value)>0: return
+	person_status.erase(id)
+
 func apply_hit(person: Npc, projectile: Dictionary) -> void:
 	if person.dead: return
 	var state:Dictionary=person_status.get(person.resident_id,{})
@@ -136,7 +146,7 @@ func survey_available(game: Node, reach: float = 850.0) -> bool:
 			if pos.distance_to(Vector2(x*32+16,y*32+16))<reach and not game.fog.explored.has(y*GameData.MAP_W+x): return true
 	return false
 
-func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
+func cast(game: Node, gu: GuVirtual, slot: int, aim_position: Vector2 = Vector2.INF) -> bool:
 	if not GameData.is_utility_gu(gu.template_id): return false
 	var p:Player=game.player
 	var sk:Dictionary=GameData.GU[gu.template_id].skill
@@ -216,10 +226,11 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 		return true
 	cooldowns[gu.template_id]=float(sk.cd)
 	p.cast_cds[slot]=float(sk.cd)
-	var aim:float=(game.get_global_mouse_position()-p.position).angle()
+	if not aim_position.is_finite(): aim_position=game.get_global_mouse_position()
+	var aim:float=(aim_position-p.position).angle()
 	p.dir=aim
 	p.cast_flash=0.3
-	p.animation.play("cast",aim,0.4)
+	p.animation.cast(gu.template_id,aim,0.4)
 	if sk.has("duration"):
 		active[kind]=sk.duplicate(true)
 		active[kind].merge({"id":gu.id,"template":gu.template_id,"left":float(sk.duration)},true)
@@ -236,7 +247,7 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 			break_veil()
 			var projectile:=sk.duplicate(true)
 			projectile["gu_id"]=gu.template_id
-			projectile["target"]=game.get_global_mouse_position()
+			projectile["target"]=aim_position
 			var count:=int(sk.get("count",1))
 			for index in count:
 				var angle:=aim+(index-(count-1)*0.5)*float(sk.get("spread",0))
@@ -273,8 +284,10 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 			p.jade_guard=false
 			p.gu_effects.guard_id=""
 			p.gu_effects.cancel(p.gu_effects.ward_id)
-	game.fx.ring(p.position.x,p.position.y-18,sk.color,8,48,0.55)
-	game.fx.burst(p.position.x,p.position.y-20,sk.color,10,55,0.5)
+	# Ranged casts already paint a directional gesture at the hand.
+	if kind!="utility_projectile":
+		game.fx.ring(p.position.x,p.position.y-18,sk.color,8,48,0.55)
+		game.fx.burst(p.position.x,p.position.y-20,sk.color,10,55,0.5)
 	game._action_message(gu.name+" · "+String(GameData.GU[gu.template_id].hint))
 	return true
 
@@ -345,38 +358,3 @@ func draw_world(canvas: CanvasItem, game: Node) -> void:
 			for i in 3: canvas.draw_line(actor.position+Vector2(-8+i*8,-8),actor.position+Vector2(-7+i*8,-22-sin(clock*8+i)*4),Color("ef9755"),2.8,true)
 		if float(state.get("poison",0))>0:
 			for i in 3: canvas.draw_circle(actor.position+Vector2(sin(clock*2+i)*12,-16-i*8),2.5,Color("a9ce68"))
-
-static func draw_projectile(canvas: CanvasItem, pr: Dictionary) -> void:
-	var col:Color=pr.color
-	var pos:Vector2=pr.pos
-	var along:Vector2=Vector2(pr.vel).normalized()
-	var across:=along.orthogonal()
-	var trail:Array=pr.get("trail",[])
-	for i in range(1,trail.size()):
-		canvas.draw_line(trail[i-1],trail[i],Color(col,0.15+float(i)/trail.size()*0.5),2,true)
-	match String(pr.gu_id):
-		"stream_gu":
-			canvas.draw_colored_polygon(PackedVector2Array([pos+along*10,pos+across*6,pos-along*12,pos-across*6]),Color(col,0.85))
-			canvas.draw_circle(pos+along*2,3,Color("e2f9ff"))
-		"ember_moth":
-			GuVfx._star(canvas,pos,9,Color(col,0.9),float(pr.life)*5)
-			canvas.draw_circle(pos,3,Color("fff0bb"))
-		"frost_midge":
-			canvas.draw_line(pos-along*16,pos+along*12,col,3,true)
-			canvas.draw_line(pos-along*7+across*5,pos+along*7,col,1.3,true)
-			canvas.draw_line(pos-along*7-across*5,pos+along*7,col,1.3,true)
-		"vine_spider":
-			canvas.draw_circle(pos,5,col)
-			canvas.draw_arc(pos,9,float(pr.life)*8,float(pr.life)*8+PI*1.5,16,Color("cfdda2"),1.5,true)
-		_:
-			var kind:String=String(pr.gu_id)
-			if kind in ["stone_pellet","burrow_grub"]:
-				GuVfx._plate(canvas,pos,Vector2(9,7),col,1)
-			elif kind in ["red_lotus_moth","thunder_pupa","thorn_seed"]:
-				GuVfx._star(canvas,pos,9,Color(col,0.9),float(pr.life)*8)
-			elif kind=="venom_gnat":
-				canvas.draw_circle(pos,5,col)
-				canvas.draw_circle(pos-along*6,3,Color(col,0.5))
-			else:
-				canvas.draw_colored_polygon(PackedVector2Array([pos+along*13,pos+across*4,pos-along*10,pos-across*4]),col)
-			canvas.draw_circle(pos,2,Color(col.lightened(0.5)))

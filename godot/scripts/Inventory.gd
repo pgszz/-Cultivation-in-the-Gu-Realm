@@ -12,6 +12,7 @@ const MAX_STACK := 99
 const SELL_PRICES := {"timber":1,"rubble":1,"rabbit_meat":1,"rabbit_skin":1,"deer_meat":2,"deer_horn":2,"wolf_meat":2,"wolf_fang":2,"bear_meat":3,"bear_gall":4,"boar_meat":2,"boar_tusk":3,"fox_pelt":3,"pheasant_meat":1,"pheasant_feather":1,"green_wolf_fur":5,"iron_back":6}
 
 const ITEM_INFO := {
+	"tide_eyes":{"name":"山道狼眼","desc":"一对狼眼。来自东南山口的狼潮，在古月寨战功榜前按 E 交验。"},
 	"boar_meat":{"name":"野猪肉","desc":"野猪猎获，可出售。零散猎获不等于豕蛊供养所需的一整头成年猪份。"},
 	"boar_tusk":{"name":"野猪獠牙","desc":"野猪猎获，可出售。"},
 	"fox_pelt":{"name":"赤狐皮","desc":"赤狐猎获，可出售。"},
@@ -35,17 +36,21 @@ const ITEM_INFO := {
 
 var items := {}  # item_id -> amount
 
-func add_item(item_id: String, amount: int = 1) -> bool:
-	if items.has(item_id):
-		items[item_id] = min(items[item_id] + amount, MAX_STACK * 10)
-	else:
-		items[item_id] = amount
+static func ordinary_item(id: String) -> bool:
+	return ITEM_INFO.has(id) or FoodSystem.GRAINS.has(id)
 
-	item_added.emit(item_id, amount)
-	return true
+func room_for(item_id: String) -> int:
+	return maxi(0,MAX_STACK*10-get_item_count(item_id))
+
+func add_item(item_id: String, amount: int = 1) -> bool:
+	var accepted:=mini(amount,room_for(item_id))
+	if accepted<=0: return false
+	items[item_id]=get_item_count(item_id)+accepted
+	item_added.emit(item_id,accepted)
+	return accepted==amount
 
 func remove_item(item_id: String, amount: int = 1) -> bool:
-	if not has_item(item_id, amount):
+	if amount<=0 or not has_item(item_id, amount):
 		return false
 
 	items[item_id] -= amount
@@ -89,6 +94,44 @@ func use_item(item_id: String, target: String = "") -> bool:
 			return true
 
 	return false
+
+func feed_and_save(game: Node, item_id: String, target_id: String) -> Dictionary:
+	var rejected:={"ok":false,"save_failed":false}
+	var food:FoodSystem=get_node_or_null("/root/Food")
+	if game==null or food==null or food.hunger_system==null: return rejected
+	var hunger:=food.hunger_system
+	var data:HungerSystem.GuHungerData=hunger.gu_data.get(target_id)
+	if data==null: return rejected
+	var old_items:=items.duplicate()
+	var old_hunger:=data.current_hunger
+	var old_starving:=data.starving_seconds
+	# use_item 同步发出四个信号。暂缓通知，避免最后一份被移除时界面提前丢失选择。
+	var inv_blocked:=is_blocking_signals()
+	var food_blocked:=food.is_blocking_signals()
+	var hunger_blocked:=hunger.is_blocking_signals()
+	set_block_signals(true)
+	food.set_block_signals(true)
+	hunger.set_block_signals(true)
+	var fed:=use_item(item_id,target_id)
+	hunger.set_block_signals(hunger_blocked)
+	food.set_block_signals(food_blocked)
+	set_block_signals(inv_blocked)
+	if not fed: return rejected
+	if not game.save_game():
+		# 原位恢复字典及其插入顺序，保留其他蛊虫、口粮登记和所有现有引用。
+		items.clear()
+		items.merge(old_items)
+		data.current_hunger=old_hunger
+		data.starving_seconds=old_starving
+		return {"ok":false,"save_failed":true}
+	# 与 FoodSystem.feed_gu 一致，food_used 携带单份标称恢复量，即使实际饱腹已封顶。
+	var gu:GuVirtual=get_node("/root/Gus").get_gu_by_id(target_id)
+	var restore:=25.0 if item_id=="jade" and gu.template_id=="white_jade" else food.calculate_restore(item_id)
+	hunger.gu_hunger_changed.emit(target_id,data.current_hunger)
+	food.food_used.emit(item_id,target_id,restore)
+	item_removed.emit(item_id,1)
+	item_used.emit(item_id)
+	return {"ok":true,"save_failed":false}
 
 func save_data() -> Dictionary:
 	return {"items": items}

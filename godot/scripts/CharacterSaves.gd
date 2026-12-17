@@ -71,17 +71,37 @@ func _lock(id: String, suffix: String, data: Dictionary) -> bool:
 func _dead_data(data: Dictionary) -> bool:
 	var profile:Dictionary=data.get("profile",{}) if data.get("profile",{}) is Dictionary else {}
 	var body:Dictionary=data.get("body",{}) if data.get("body",{}) is Dictionary else {}
-	return profile.get("status","")=="dead" or bool(body.get("dead",false)) or ((data.get("hp",1) is float or data.get("hp",1) is int) and float(data.get("hp",1))<=0)
+	return (profile.get("status") is String and profile.status=="dead") or (body.get("dead") is bool and body.dead) or (_number(data.get("hp")) and float(data.hp)<=0)
+
+func _death_locked(id: String) -> bool:
+	return session_dead.has(path_for(id)) or FileAccess.file_exists(_marker(id,".dead"))
 
 func is_dead(id: String) -> bool:
 	if not valid_id(id): return false
-	return session_dead.has(path_for(id)) or FileAccess.file_exists(_marker(id,".dead")) or _dead_data(_read(path_for(id)))
+	return _death_locked(id) or _dead_data(_read(path_for(id)))
+
+func _has_recorded_death(data: Dictionary, id: String) -> bool:
+	var population:Variant=data.get("population")
+	if not population is Dictionary or not population.get("people") is Dictionary: return false
+	var person:Variant=population.people.get(id)
+	return person is Dictionary and person.get("dead") is bool and person.dead and _number(person.get("hp")) and person.hp==0
 
 func _valid_snapshot(data: Dictionary) -> bool:
 	if data.has("shang_city") and not ShangCityData.valid_save(data.shang_city): return false
 	if data.is_empty() or not _number(data.get("version")): return false
 	if int(data.version)<4 or int(data.version)>8: return false
 	if float(data.version)!=float(int(data.version)): return false
+	if data.has("fresh") and not data.fresh is bool: return false
+	if data.has("timeline"):
+		if not MountainJourney.valid(data.timeline): return false
+		if (data.timeline.wine!="")!=bool(data.get("cave_gu_claimed",false)): return false
+		# 缺失的人物会按新角色初始化。纪事已确定的死亡必须有对应遗体，避免进场后自动存回活人。
+		if data.timeline.stage>0 and data.get("fresh",false): return false
+		for entry in data.timeline.get("incidents",[]):
+			if not _has_recorded_death(data,entry.id): return false
+		if data.timeline.duel=="clash" and not _has_recorded_death(data,MountainJourney.SHU): return false
+		if data.timeline.outcome in ["ice","quiet"] and not _has_recorded_death(data,MountainJourney.BAI): return false
+	if data.has("ren_zu_page") and not _number(data.ren_zu_page): return false
 	if int(data.version)==8:
 		if not data.get("profile") is Dictionary: return false
 		if not data.profile.get("id") is String or not data.profile.get("name") is String: return false
@@ -92,14 +112,16 @@ func _valid_snapshot(data: Dictionary) -> bool:
 		if data.has(key) and not data[key] is Dictionary: return false
 	for key in ["gus","skill_slots","captured","owned","discovered","explored","position","waypoint","world_salvaged"]:
 		if data.has(key) and not data[key] is Array: return false
-	for key in ["hp","rank","crystals","materials","play_time","day_time","social_time","map_version","map_width","camera_zoom","captures","refined","kills","npc_quest","world_layer","waypoint_layer"]:
+	for key in ["hp","rank","crystals","materials","play_time","day_time","social_time","map_version","map_width","map_height","camera_zoom","captures","refined","kills","npc_quest","world_layer","waypoint_layer"]:
 		if data.has(key) and not _number(data[key]): return false
+	for key in ["house_id","waypoint_name","vital_gu_id"]:
+		if data.has(key) and not data[key] is String: return false
 	for key in ["position","waypoint"]:
 		if data.has(key):
 			if data[key].size()!=2: return false
 			for value in data[key]:
 				if not _number(value): return false
-	for key in ["aperture","inventory","world_damage","poi_cd"]:
+	for key in ["aperture","inventory","world_damage","poi_cd","gu_shop_purchased","gu_physical","boar_cultivation"]:
 		for value in data.get(key,{}).values():
 			if not _number(value): return false
 	for key in ["owned","discovered","skill_slots","world_salvaged"]:
@@ -114,6 +136,7 @@ func _valid_snapshot(data: Dictionary) -> bool:
 			for field in ["rank","progress","level","exp","hunger","last_fed_time"]:
 				if value.has(field) and not _number(value[field]): return false
 	var body:Dictionary=data.get("body",{})
+	if body.has("dead") and not body.dead is bool: return false
 	if body.has("parts") and not body.parts is Dictionary: return false
 	for value in body.get("parts",{}).values():
 		if not value is Dictionary or not _number(value.get("hp",1)): return false
@@ -122,16 +145,25 @@ func _valid_snapshot(data: Dictionary) -> bool:
 	for key in ["hunger","npcs","commissions"]:
 		for value in data.get(key,{}).values():
 			if not value is Dictionary: return false
+	for entry in data.get("hunger",{}).values():
+		for key in ["current_hunger","starving_seconds"]:
+			if entry.has(key) and not _number(entry[key]): return false
 	var profile:Dictionary=data.get("profile",{})
 	for key in ["id","name","status","created_at","updated_at","death_at","death_reason"]:
 		if profile.has(key) and not profile[key] is String: return false
 	if profile.has("status") and profile.status not in ["alive","dead"]: return false
-	if data.has("fresh") and not data.fresh is bool: return false
 	if bool(data.get("fresh",false)) and (int(data.version)!=8 or not profile.has("name")): return false
 	return true
 
 func _number(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(float(value))
+
+func effective_rank(data:Dictionary) -> int:
+	# 选角和进场都以空窍为准。缺少空窍记录的旧蛊师仍按一转恢复。
+	var fallback:=0 if data.get("fresh") is bool and data.fresh else 1
+	var aperture:Variant=data.get("aperture")
+	if not aperture is Dictionary or not _number(aperture.get("rank")): return fallback
+	return clampi(int(aperture.rank),0,5)
 
 func entries() -> Array[Dictionary]:
 	var result:Array[Dictionary]=[]
@@ -146,13 +178,16 @@ func entries() -> Array[Dictionary]:
 		var profile:Dictionary=data.get("profile",{}) if data.get("profile",{}) is Dictionary else {}
 		var state:="alive"
 		if FileAccess.file_exists(_marker(id,".deleted")): state="deleting"
-		elif is_dead(id): state="dead"
+		elif _death_locked(id) or _dead_data(data): state="dead"
 		elif not _valid_snapshot(data) or profile.get("id",id)!=id: state="corrupt"
+		# 即使最后的快照写入失败，死亡标记仍保留了时间和原因。
+		var death:=_read(_marker(id,".dead")) if state=="dead" else {}
 		var aperture:Dictionary=data.get("aperture",{}) if data.get("aperture",{}) is Dictionary else {}
+		var rank:=effective_rank(data)
 		result.append({"id":id,"name":str(profile.get("name","旧角色" if id=="legacy" else "未命名角色")),"status":state,
-			"rank":int(data.get("rank",1)) if data.get("rank",1) is float or data.get("rank",1) is int else 1,
-			"stage":int(aperture.get("stage",0)) if _number(aperture.get("stage",0)) else 0,"play_time":float(data.get("play_time",0)) if _number(data.get("play_time",0)) else 0,
-			"updated_at":str(profile.get("updated_at",profile.get("created_at",""))),"death_reason":str(profile.get("death_reason","此次生命已经结束。")),"fresh":bool(data.get("fresh",false))})
+			"rank":rank,
+			"stage":clampi(int(aperture.stage),0,3) if rank>0 and _number(aperture.get("stage")) else 0,"play_time":float(data.get("play_time",0)) if _number(data.get("play_time",0)) else 0,
+			"updated_at":str(death.get("at",profile.get("updated_at",profile.get("created_at","")))),"death_reason":str(death.get("reason",profile.get("death_reason","此次生命已经结束。"))),"fresh":data.get("fresh") is bool and data.fresh})
 	result.sort_custom(func(a: Dictionary,b: Dictionary): return a.updated_at>b.updated_at if a.updated_at!=b.updated_at else a.id<b.id)
 	return result
 
@@ -215,10 +250,10 @@ func load_character(id: String) -> Dictionary:
 	if not valid_id(id) or FileAccess.file_exists(_marker(id,".deleted")):
 		last_error="此角色已删除或不存在。"
 		return {}
-	if is_dead(id):
+	var data:=_read(path_for(id))
+	if _death_locked(id) or _dead_data(data):
 		last_error="此角色已陨落，无法继续游历。"
 		return {}
-	var data:=_read(path_for(id))
 	if not _valid_snapshot(data) or data.get("profile",{}).get("id",id)!=id:
 		last_error="角色存档损坏或版本不受支持，无法读取。"
 		return {}
@@ -288,8 +323,11 @@ func last_selection() -> String:
 
 func import_legacy(path: String = LEGACY) -> bool:
 	last_error=""
-	if FileAccess.file_exists(path_for("legacy")) or FileAccess.file_exists(_marker("legacy",".dead")) or FileAccess.file_exists(_marker("legacy",".deleted")): return true
+	if _death_locked("legacy") or FileAccess.file_exists(_marker("legacy",".deleted")): return true
 	if not FileAccess.file_exists(path): return true
+	var existing:=FileAccess.file_exists(path_for("legacy"))
+	var previous:=_read(path_for("legacy")) if existing else {}
+	if existing and (_valid_snapshot(previous) or _dead_data(previous)): return true
 	var data:=_read(path)
 	if not _valid_snapshot(data):
 		last_error="旧存档无法读取，原文件已保留；可新建角色。"
@@ -298,6 +336,17 @@ func import_legacy(path: String = LEGACY) -> bool:
 	var now:=Time.get_datetime_string_from_system()
 	data.profile={"id":"legacy","name":"旧角色","status":"dead" if dead else "alive","created_at":now,"updated_at":now}
 	data.version=8
+	if existing:
+		# 旧导入器只改了版本和角色信息。仅修复能与原件逐字段核对的未游玩副本。
+		var profile:Variant=previous.get("profile")
+		if not profile is Dictionary or profile.get("id")!="legacy" or profile.get("status")!="alive" or profile.get("created_at")!=profile.get("updated_at"): return true
+		data.profile=profile
+		if JSON.stringify(previous)!=JSON.stringify(data): return true
+	# 补齐旧版本可省略、现版本载入前必检的字段，沿用主场景的缺省值。
+	data.merge({"hp":100.0,"aperture":{},"body":{},"inventory":{},"gus":[]})
+	if not _valid_snapshot(data):
+		last_error="旧存档无法转换，原文件已保留。"
+		return false
 	if not _write(path_for("legacy"),data): return false
 	if dead: _lock("legacy",".dead",{"id":"legacy","at":now})
 	return true

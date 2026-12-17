@@ -9,11 +9,30 @@ CHECKS={"wildlifetest":"WILDLIFETEST checked=","canontest":"CANONTEST checked=",
 SHOTS={"guwave2","gudefense","gucricket","guwave2shop","guwave2food","gucombat","wildlife","wildlifebeasts","wildlifefield","wildlifecultivate","menu","village","interior","shop","journal","character","map","occlusion","bag","body","comp","elements","fog","reaction","meditation","destruction","repair","damageinterior","aperture","worldmap","waterfall","cave","exploration","atlasfull","minimal","commissions","camp","notes","gujade","guliquor","gulight","guwhite","gublack","gushop","gutraining","refine","itemcurrency","itemtimber","itembandage"}
 
 SHOTS.update({"itemrabbit_meat","itemdeer_meat","itemwolf_meat","itembear_meat","itemboar_meat","itempheasant_meat","itempork_ration","mapzoom","mapguide","maparrival","mapexit","mapfrontier"})
+CHECKS["uilayouttest"]="UILAYOUTTEST checked="
+CHECKS["journeytest"]="JOURNEYTEST checked="
+CHECKS["pilgrimagetest"]="PILGRIMAGETEST checked="
+CHECKS["southwildstest"]="SOUTHWILDSTEST checked="
+SCENE_TESTS={
+    "gulocationsavetest":"GuLocationSaveTests.gd",
+    "southlandmarktest":"SouthLandmarkTests.gd",
+    "southapproachtest":"SouthApproachTests.gd",
+    "southcamptest":"SouthCampDirectionsTests.gd",
+    "southordertest":"SouthOrderTests.gd",
+    "southwayposttest":"SouthWaypostTests.gd",
+    "treatmentsavetest":"TreatmentSaveTests.gd",
+    "feedingsavetest":"FeedingSaveTests.gd",
+    "stonesavetest":"StoneSaveTests.gd",
+    "inventorystonetest":"InventoryStoneTests.gd",
+    "refinesavetest":"RefineSaveTests.gd",
+}
+CHECKS.update({name:f"{name.upper()} checked=" for name in SCENE_TESTS})
+CHECKS["droptest"]="DROPTEST checked="
 CHECKS["shangtest"]="SHANGTEST checked="
 CHECKS["awakeningtest"]="AWAKENINGTEST checked="
 CHECKS["adventuretest"]="ADVENTURETEST checked="
 CHECKS["terraintest"]="TERRAINTEST checked="
-SHOTS.update({"blockmountain","underground","deepcave","layermap","blockimpact"})
+SHOTS.update({"drops","blockmountain","underground","deepcave","layermap","blockimpact"})
 CHECKS["maptest"]="MAPTEST checked="
 CHECKS["villagetest"]="VILLAGETEST checked="
 CHECKS["inspecttest"]="INSPECTTEST checked="
@@ -25,6 +44,7 @@ CHECKS["appearancetest"]="APPEARANCETEST checked="
 CHECKS["canonpeopletest"]="CANONPEOPLETEST checked="
 CHECKS["controltest"]="CONTROLTEST checked="
 CHECKS["charactertest"]="CHARACTERTEST checked="
+CHECKS["librarytest"]="LIBRARYTEST checked="
 CHECKS["customizetest"]="CUSTOMIZETEST checked="
 CHECKS["statustest"]="STATUSTEST checked="
 CHECKS["guvfxtest"]="GUVFXTEST checked="
@@ -38,7 +58,7 @@ CHECKS["populationtest"]="POPULATIONTEST checked="
 CHECKS["perfscenes"]="PERF_SUMMARY "
 CHECKS["rendertest"]="RENDERTEST checked="
 SHOTS.update({"population","caravan","bandits","caravantrade","populationmotion"})
-SHOTS.add("wildlifemotion")
+SHOTS.update({"wildlifemotion","vitals","vitalswide"})
 SHOTS.update({"baivillage","xiongvillage"})
 SHOTS.update({"baidistrict","xiongdistrict","baishop","xiongclinic","villagedirections","clanspring","villagemap"})
 
@@ -73,8 +93,11 @@ def main():
     original=(project/"project.godot").read_text(encoding="utf-8")
     report=[]
     def namespace(label):
-        config=re.sub(r'^config/name=.*$',f'config/name="Gudao-QA-{run.name}-{label}"',original,flags=re.M)
-        config=config.replace("[application]","[application]\nconfig/use_custom_user_dir=false")
+        # Keep the real title in screenshots, but never inherit a player directory override.
+        config=re.sub(r'^config/(?:use_custom_user_dir|custom_user_dir_name)(?:\.[^=\n]+)?=.*\n?', '', original, flags=re.M)
+        if "[application]" not in config: raise ValueError("Cannot isolate user:// without [application]")
+        directory=f'Godot/app_userdata/Gudao-QA-{run.name}-{label}'
+        config=config.replace("[application]",f'[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="{directory}"')
         (project/"project.godot").write_text(config,encoding="utf-8")
     def execute(label,extra,expected=None):
         command=[str(args.godot),"--path",str(project),*extra]
@@ -84,8 +107,10 @@ def main():
             output=result.stdout+result.stderr
             passed=result.returncode==0 and not re.search(r"SCRIPT ERROR|(^|\n)ERROR:",output)
             if expected: passed=passed and expected in output
+            if label in ("journeytest","pilgrimagetest","southwildstest") or label in SCENE_TESTS:
+                passed=passed and bool(re.search(rf"^{label.upper()} checked=[1-9]\d* failures=\[\]$",output,re.M))
             if label=="skilltest": passed=passed and "fails=[]" in output
-            if label in ("rendertest","shangtest","awakeningtest","polishtest","featuretest","canontest","wildlifetest","maptest","terraintest","adventuretest","villagetest","wildlifeanimtest","populationtest","arttest","appearancetest","canonpeopletest","guvfxtest","utilitygutest","sixtygutest","hundredgutest","bodygutest","guupgradetest","inspecttest","socialtest","exchangetest","controltest","charactertest","characterrestart","customizetest","customizerestart","statustest"): passed=passed and "failures=[]" in output
+            if label in ("rendertest","shangtest","awakeningtest","polishtest","featuretest","canontest","uilayouttest","droptest","wildlifetest","maptest","terraintest","adventuretest","villagetest","wildlifeanimtest","populationtest","arttest","appearancetest","canonpeopletest","guvfxtest","utilitygutest","sixtygutest","hundredgutest","bodygutest","guupgradetest","inspecttest","socialtest","exchangetest","controltest","charactertest","characterrestart","librarytest","customizetest","customizerestart","statustest"): passed=passed and "failures=[]" in output
             if label in ("hosttest","animaltest"): passed=passed and "TEST none" not in output
             execution_passed=bool(passed)
             if label in ("perftest","perfscenes"):
@@ -111,8 +136,10 @@ def main():
     if execute("import",["--headless","--import"]):
         for check in args.checks:
             namespace(check)
-            extra=["--resolution",args.resolution] if check in ("rendertest","perfscenes","shangtest","awakeningtest","featuretest","perftest","canontest","wildlifetest","maptest","terraintest","adventuretest","villagetest","wildlifeanimtest","populationtest","arttest","appearancetest","canonpeopletest","guvfxtest","utilitygutest","sixtygutest","hundredgutest","bodygutest","guupgradetest","inspecttest","socialtest","exchangetest","controltest","charactertest","customizetest","statustest") else ["--headless"]
-            if check=="hunger": extra+=["res://test_hunger.tscn","--","--autotest"]
+            extra=["--resolution",args.resolution] if check in ("rendertest","perfscenes","shangtest","awakeningtest","featuretest","perftest","canontest","uilayouttest","droptest","wildlifetest","maptest","terraintest","adventuretest","villagetest","wildlifeanimtest","populationtest","arttest","appearancetest","canonpeopletest","guvfxtest","utilitygutest","sixtygutest","hundredgutest","bodygutest","guupgradetest","inspecttest","socialtest","exchangetest","controltest","charactertest","librarytest","customizetest","statustest") else ["--headless"]
+            if check in ("journeytest","pilgrimagetest","southwildstest"): extra=["--resolution",args.resolution]
+            if check in SCENE_TESTS: extra=["--resolution",args.resolution,"--script","res://scripts/"+SCENE_TESTS[check]]
+            elif check=="hunger": extra+=["res://test_hunger.tscn","--","--autotest"]
             else: extra+=["--","--"+check]
             passed=execute(check,extra,CHECKS[check])
             if check=="charactertest" and passed:

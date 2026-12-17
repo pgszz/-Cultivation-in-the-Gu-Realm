@@ -21,6 +21,7 @@ var shang_city: ShangCity
 var player: Player
 var fx: Fx
 var top: TopLayer
+var vitals: WorldVitals
 var hud: HUD
 var camera: Camera2D
 var night_rect: ColorRect
@@ -28,6 +29,7 @@ var enemies_root: Node2D
 
 var enemies: Array[Enemy] = []
 var wildlife := WildlifeSystem.new()
+var ground_drops := GroundDrops.new()
 var population := PopulationSystem.new()
 var projectiles: Array = []
 var pending_melee: Array = []
@@ -36,13 +38,16 @@ var running := false
 var paused := false
 var started := false
 var quest_done := false
+var timeline := MountainJourney.new()
+var wolf_signs := WolfSigns.new()
+var ren_zu_page := 0
 var captures := 0
 var refined := 0
 var kills := 0
 var logs: Array = []
 
 var spawn_timer := 0.0
-var day_time := 40.0
+var day_time := MountainJourney.START
 var save_t := 0.0
 var shake := 0.0
 
@@ -52,6 +57,8 @@ var death_layer: CanvasLayer
 var pause_layer: CanvasLayer
 var refine_list: VBoxContainer
 var refine_scroll: ScrollContainer
+var refine_absorb: Button
+var refine_absorb_retry:=false
 var refine_progress_bar: ProgressBar
 var refine_progress_label: Label
 var refining := false
@@ -82,6 +89,7 @@ var low_quality := false
 var fps_smooth := 60.0
 var play_time := 0.0
 var social_time := 0.0
+var bubbles := NpcBubbles.new()
 var low_fps_timer := 0.0
 var fps_cap_30 := false
 var performance_testing := false
@@ -95,6 +103,8 @@ var village_ui: VillageUI
 var npc_inspect_ui: NpcInspectUI
 var npc_sight_ui: NpcSightUI
 var _world_attack_held := false
+var _pointer_position:=Vector2.ZERO
+var _pointer_frame:=-1
 var fog: FogOfWar
 var residents: Dictionary = {}
 var zoom_level := 1.0
@@ -112,6 +122,7 @@ var waypoint := Vector2.ZERO
 var waypoint_name := ""
 var waypoint_notified := false
 var waypoint_layer := 0
+var waypoint_counter := ""
 var last_action_message := ""
 
 var _rng := RandomNumberGenerator.new()
@@ -124,6 +135,7 @@ func _run_shang_tests() -> void:
 
 func _ready() -> void:
 	get_tree().auto_accept_quit=false
+	get_window().theme=UIStyle.field_theme()
 	character_saves.import_legacy()
 	_rng.randomize()
 	y_sort_enabled = true
@@ -133,6 +145,7 @@ func _ready() -> void:
 	_build_enemies_root()
 	wildlife.setup(self)
 	population.setup(self)
+	timeline.restore(self,{})
 	_build_top()
 	_build_npc()
 	_build_camera()
@@ -143,6 +156,7 @@ func _ready() -> void:
 	shang_city=ShangCity.new()
 	shang_city.setup(self)
 	world.shang=shang_city
+	ground_drops.setup(self)
 	_build_menus()
 	_update_camera(0.0)
 	player.visible = false
@@ -150,7 +164,15 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	var args := OS.get_cmdline_user_args()
+	if "--journeytest" in args: _run_journey_tests.call_deferred()
+	if "--pilgrimagetest" in args: _run_pilgrimage_tests.call_deferred()
+	if "--southwildstest" in args: _run_southwilds_tests.call_deferred()
 	if "--startup-report" in args: _report_startup_ready.call_deferred()
+	if "--uilayouttest" in args: _run_ui_layout_tests.call_deferred()
+	if "--droptest" in args: _run_drop_tests.call_deferred()
+	for scenario in ["vitals","vitalswide"]:
+		if ("--shot"+scenario) in args: _take_polish_shot.call_deferred(scenario)
+	if "--shotdrops" in args: _take_polish_shot.call_deferred("drops")
 	if "--shangtest" in args: _run_shang_tests.call_deferred()
 	if "--guupgradetest" in args: _run_gu_upgrade_tests.call_deferred()
 	if "--adventuretest" in args: _run_adventure_tests.call_deferred()
@@ -171,6 +193,7 @@ func _ready() -> void:
 	if "--canonpeopletest" in args: _run_canon_people_tests.call_deferred()
 	if "--controltest" in args: _run_control_tests.call_deferred()
 	if "--charactertest" in args: _run_character_tests.call_deferred()
+	if "--librarytest" in args: _run_library_tests.call_deferred()
 	if "--customizetest" in args: _run_customization_tests.call_deferred()
 	if "--statustest" in args: _run_status_tests.call_deferred()
 	if "--guvfxtest" in args: _run_gu_vfx_tests.call_deferred()
@@ -289,6 +312,19 @@ func _build_enemies_root() -> void:
 
 
 func _build_top() -> void:
+	wolf_signs.setup(self)
+	WarPost.new().setup(self)
+	for foreground in [false,true]:
+		var signs:=MountainSigns.new()
+		signs.game=self
+		signs.foreground=foreground
+		signs.z_index=8 if foreground else -3
+		add_child(signs)
+		var ice:=IceField.new()
+		ice.game=self
+		ice.foreground=foreground
+		ice.z_index=9 if foreground else -2
+		add_child(ice)
 	top = TopLayer.new()
 	top.name = "TopLayer"
 	top.z_index = 11
@@ -367,6 +403,10 @@ func _build_fog() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer=1
 	add_child(layer)
+	vitals=WorldVitals.new()
+	vitals.name="WorldVitals"
+	vitals.game=self
+	layer.add_child(vitals)
 	fog=FogOfWar.new()
 	fog.game=self
 	layer.add_child(fog)
@@ -396,15 +436,16 @@ func _menu_layer(layer_index: int) -> CanvasLayer:
 	cl.layer = layer_index
 	add_child(cl)
 	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.035, 0.025, 0.94)
+	bg.color = Color(0.012, 0.046, 0.05, 0.76)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cl.add_child(bg)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.theme=get_window().theme
 	cl.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(680, 0)
-	panel.add_theme_stylebox_override("panel", UIStyle.box())
+	panel.custom_minimum_size = Vector2(680 if layer_index in [6,9] else 470, 0)
+	panel.add_theme_stylebox_override("panel", UIStyle.surface())
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 34)
@@ -439,6 +480,7 @@ func _build_ui_overlays() -> void:
 	compendium_ui = CompendiumUI.new()
 	compendium_ui.visible = false
 	compendium_ui.player = player
+	compendium_ui.close_requested.connect(func(): _toggle_ui(compendium_ui))
 	compendium_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui_layer.add_child(compendium_ui)
 	village_ui = VillageUI.new()
@@ -450,11 +492,15 @@ func _build_ui_overlays() -> void:
 	awakening_ui=AwakeningUI.new()
 	awakening_ui.game=self
 	ui_layer.add_child(awakening_ui)
+	# Each CanvasLayer starts a separate control hierarchy.
+	for overlay in [journal,settings_ui,compendium_ui,village_ui,npc_inspect_ui,awakening_ui]:
+		overlay.theme=get_window().theme
 
 
 func open_journal(page: String) -> void:
 	if not running or player.dead: return
 	if shang_city!=null and shang_city.active and page=="map":
+		compendium_ui.hide()
 		shang_city.ui.open("travel")
 		return
 	if shang_city!=null and shang_city.ui.visible: shang_city.ui.close()
@@ -480,12 +526,12 @@ func _toggle_ui(which: Control) -> void:
 		else:
 			open_journal(key)
 		return
+	if which!=compendium_ui: return
+	_world_attack_held=false
 	journal.close()
-	for ui in [settings_ui,compendium_ui]:
-		if ui != which: ui.visible = false
-	which.visible = not which.visible
-	paused = which.visible
-	if which == compendium_ui: compendium_ui.refresh()
+	compendium_ui.visible=not compendium_ui.visible
+	paused=compendium_ui.visible
+	if compendium_ui.visible: compendium_ui.refresh()
 
 
 func _make_settings_ui() -> SettingsUI:
@@ -499,12 +545,12 @@ func open_settings() -> void:
 
 
 func _build_menus() -> void:
-	# Start menu uses the actual village as its backdrop.
 	start_layer = CanvasLayer.new()
 	start_layer.layer = 5
 	add_child(start_layer)
 	start_screen = StartScreen.new()
 	start_screen.game = self
+	start_screen.theme=get_window().theme
 	start_layer.add_child(start_screen)
 	start_btn = start_screen.start_button
 	save_error_dialog=AcceptDialog.new()
@@ -524,18 +570,23 @@ func _build_menus() -> void:
 	refine_list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	refine_scroll=ScrollContainer.new()
 	refine_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	refine_scroll.follow_focus=true
 	refine_scroll.custom_minimum_size.y=60
 	rv.add_child(refine_scroll)
 	refine_scroll.add_child(refine_list)
-	refine_progress_label = _label("", 12, Color("#d8e6d2"))
+	refine_absorb=UIStyle.button("",func():
+		refine_absorb_retry=not absorb_primeval_stone() and stone_absorption_blocker().is_empty()
+		_sync_refine_absorb()
+	)
+	rv.add_child(refine_absorb)
+	refine_progress_label = _label("", 15, Color("#d8e6d2"))
 	refine_progress_label.visible = false
 	rv.add_child(refine_progress_label)
-	refine_progress_bar = ProgressBar.new()
+	refine_progress_bar = UIStyle.meter(0,100,UIStyle.JADE)
 	refine_progress_bar.custom_minimum_size = Vector2(0, 16)
 	refine_progress_bar.visible = false
 	rv.add_child(refine_progress_bar)
-	var close := Button.new()
-	close.text = "关闭（R）"
+	var close := UIStyle.button("关闭（R）")
 	close.custom_minimum_size = Vector2(0, 40)
 	close.pressed.connect(close_refine)
 	rv.add_child(close)
@@ -544,13 +595,12 @@ func _build_menus() -> void:
 	death_layer = _menu_layer(7)
 	death_layer.visible = false
 	var dv: VBoxContainer = death_layer.get_meta("vbox")
-	var dt := _label("你死了", 24, Color("#d9534f"))
+	var dt := _label("角色已陨落", 24, Color("#d9534f"))
 	dt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dv.add_child(dt)
 	death_note=_label("角色已永久陨落，不能继续读取。\n可返回角色列表查看记录、删除或新建角色。", 15, Color("#d8e6d2"))
 	dv.add_child(death_note)
-	var respawn_btn := Button.new()
-	respawn_btn.text = "返回角色选择"
+	var respawn_btn := UIStyle.button("返回角色选择")
 	respawn_btn.name = "ReturnCharacters"
 	respawn_btn.custom_minimum_size = Vector2(0, 40)
 	respawn_btn.pressed.connect(respawn)
@@ -563,17 +613,16 @@ func _build_menus() -> void:
 	var pt := _label("暂停", 24, Color("#d9c46a"))
 	pt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pv.add_child(pt)
-	var resume := Button.new()
-	resume.text = "继续"
+	var resume := UIStyle.button("继续")
 	resume.custom_minimum_size = Vector2(0, 40)
 	resume.pressed.connect(func(): toggle_pause(false))
+	UIStyle.primary(resume)
 	pv.add_child(resume)
 	var settings_button:=UIStyle.button("设置",open_settings)
 	settings_button.name="SettingsButton"
 	settings_button.custom_minimum_size.y=40
 	pv.add_child(settings_button)
-	var reset := Button.new()
-	reset.text = "保存并返回角色选择"
+	var reset := UIStyle.button("保存并返回角色选择")
 	reset.name = "ReturnCharacters"
 	reset.custom_minimum_size = Vector2(0, 40)
 	reset.pressed.connect(return_to_characters)
@@ -587,10 +636,10 @@ func _build_menus() -> void:
 	dlg_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dlgv.add_child(dlg_title)
 	dialogue_label = _label("", 14, Color("#d8e6d2"))
-	dialogue_label.custom_minimum_size = Vector2(560, 0)
+	dialogue_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	dialogue_label.custom_minimum_size = Vector2(540, 0)
 	dlgv.add_child(dialogue_label)
-	dialogue_btn = Button.new()
-	dialogue_btn.text = "接受委托"
+	dialogue_btn = UIStyle.button("接受委托")
 	dialogue_btn.custom_minimum_size = Vector2(0, 40)
 	dialogue_btn.pressed.connect(_on_dialogue_pressed)
 	dlgv.add_child(dialogue_btn)
@@ -599,7 +648,7 @@ func _build_menus() -> void:
 # ------------------------------------------------------------------ 开始
 
 func start_game(id: String = "") -> void:
-	if started:
+	if started or start_screen.loading.visible:
 		return
 	if id.is_empty():
 		id=start_screen.selected_id
@@ -607,28 +656,53 @@ func start_game(id: String = "") -> void:
 		if id.is_empty() and character_saves.entries().is_empty(): id=character_saves.create_character("青茅游子")
 	var data:=character_saves.load_character(id)
 	if data.is_empty():
-		start_screen.note.text=character_saves.last_error
 		start_screen.refresh()
+		start_screen.note.text=character_saves.last_error
 		return
+	_select_character(id,data)
+	if not _load_save(data): return
+	_start_play()
+
+func _select_character(id:String,data:Dictionary) -> void:
 	character_id=id
 	character_name=str(data.get("profile",{}).get("name","旧角色"))
 	character_saves.remember_selection(id)
-	if not _load_save(data): return
+
+func enter_character(id:String,data:Dictionary) -> void:
+	# 角色页已在后台校验磁盘快照。整个恢复过程保持 running=false，不推进饥饿、纪事或自动保存。
+	var loading:=start_screen.loading
+	if started or not loading.visible: return
+	_select_character(id,data)
+	await loading.stage("正在恢复人物、行囊与空窍")
+	_restore_character(data)
+	var fresh:=bool(data.get("fresh",false))
+	if not fresh:
+		await loading.stage("正在恢复山川与地貌")
+		await world.bake_loaded_map()
+	await loading.stage("正在铺设山路与商道")
+	await population.prepare_navigation()
+	await loading.stage("正在安置山中居民与生灵")
+	if not fresh: _restore_location(data,true)
+	else: population.initialize(true)
+	await loading.finish()
+	_start_play()
+
+func _start_play() -> void:
 	started = true
 	running = true
 	paused = false
 	start_layer.visible = false
 	player.visible = true
-	_sync_owned_gus()
 	_spawn_initial_enemies()
 	population.initialize()
+	timeline.plan()
 	if shang_city.active: population.set_visible(false)
 	camera.position = player.position
 	last_zone = world.zone_at(player.position)
 	zone_banner_text = world.zone_name(last_zone)
 	zone_banner_time = 2.4
-	add_log("青茅山。风里有瘴气，也有蛊。", Color("#d9c46a"))
-	add_log("I 查看外部物品；Q 内视空窍；R 炼化；J 温养窍壁。" if player.aperture.is_open() else "你尚是凡人。按 Q 查看开窍指引，前往地下溶洞花海寻找希望蛊。", Color("#8fa38a"))
+	if not player.aperture.is_open():
+		add_log("按 Q 寻找开窍花海，也可直接出寨探索。", UIStyle.GOLD)
 	save_game()
 
 
@@ -651,6 +725,10 @@ func _on_dialogue_pressed() -> void:
 func _close_npc_dialogue() -> void:
 	dialogue_layer.visible = false
 	paused = false
+
+
+func _run_drop_tests() -> void:
+	await GroundDropTests.new().run(self)
 
 
 func _run_wildlife_tests() -> void:
@@ -771,26 +849,42 @@ func _animal_for_zone(zone: String) -> String:
 
 # ------------------------------------------------------------------ 输入
 
+# 一个地点只修改本次踏查和对应的领取标志或冷却。失败不能抹掉此前的踏查。
+func _settle_site(id:String, visits:Dictionary, items:Dictionary, records:Dictionary={}, value:Variant=null) -> Dictionary:
+	var known:=visits.has(id)
+	var had_record:=records.has(id)
+	var previous:Variant=records.get(id)
+	if not known: visits[id]=true
+	if value!=null: records[id]=value
+	var result:=ground_drops.save_field_collection(items)
+	if not result.ok:
+		if not known: visits.erase(id)
+		if value!=null:
+			if had_record: records[id]=previous
+			else: records.erase(id)
+		_action_message("保存失败，原有记录和物资已保留，可在原地重试。")
+	return result
+
 func _try_poi_interact() -> bool:
-	if world.layer>0: return false
+	if not world.on_surface(): return false
 	var site:=world.exploration_at(player.position)
 	if not site.is_empty():
-		visited_sites[site.id]=true
 		var message:String=site.text
+		var items:={}
 		if site.kind in ["timber","rubble"]:
 			if float(poi_cd.get(site.id,0))>0:
-				message="这附近暂时没有散落材料，约 %.0f 秒后再来。" % float(poi_cd[site.id])
+				message="这附近暂时没有散落材料，约 %d 秒后再来。" % ceili(float(poi_cd[site.id]))
 			else:
-				var amount:=3+player.utility_gu.harvest_bonus(String(site.kind))
-				get_node("/root/Inv").add_item(site.kind,amount)
-				poi_cd[site.id]=180.0
-				message="收集到 %s ×%d；可放入行囊，带回商铺出售。" % [get_node("/root/Inv").get_item_name(site.kind),amount]
-		elif site.kind=="camp":
-			save_game()
+				items[site.kind]=GroundDrops.BASE_HARVEST+player.utility_gu.harvest_bonus(String(site.kind))
+		var result:=_settle_site(site.id,visited_sites,items,poi_cd,null if items.is_empty() else 180.0)
+		if site.kind=="camp":
 			village_ui.show_camp(site)
-			return true
-		_action_message(site.name+" · "+message)
-		save_game()
+			if not result.ok: village_ui.message.text=last_action_message
+		elif result.ok:
+			if site.kind in ["timber","rubble"]:
+				if not items.is_empty(): message=String(result.receipt)
+				if site.has("south_hint"): message+=" "+site.south_hint
+			_action_message(site.name+" · "+message)
 		return true
 	var lm := world.poi_at(player.position,110.0)
 	if lm.is_empty(): return false
@@ -804,6 +898,9 @@ func _try_poi_interact() -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer_frame=Engine.get_process_frames()
+		_pointer_position=event.position
 	if awakening_ui!=null and awakening_ui.visible:
 		if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
 			awakening_ui.close()
@@ -832,7 +929,7 @@ func _input(event: InputEvent) -> void:
 			return
 	# Tab must precede the default GUI focus-navigation handler.
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_TAB:
-		if running and not player.dead and not npc_inspect_ui.visible and not village_ui.visible and not pause_layer.visible and not refine_layer.visible and not dialogue_layer.visible:
+		if running and not player.dead and not shang_city.ui.visible and not npc_inspect_ui.visible and not village_ui.visible and not pause_layer.visible and not refine_layer.visible and not dialogue_layer.visible:
 			if journal.visible: journal.close()
 			else: open_journal("character")
 			get_viewport().set_input_as_handled()
@@ -868,11 +965,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if dialogue_layer.visible:
+			if event.keycode==KEY_ESCAPE: _close_npc_dialogue()
+			get_viewport().set_input_as_handled()
+			return
 		if village_ui.visible:
 			if event.keycode == KEY_ESCAPE or (event.keycode==KEY_F and village_ui.mode in ["destruction","block"]): village_ui.close()
 			return
 		if running and not player.dead and not refine_layer.visible and not dialogue_layer.visible and not pause_layer.visible:
-			var page_keys := {KEY_C:"character",KEY_B:"body",KEY_I:"inventory",KEY_M:"map",KEY_V:"elements",KEY_Q:"aperture",KEY_TAB:"character"}
+			var page_keys := {KEY_C:"character",KEY_B:"body",KEY_I:"inventory",KEY_M:"map",KEY_V:"elements",KEY_Q:"aperture",KEY_L:"journey",KEY_P:"pilgrimage",KEY_TAB:"character"}
 			if page_keys.has(event.keycode):
 				var page: String = page_keys[event.keycode]
 				if journal.visible and (journal.active_page == page or event.keycode == KEY_TAB):
@@ -885,11 +986,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.keycode == KEY_ESCAPE: journal.close()
 				elif event.keycode == KEY_H and journal.active_page == "body": treat_part(body_ui.selected_part)
 				return
-			if settings_ui.visible or compendium_ui.visible:
-				if event.keycode in [KEY_ESCAPE,KEY_O,KEY_K]:
-					settings_ui.visible = false
-					compendium_ui.visible = false
-					paused = false
+			if compendium_ui.visible:
+				if event.keycode in [KEY_ESCAPE,KEY_K]: _toggle_ui(compendium_ui)
+				get_viewport().set_input_as_handled()
 				return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if refine_layer != null and refine_layer.visible:
@@ -917,9 +1016,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_R:
 				if _can_act():
 					open_refine()
+			KEY_G:
+				ground_drops.pick_up()
 			KEY_F:
 				if _can_act():
 					stop_meditation("")
+					if world.walls.within_reach(self):
+						world.walls.show_menu(self)
+						return
 					var block:=world.aimed_block(player.position,get_global_mouse_position(),64)
 					var nearby:=world.destruction.nearby(player.position,current_house_id if world.in_interior else "")
 					if not block.is_empty() and (world.layer>0 or block.height>0 or nearby.is_empty()): village_ui.show_block(block)
@@ -928,7 +1032,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _can_act():
 					if _try_layer_interact():
 						pass
+					elif _try_marked_person():
+						pass
+					elif timeline.tide.at_post():
+						open_journal("journey")
+						journal.pages.journey.open_board()
 					elif _try_house_interact():
+						pass
+					elif _try_marked_site():
 						pass
 					elif _try_settlement_talk():
 						pass
@@ -946,6 +1057,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _can_act() and inventory_ui != null:
 					_toggle_ui(inventory_ui)
 			KEY_O:
+				if not running and (start_screen.new_overlay.visible or start_screen.delete_overlay.visible or start_screen.appearance_editor.visible): return
 				if _can_act() or not running or pause_layer.visible:
 					open_settings()
 			KEY_K:
@@ -1005,7 +1117,7 @@ func _toggle_quality() -> void:
 func _can_act() -> bool:
 	if player.body != null and player.body.unconscious:
 		return false
-	return running and not paused and not player.dead
+	return running and not paused and not player.dead and not player.impact.active
 
 
 # ------------------------------------------------------------------ 主循环
@@ -1013,7 +1125,7 @@ func _can_act() -> bool:
 func _process(delta: float) -> void:
 	fps_smooth = lerpf(fps_smooth, float(Engine.get_frames_per_second()), 0.06)
 	if running and not player.dead:
-		play_time += delta
+		if not paused or refining: play_time += delta
 		if not performance_testing and play_time > 6.0 and not low_quality and fps_smooth < 45.0:
 			low_fps_timer += delta
 			if low_fps_timer > 2.5:
@@ -1071,12 +1183,17 @@ func _process(delta: float) -> void:
 	if world.on_surface():
 		_update_enemies(delta)
 		_update_spawn(delta)
-	population.tick(delta)
+	timeline.tick(delta)
 	shang_city.tick(delta)
-	for person in active_npcs():
+	var nearby_people:=active_npcs()
+	for person in nearby_people:
 		person.player_pos=player.position
-		person.tick(delta,self)
+		if not person is WorldPerson and person.impact.active:
+			person.impact.advance(person,self,delta)
+		else:
+			person.tick(delta,self)
 		person.social_tick(delta)
+	bubbles.tick(self,nearby_people)
 	_update_projectiles(delta)
 	_update_hazards(delta)
 	_update_meditation(delta)
@@ -1085,7 +1202,7 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_night(delta)
 
-	if world.on_surface() and Input.is_key_pressed(KEY_E):
+	if world.on_surface() and not player.impact.active and Input.is_key_pressed(KEY_E):
 		try_capture(delta)
 	else:
 		player.capture_progress = 0.0
@@ -1102,7 +1219,7 @@ func _update_target_hint() -> void:
 	target_hint = null
 	if player == null or player.dead:
 		return
-	if player.capture_target is Enemy:
+	if is_instance_valid(player.capture_target) and player.capture_target is Enemy and not player.capture_target.dead and world.attack_clear(player.position,player.capture_target.position):
 		target_hint = player.capture_target
 		return
 	var aim := (get_global_mouse_position() - player.position).angle()
@@ -1114,7 +1231,7 @@ func _update_target_hint() -> void:
 		if d > best or not fog.can_see(e.position):
 			continue
 		var da := wrapf((e.position - player.position).angle() - aim, -PI, PI)
-		if abs(da) > 1.0:
+		if abs(da) > 1.0 or not world.attack_clear(player.position,e.position):
 			continue
 		best = d
 		target_hint = e
@@ -1123,6 +1240,10 @@ func _update_target_hint() -> void:
 func _update_player(delta: float) -> void:
 	player.aperture.recover(delta)
 	_update_owned_gu(delta)
+	if player.impact.active:
+		player.impact.advance(player,self,delta)
+		update_water_state()
+		return
 	if player.body != null and player.body.unconscious:
 		return
 	var v := Vector2.ZERO
@@ -1162,20 +1283,15 @@ func _update_camera(delta: float) -> void:
 	world.player_pos = player.position
 
 
-func _update_night(delta: float) -> void:
+func _update_night(_delta: float) -> void:
 	if shang_city.active:
 		night_rect.color=Color(0,0,0,0)
 		return
 	if world.layer>0:
 		night_rect.color=Color(0.025,0.035,0.07,0.12)
 		return
-	day_time += delta
-	var t := fmod(day_time, 180.0) / 180.0
-	var alpha := 0.0
-	if t > 0.55 and t < 0.95:
-		alpha = sin((t - 0.55) / 0.4 * PI) * 0.35
-	elif t >= 0.95 or t < 0.10:
-		alpha = 0.35 * ((t - 0.95) / 0.05 if t >= 0.95 else 1.0 - t / 0.10)
+	var hour:=fposmod(day_time,MountainJourney.DAY)/MountainJourney.DAY*24.0
+	var alpha:=0.35*(1.0-smoothstep(4.0,7.0,hour)+smoothstep(17.0,20.0,hour))
 	night_rect.color = Color(0.03, 0.05, 0.11, alpha)
 
 
@@ -1186,7 +1302,7 @@ func _update_spawn(delta: float) -> void:
 # ------------------------------------------------------------------ 战斗
 
 func basic_attack(aim_position: Vector2 = Vector2.INF) -> void:
-	if player.atk_cd > 0.0 or player.dead or paused:
+	if player.atk_cd > 0.0 or player.dead or paused or player.impact.active:
 		return
 	stop_meditation("攻击打断打坐。")
 	player.body_gu.interrupt()
@@ -1218,10 +1334,12 @@ func basic_attack(aim_position: Vector2 = Vector2.INF) -> void:
 		if not person.dead and offset.length()<=64+person.radius and offset.normalized().dot(Vector2.from_angle(a))>=cos(0.85) and world.attack_clear(player.position,person.position): hit=true
 	var block:=world.aimed_block(player.position,aim,64)
 	var hits:=strike_world(player.position,64,player.melee_attack(),"none",Vector2.from_angle(a),cos(0.85))
-	if not hit and hits.is_empty() and not block.is_empty(): hit_terrain(block.cell,player.melee_attack(),Vector2.from_angle(a))
+	if not hit and hits.is_empty():
+		if world.in_interior: hit_plank(player.position+(aim-player.position).limit_length(64),player.melee_attack(),"none")
+		elif not block.is_empty(): hit_terrain(block.cell,player.melee_attack(),Vector2.from_angle(a),block.lateral)
 	if hit:
 		_play_tone(180.0, 0.08, 0.10)
-	fx.gu.emit("melee",player.position,"brute_longhorn" if player.gu_effects.brute_left>0 else "white_boar",0.2,{"angle":a,"strong":player.gu_effects.brute_left>0})
+	fx.gu.emit("melee",player.position,"brute_longhorn" if player.gu_effects.brute_left>0 else "white_boar",0.2,{"angle":a,"strong":player.gu_effects.brute_left>0,"beat":player.animation.beat})
 	if not hit:
 		fx.burst(player.position.x + cos(a) * 30.0, player.position.y + sin(a) * 30.0,
 			Color("#8a8a7a"), 2, 40.0, 0.2)
@@ -1250,13 +1368,17 @@ func damage_enemy(e: Enemy, dmg: float, el: String, varied: bool = true) -> void
 func kill_enemy(e: Enemy) -> void:
 	if e.dead: return
 	e.dead=true
+	if not e.tide_id.is_empty(): timeline.tide.player_kill(e)
 	wildlife.died(e)
-	var inv := get_node("/root/Inv")
+	var loot:={}
 	if e.is_creature():
-		for drop in e.data.get("drops",[]): inv.add_item(String(drop),1)
+		for id in e.data.get("drops",[]):
+			if Inventory.ordinary_item(id): loot[id]=int(loot.get(id,0))+1
+		if not e.tide_id.is_empty(): loot["tide_eyes"]=1
+		ground_drops.place(e.position,loot,"layer:0" if not e.tide_id.is_empty() else "")
 	kills+=1
 	fx.burst(e.position.x,e.position.y,e.color,12,120,0.4)
-	add_log("击倒%s，修行境界不因击杀而增长。" % e.display_name,UIStyle.DIM)
+	add_log("击倒%s。"%e.display_name+("掉落%s，靠近按 G 拾取。"%materials_text(loot) if not loot.is_empty() else ""),UIStyle.DIM)
 	enemies.erase(e)
 	if target_hint==e: target_hint=null
 	if player.capture_target==e: player.capture_target=null
@@ -1265,7 +1387,13 @@ func kill_enemy(e: Enemy) -> void:
 	save_game()
 
 
-func damage_player(dmg: float, element: String = "none") -> void:
+func hit_person(person: Npc, amount: float, element: String, push: Vector2) -> void:
+	var before:=person.hp
+	person.take_damage(amount,self,element)
+	person.impact.launch(person,self,push,before-person.hp,true)
+
+
+func damage_player(dmg: float, element: String = "none", push: Vector2 = Vector2.ZERO) -> void:
 	if player.dead or player.iframes > 0.0:
 		return
 	stop_meditation("受到攻击，打坐中断。")
@@ -1293,7 +1421,8 @@ func damage_player(dmg: float, element: String = "none") -> void:
 		return
 	var part_mult := 0.5 if had_shield else 1.0
 	var res: Dictionary = player.take_body_hit(dmg * part_mult, element)
-	player.hp -= max(1.0, round(dmg))
+	var hp_loss:=maxf(1.0,roundf(dmg))
+	player.hp-=hp_loss
 	player.iframes = 0.35
 	player.hurt_flash = 0.2
 	player.animation.play("hurt",player.dir,0.28)
@@ -1312,6 +1441,8 @@ func damage_player(dmg: float, element: String = "none") -> void:
 				add_log("疼痛/意识崩溃，你陷入了昏迷。", Color("#d9534f"))
 	if player.hp <= 0.0:
 		player_death()
+	else:
+		player.impact.launch(player,self,push,hp_loss)
 
 
 func player_death(reason: String = "气血耗尽") -> void:
@@ -1319,6 +1450,7 @@ func player_death(reason: String = "气血耗尽") -> void:
 		return
 	meditating=false
 	player.dead = true
+	player.impact.clear()
 	player.utility_gu.clear_active()
 	player.body_gu.clear_active()
 	fx.gu.clear(player.position)
@@ -1365,7 +1497,14 @@ func check_rank_up() -> void:
 	pass # 击杀、捕获、炼化均不增长修为。温养完成后在空窍页主动冲关。
 
 
-func cast_skill(slot: int) -> void:
+func skill_aim() -> Vector2:
+	# 同帧移动和催蛊使用窗口收到的坐标，避免操作系统光标轮询滞后。
+	if _pointer_frame==Engine.get_process_frames():
+		return get_viewport().get_canvas_transform().affine_inverse()*_pointer_position
+	return get_global_mouse_position()
+
+func cast_skill(slot: int, aim_position: Vector2 = Vector2.INF) -> void:
+	if player.impact.active: return
 	if not player.aperture.is_open():
 		_action_message("凡人尚无真元；需先借希望蛊开窍。")
 		return
@@ -1381,7 +1520,7 @@ func cast_skill(slot: int) -> void:
 	var data: Dictionary = GameData.GU[id]
 	var sk: Dictionary = data.skill.duplicate(true)
 	sk["gu_id"]=id
-	sk["target"]=get_global_mouse_position()
+	sk["target"]=aim_position if aim_position.is_finite() else skill_aim()
 	if player.cast_cds[slot]>0 or not player.body.can_cast(): return
 	if float(sk.get("dmg",0))>0: player.body_gu.interrupt()
 	if sk.kind=="boar_training":
@@ -1393,26 +1532,26 @@ func cast_skill(slot: int) -> void:
 			_action_message("养力需要真元，并在远离威胁、止血后的静处进行。")
 		else:
 			player.boar_cultivation.active_id=gu.id
-			player.animation.play("cast",player.dir,0.38)
+			player.animation.cast(id,player.dir,0.38)
 			_action_message("开始以%s改造身体；移动、攻击或受伤会停止。" % gu.name)
 		player.cast_cds[slot]=0.3
 		return
 	stop_gu_training("")
 	if sk.kind=="light_support":
 		player.light_support_id="" if player.light_support_id==gu.id else gu.id
-		if player.light_support_id!="": player.animation.play("cast",player.dir,0.32)
+		if player.light_support_id!="": player.animation.cast(id,player.dir,0.32)
 		player.cast_cds[slot]=0.3
 		_action_message("辅光已开启：催月刃时同时耗元，伤害与大小翻倍。" if player.light_support_id!="" else "已关闭辅光。")
 		return
-	if player.gu_effects.cast(self,gu,slot): return
+	if player.gu_effects.cast(self,gu,slot,sk.target): return
 	if player.body_gu.cast(self,gu,slot): return
-	if player.utility_gu.cast(self,gu,slot): return
+	if player.utility_gu.cast(self,gu,slot,sk.target): return
 	if sk.kind=="refine_essence":
 		var success:=player.aperture.refine_essence()
 		_action_message("消耗两成真元，得到半成高一小阶真元。" if success else "需要两成未精炼的一转真元；巅峰或二转真元不适用。")
 		if success:
 			player.cast_cds[slot]=0.8
-			player.animation.play("cast",player.dir,0.38)
+			player.animation.cast(id,player.dir,0.38)
 			fx.gu.emit("refine",player.position,id,1.0)
 		return
 	if sk.kind=="jade_guard":
@@ -1420,7 +1559,7 @@ func cast_skill(slot: int) -> void:
 			_action_message("真元不足以维持玉皮。")
 			return
 		player.jade_guard=not player.jade_guard
-		if player.jade_guard: player.animation.play("cast",player.dir,0.32)
+		if player.jade_guard: player.animation.cast(id,player.dir,0.32)
 		if player.jade_guard: player.gu_effects.guard_id=""
 		if player.jade_guard: player.utility_gu.active.erase("shell")
 		if player.jade_guard: player.gu_effects.cancel(player.gu_effects.ward_id)
@@ -1439,9 +1578,9 @@ func cast_skill(slot: int) -> void:
 	if float(sk.get("dmg",0))>0: player.utility_gu.break_veil()
 	player.cast_flash = 0.25
 	_play_tone(520.0, 0.10, 0.10)
-	var aim := (get_global_mouse_position() - player.position).angle()
+	var aim := (Vector2(sk.target) - player.position).angle()
 	player.dir = aim
-	player.animation.play("cast",aim,0.38)
+	player.animation.cast(id,aim,0.38)
 	if id in ["moon_blade","moon_glow"]: fx.gu.emit("moon_cast",player.position,id,0.2,{"angle":aim})
 	if sk["kind"] in ["aoe","chain","instant","dash","melee"]:
 		var reach := float(sk.get("range",120.0))
@@ -1627,10 +1766,11 @@ func _update_enemies(delta: float) -> void:
 		if e.dead:
 			enemies.remove_at(i)
 			continue
+		if not e.tide_id.is_empty(): continue # 地表以外也由纪事统一推进。
 		update_enemy(e, delta)
 
 
-func update_enemy(e: Enemy, delta: float) -> void:
+func tick_enemy_status(e: Enemy, delta: float) -> void:
 	e.player_pos=player.position
 	if not e.wildlife_slot.is_empty(): wildlife.tick_life(e,delta)
 	e.flash = max(0.0, e.flash - delta)
@@ -1653,6 +1793,9 @@ func update_enemy(e: Enemy, delta: float) -> void:
 				damage_enemy(e,poison_damage,"wood",false)
 			if k == "bleed" and _rng.randf() < delta * 2.5:
 				damage_enemy(e, 2.0, "metal")
+
+func update_enemy(e: Enemy, delta: float) -> void:
+	tick_enemy_status(e,delta)
 	if e.dead:
 		return
 	if float(e.status.get("frozen",0))>0: return
@@ -1726,7 +1869,7 @@ func _host_cast_gu(e: Enemy) -> void:
 		"aoe":
 			var rng := float(sk.get("range", 120.0))
 			if e.position.distance_to(player.position) < rng + player.radius and world.attack_clear(e.position,player.position):
-				damage_player(dmg, el)
+				damage_player(dmg,el,player.position-e.position)
 				fx.ring(player.position.x, player.position.y, sk["color"], 4.0, rng, 0.4)
 		"heal":
 			e.hp = min(e.max_hp, e.hp + float(sk.get("amount", 40.0)))
@@ -1740,7 +1883,7 @@ func _host_cast_gu(e: Enemy) -> void:
 		"reflect":
 			e.shield += 25.0
 		_:
-			damage_player(dmg * 0.6, el)
+			damage_player(dmg*0.6,el,player.position-e.position)
 			apply_status_player(el)
 
 
@@ -1757,7 +1900,7 @@ func _enemy_attack(e: Enemy) -> void:
 			{"color": GameData.el_color(e.element), "pierce": 0})
 	else:
 		if e.position.distance_to(player.position) < e.radius + player.radius + 18.0 and world.attack_clear(e.position,player.position):
-			damage_player(e.atk + _rng.randf_range(0.0, 3.0), e.element)
+			damage_player(e.atk+_rng.randf_range(0.0,3.0),e.element,player.position-e.position)
 			if e.element == "fire" or e.element == "wood":
 				apply_status_player(e.element)
 
@@ -1772,7 +1915,7 @@ func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, el: String, owner:
 		"reaction":String(sk.get("reaction","")), "terrain_damage":float(sk.get("terrain_damage",dmg)),
 		"gu_id":String(sk.get("gu_id","")), "trail":[pos],
 		"travel":0.0, "ground_range":minf(pos.distance_to(Vector2(sk.target)),vel.length()*1.2) if sk.has("target") and owner=="player" else -1.0,
-		"height":world.blocks.height_at(TerrainLayers.cell_at(pos)) if world.on_surface() else 0,
+		"height":world.blocks.walk_height(TerrainLayers.cell_at(pos)) if world.on_surface() else 0,
 	})
 
 
@@ -1806,7 +1949,7 @@ func _update_projectiles(delta: float) -> void:
 				for person in active_npcs():
 					if person.dead or person in pr.hit_set: continue
 					if pr.pos.distance_to(person.position)<person.radius+float(pr.r):
-						person.take_damage(float(pr.dmg),self,String(pr.el))
+						hit_person(person,float(pr.dmg),String(pr.el),pr.vel)
 						world.environment.react_actor(self,person,pr)
 						fx.gu.impact(pr)
 						pr.hit_set.append(person)
@@ -1833,7 +1976,7 @@ func _update_projectiles(delta: float) -> void:
 						break
 			else:
 				if not player.dead and pr["pos"].distance_to(player.position) < player.radius + pr["r"]:
-					damage_player(pr["dmg"], pr["el"])
+					damage_player(pr.dmg,pr.el,pr.vel)
 					apply_status_player(pr["el"])
 					fx.burst(pr["pos"].x, pr["pos"].y, pr["color"], 8, 110.0, 0.3)
 					pr["life"] = 0.0
@@ -1846,15 +1989,28 @@ func _update_projectiles(delta: float) -> void:
 			projectiles.remove_at(i)
 
 
+func hit_plank(point: Vector2, damage: float, element: String) -> void:
+	var id:String=world.interior.plank_at(point)
+	if id!="": strike_world(point,0,damage,element,Vector2.ZERO,-1,false,id)
+
 func projectile_terrain_hit(pr: Dictionary, obstacle: Dictionary = {}) -> void:
+	if world.in_interior and obstacle.is_empty():
+		hit_plank(pr.pos,float(pr.get("terrain_damage",pr.dmg)),String(pr.el))
+		return
+	if shang_city.active and not String(obstacle.get("id","")).begins_with("shang:"): return
 	var cell:Vector2i=obstacle.get("cell",TerrainLayers.cell_at(pr.pos))
 	if not obstacle.is_empty() and not bool(obstacle.get("block",false)) and world.destruction.objects.has(String(obstacle.id)):
-		cell=TerrainLayers.cell_at(Rect2(world.destruction.objects[String(obstacle.id)].rect).get_center())
+		var obj:Dictionary=world.destruction.objects[String(obstacle.id)]
+		var material_pos:Vector2=obj.rect.get_center()
+		if obj.kind=="house":
+			var contact:Dictionary=obj.structure.contact(obj.rect,pr.pos,18,Vector2.ZERO,-1)
+			if not contact.is_empty(): material_pos=HouseStructure.bay(obj.rect,contact.bay).get_center()
+		cell=TerrainLayers.cell_at(material_pos)
 	var bonus:=world.environment.react_cell(self,cell,pr,obstacle)
 	if not obstacle.is_empty() and not bool(obstacle.get("block",false)):
-		strike_world(pr.pos,18,float(pr.get("terrain_damage",pr.dmg))+bonus,String(pr.el),Vector2.ZERO,-1,false,String(obstacle.id))
+		strike_world(pr.pos,18,float(pr.get("terrain_damage",pr.dmg))+bonus,String(pr.el),Vector2.ZERO,-1,false,String(obstacle.id),false,pr.get("vel",Vector2.ZERO))
 	else:
-		hit_terrain(cell,float(pr.get("terrain_damage",pr.dmg))+bonus,Vector2(pr.vel).normalized())
+		hit_terrain(cell,float(pr.get("terrain_damage",pr.dmg))+bonus,Vector2(pr.vel).normalized(),obstacle.get("lateral",false),false)
 	if world.water_at(pr.pos):
 		fx.ring(pr.pos.x,pr.pos.y,Color("a5e0e5"),4,30,0.5)
 		fx.burst(pr.pos.x,pr.pos.y,Color("b4e6ec"),8,75,0.4)
@@ -1898,7 +2054,7 @@ func try_capture(delta: float) -> void:
 		if e.hp / e.max_hp > 0.35:
 			continue
 		var d2 := player.position.distance_squared_to(e.position)
-		if d2 < best:
+		if d2 < best and world.attack_clear(player.position,e.position):
 			best = d2
 			target = e
 	if target == null:
@@ -2008,13 +2164,17 @@ func _update_refine(delta: float) -> void:
 	var c: Dictionary=player.captured[refine_target]
 	var difficulty:=2.0 if c.id=="jiu_chong" else 1.0
 	var available:float=(player.aperture.essence+player.aperture.refined_essence*2.0)/player.aperture.cost_at_stage(1.0)
-	var spent:=minf(available,delta)
+	var progress:=clampf(float(c.get("progress",0)),0,100)
+	var remaining:=(100.0-progress)*difficulty
+	var spent:=minf(remaining,minf(available,delta))
 	player.aperture.spend(spent)
 	_update_owned_gu(delta)
-	c["progress"]=clampf(float(c.get("progress",0))+spent/difficulty-maxf(0,delta-spent)*0.12,0,100)
+	c["progress"]=100.0 if spent>=remaining else maxf(0,progress+spent/difficulty-(delta-spent)*0.12)
 	refine_elapsed=float(c.progress)
 	refine_progress_bar.value=refine_elapsed
-	refine_progress_label.text="磨去意志 %.1f%% · 真元 %.1f%% · 中断后意志会反抗" % [refine_elapsed,player.yuan]
+	var hint:="真元不足，意志反抗中" if spent<delta and spent<remaining else "中断后意志会反抗"
+	refine_progress_label.text="磨去意志 %.1f%% · 真元 %s · %s" % [refine_elapsed,player.aperture.amount_text(),hint]
+	_sync_refine_absorb()
 	if refine_elapsed>=100: _finish_refine()
 
 
@@ -2038,7 +2198,15 @@ func _finish_refine() -> void:
 	if i<0 or i>=player.captured.size(): return
 	var c: Dictionary=player.captured[i]
 	if float(c.get("progress",0))<100: return
-	var gu: GuVirtual=get_node("/root/Gus").add_gu(String(c.id))
+	# 磨合已经完成。只在入窍写盘成功后通知界面，避免失败时留下幽灵实例。
+	var gus:GuManager=get_node("/root/Gus")
+	var previous_active:=gus.active_gu
+	var previous_vital:=player.vital_gu_id
+	var previous_slots:=player.skill_slots.duplicate()
+	var blocked:=gus.is_blocking_signals()
+	gus.set_block_signals(true)
+	var gu:=gus.add_gu(String(c.id))
+	gus.set_block_signals(blocked)
 	if gu==null: return
 	player.captured.remove_at(i)
 	player.owned.append(gu.template_id)
@@ -2048,13 +2216,41 @@ func _finish_refine() -> void:
 			player.skill_slots[n]=gu.id
 			break
 	refined+=1
+	if not save_game():
+		gus.set_block_signals(true)
+		gus.remove_gu(gu.id)
+		gus.active_gu=previous_active
+		gus.set_block_signals(blocked)
+		player.captured.insert(i,c)
+		player.owned.pop_back()
+		player.vital_gu_id=previous_vital
+		player.skill_slots.assign(previous_slots)
+		refined-=1
+		_action_message("保存失败，蛊虫仍在行囊。重试入窍无需再耗真元。")
+		_rebuild_refine()
+		return
+	gus.gu_added.emit(gu)
+	if previous_active==null: gus.active_gu_changed.emit(gu)
 	_action_message("炼化成功，%s已收入空窍。快捷位满时仍可继续炼化。"%gu.name)
 	_rebuild_refine()
-	save_game()
 
+
+func _sync_refine_absorb() -> void:
+	var blocker:=stone_absorption_blocker()
+	refine_absorb.disabled=not blocker.is_empty()
+	if refine_absorb.disabled:
+		refine_absorb_retry=false
+		refine_absorb.text=blocker
+	elif refine_absorb_retry:
+		refine_absorb.text="保存失败，元石已保留 · 点击重试"
+	else:
+		refine_absorb.text="吸收一块元石补充真元"
 
 func _rebuild_refine() -> void:
-	refine_scroll.custom_minimum_size.y=clampf(player.captured.size()*50+44,60,300)
+	refine_absorb_retry=false
+	refine_absorb.visible=not player.captured.is_empty()
+	_sync_refine_absorb()
+	refine_scroll.custom_minimum_size.y=clampf(player.captured.size()*50,50,300)
 	for c in refine_list.get_children():
 		refine_list.remove_child(c)
 		c.queue_free()
@@ -2067,19 +2263,26 @@ func _rebuild_refine() -> void:
 		var picture:=GuArt.portrait(42)
 		picture.texture=GuArt.texture(c.id)
 		row.add_child(picture)
-		var label:=_label("%s · 未炼化 · 意志磨合 %.1f%%" % [GuProgression.title(c.id),float(c.get("progress",0))],13,UIStyle.INK)
+		var state:="正在炼化" if refining and refine_target==i else "未炼化 · 意志磨合 %.1f%%" % float(c.get("progress",0))
+		var pending:=float(c.get("progress",0))>=100.0
+		if pending: state="保存失败 · 磨合已满，重试不耗真元"
+		var label:=_label("%s · %s" % [GuProgression.title(c.id),state],13,UIStyle.INK)
 		label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.add_child(label)
-		var b:=UIStyle.button("注入真元",_refine_at.bind(i))
+		var b:=UIStyle.button("重试入窍" if pending else "注入真元",_refine_at.bind(i,c))
 		b.disabled=refining
 		row.add_child(b)
 		refine_list.add_child(row)
-	refine_list.add_child(UIStyle.button("吸收一块元石补充真元",absorb_primeval_stone))
 
 
-func _refine_at(i: int) -> void:
+func _refine_at(i: int, expected: Dictionary = {}) -> void:
 	if not player.aperture.is_open(): return
 	if refining or i<0 or i>=player.captured.size(): return
+	if not expected.is_empty() and not is_same(expected,player.captured[i]): return
+	if float(player.captured[i].get("progress",0))>=100.0:
+		refine_target=i
+		_finish_refine()
+		return
 	refining=true
 	refine_target=i
 	refine_elapsed=float(player.captured[i].get("progress",0))
@@ -2116,10 +2319,12 @@ func _snapshot() -> Dictionary:
 		"boar_cultivation":player.boar_cultivation.save_data(),
 		"gu_shop_purchased":gu_shop_purchased,
 		"wildlife":wildlife.save_data(),
+		"ground_drops":ground_drops.save_data(),
 		"population":population.save_data(),
 		"commissions":commissions.save_data(),
 		"map_version":GameData.MAP_VERSION,
 		"map_width":GameData.MAP_W,
+		"map_height":GameData.MAP_H,
 		"world_layer":world.layer,
 		"terrain_layers":world.blocks.save_data(),
 		"environment":world.environment.save_data(),
@@ -2136,6 +2341,8 @@ func _snapshot() -> Dictionary:
 		"cave_gu_claimed":cave_gu_claimed,
 		"jade_gu_purchased":jade_gu_purchased,
 		"world_damage":world.destruction.save_data(),
+		"house_sections":world.destruction.save_sections(),
+		"wood_impacts":world.destruction.wood_impacts.duplicate(),
 		"world_salvaged":world.destruction.salvaged.keys(),
 		"explored":fog.explored_on(0).keys(),
 		"camera_zoom":zoom_level,
@@ -2154,6 +2361,8 @@ func _snapshot() -> Dictionary:
 		"captures": captures,
 		"refined": refined,
 		"quest_done": quest_done,
+		"timeline":timeline.save_data(),
+		"ren_zu_page":ren_zu_page,
 		"kills": kills,
 	}
 	var inv := get_node_or_null("/root/Inv")
@@ -2166,23 +2375,38 @@ func _snapshot() -> Dictionary:
 	data["waypoint"] = [waypoint.x,waypoint.y]
 	data["waypoint_name"] = waypoint_name
 	data["waypoint_layer"] = waypoint_layer
+	if not waypoint_counter.is_empty(): data["waypoint_counter"]=waypoint_counter
+	data["map_pins"] = minimap_ui.save_pins()
 	return data
 
 
 func _load_save(snapshot: Dictionary = {}) -> bool:
 	var d:Dictionary=snapshot if not snapshot.is_empty() else character_saves.load_character(character_id)
 	if d.is_empty() or character_saves.is_dead(character_id): return false
+	_restore_character(d)
+	if not bool(d.get("fresh",false)):
+		world._bake_textures()
+		_restore_location(d)
+	return true
+
+func _restore_character(d:Dictionary) -> void:
+	clear_impacts()
 	if shang_city.active:
 		shang_city.bout=false
 		if is_instance_valid(shang_city.opponent): shang_city.opponent.queue_free()
 		shang_city.opponent=null
 		shang_city.leave(false)
 	shang_city.load_data(d.get("shang_city",{}))
+	ground_drops.load_data(d.get("ground_drops"))
+	ren_zu_page=clampi(int(d.get("ren_zu_page",0)),0,RenZuBook.CHAPTERS.size()-1)
 	player.appearance.configure(d.get("appearance",{}),character_saves.art_directory(character_id))
 	if not player.appearance.warning.is_empty(): _action_message(player.appearance.warning)
 	fx.clear_transients()
 	get_node("/root/Gus").active_gu=null
 	if bool(d.get("fresh",false)):
+		minimap_ui.load_pins([])
+		cave_gu_claimed=false
+		timeline.restore(self,{})
 		player.reset_stats_for_rank(0)
 		player.aperture.load_data(d.get("aperture",{"rank":0,"potential":44}))
 		var inv:=get_node("/root/Inv")
@@ -2197,13 +2421,13 @@ func _load_save(snapshot: Dictionary = {}) -> bool:
 		player.discovered.assign(["hope_gu"])
 		get_node("/root/Gus").owned_gus.clear()
 		get_node("/root/Hunger").gu_data.clear()
-		return true
+		return
 	play_time=maxf(0,float(d.get("play_time",0)))
 	day_time=float(d.get("day_time",40))
 	social_time=maxf(0,float(d.get("social_time",maxf(0,day_time-40))))
+	bubbles=NpcBubbles.new()
 	var source_map_version:=int(d.get("map_version",1))
-	var r := int(d.get("rank", 1))
-	player.reset_stats_for_rank(clamp(r, 0, 5))
+	player.reset_stats_for_rank(character_saves.effective_rank(d))
 	player.aperture.load_data(d.get("aperture",{}))
 	cave_gu_claimed=bool(d.get("cave_gu_claimed",false))
 	jade_gu_purchased=bool(d.get("jade_gu_purchased",false))
@@ -2239,7 +2463,7 @@ func _load_save(snapshot: Dictionary = {}) -> bool:
 	kills = int(d.get("kills", 0))
 	var inv := get_node_or_null("/root/Inv")
 	if inv != null:
-		inv.items = d.get("inventory", {})
+		inv.items = d.get("inventory", {}).duplicate()
 	var disc_raw = d.get("discovered", [])
 	for x in disc_raw:
 		player.discovered.append(String(x))
@@ -2254,13 +2478,22 @@ func _load_save(snapshot: Dictionary = {}) -> bool:
 	if gus != null:
 		hunger.gu_data.clear()
 		gus.load_data(d.get("gus",[]))
+		# 独立实例带有本命、居处和口粮身份。旧档只有模板列表时才据此补建。
+		if not gus.owned_gus.is_empty():
+			player.owned.clear()
+			for gu in gus.owned_gus: player.owned.append(gu.template_id)
+	player.skill_slots.assign(["","",""])
 	_sync_owned_gus()
 	if hunger != null and d.has("hunger"): hunger.load_data(d.hunger)
-	player.skill_slots.assign(["","",""])
-	var slots: Array=d.get("skill_slots",[])
-	for i in mini(3,slots.size()):
-		player.skill_slots[i]=String(slots[i])
-		if equipped_gu(i)==null: player.skill_slots[i]=""
+	# 只有缺少快捷位记录的旧档沿用自动分配。玩家手动留下的空位也要保留。
+	if d.has("skill_slots") or not player.aperture.is_open():
+		player.skill_slots.assign(["","",""])
+		if player.aperture.is_open():
+			var slots: Array=d.get("skill_slots",[])
+			for i in mini(3,slots.size()):
+				if player.skill_slots.has(slots[i]): continue
+				player.skill_slots[i]=String(slots[i])
+				if equipped_gu(i)==null: player.skill_slots[i]=""
 	player.vital_gu_id=String(d.get("vital_gu_id",""))
 	var mark = d.get("waypoint",[0,0])
 	clear_waypoint(false)
@@ -2268,14 +2501,22 @@ func _load_save(snapshot: Dictionary = {}) -> bool:
 		var destination:=Vector2(float(mark[0]),float(mark[1]))
 		if int(d.get("waypoint_layer",0))==0: destination=World.migrate_outdoor_position(destination,source_map_version)
 		set_waypoint(destination,String(d.get("waypoint_name","自定标记")),false,clampi(int(d.get("waypoint_layer",0)),0,2))
+		var counter:Variant=d.get("waypoint_counter","")
+		if counter is String and counter in CommissionLedger.COUNTERS and waypoint_layer==0:
+			var house:=MountainJourney.house(counter)
+			if waypoint_name==house.name and waypoint==house.pos+Vector2(0,40):
+				waypoint_counter=counter
 	world.layer=0
 	fog.set_layer(0)
-	world.destruction.load_data(d.get("world_damage",{}),d.get("world_salvaged",[]))
+	world.destruction.load_data(d.get("world_damage",{}),d.get("world_salvaged",[]),d.get("house_sections",{}),d.get("wood_impacts",{}),false)
 	world.blocks.load_data(d.get("terrain_layers",{}),d.get("world_damage",{}))
 	world.environment.load_data(d.get("environment",{}))
-	world._bake_textures()
+
+func _restore_location(d:Dictionary,navigation_ready:bool=false) -> void:
+	var source_map_version:=int(d.get("map_version",1))
 	fog.load_data(d.get("explored",[]),int(d.get("map_width",80)),source_map_version)
 	fog.load_layers(d.get("layer_explored",{}))
+	minimap_ui.load_pins(d.get("map_pins",[]))
 	visited_sites=d.get("visited_sites",{})
 	claimed_camps=d.get("claimed_camps",{})
 	commissions.load_data(d.get("commissions",{}))
@@ -2297,19 +2538,19 @@ func _load_save(snapshot: Dictionary = {}) -> bool:
 		for house in World.HOUSE_DATA:
 			if house.id!=house_id: continue
 			player.position=world.safe_outdoor_position(house.pos+Vector2(0,50))
-			if not world.destruction.broken("house:"+house_id):
+			if world.entrance_open(house_id):
 				enter_house(house)
 				if HouseInterior.BOUNDS.has_point(resume-HouseInterior.ORIGIN) and not world.collides(resume.x,resume.y,12): player.position=resume
 			break
 	else: player.position=world.safe_position(World.migrate_outdoor_position(resume,source_map_version),true)
 	wildlife.load_data(d.get("wildlife"))
-	population.load_data(d.get("population"))
+	population.load_data(d.get("population"),navigation_ready)
+	timeline.restore(self,d.get("timeline",{}),day_time if d.has("day_time") else population.day_clock/8.0)
 	var saved_layer:=clampi(int(d.get("world_layer",0)),0,2)
 	if house_id=="": change_layer(saved_layer,resume if saved_layer>0 else player.position,false)
 	if bool(d.get("shang_city",{}).get("active",false)):
 		world.layer=0
 		shang_city.enter(true,resume)
-	return true
 
 
 
@@ -2338,23 +2579,64 @@ func _use_bandage() -> void:
 	treat_part(id)
 
 
+func needs_bandage(id: String) -> bool:
+	var b:=player.body
+	if not b.parts.has(id): return false
+	var part:Dictionary=b.parts[id]
+	return b.part_bleed_rate(id)>0 or (id=="neck" and b.neck_timer>=0) or (not part.destroyed and part.hp<part.max_hp)
+
 func treat_part(id: String) -> bool:
-	if not player.body.parts.has(id): return false
+	if player.dead or player.body.dead or not player.body.parts.has(id): return false
 	var b := player.body
 	var p: Dictionary = b.parts[id]
-	if (float(p.hp)>=float(p.max_hp) or bool(p.destroyed)) and b.part_bleed_rate(id)<=0 and not (id=="neck" and b.neck_timer>=0):
+	if not needs_bandage(id):
 		_action_message("此部位无需包扎。毁损部位需要有明确再生能力的蛊术。")
 		return false
-	var inv := get_node_or_null("/root/Inv")
-	if inv.has_item("bandage"):
-		inv.remove_item("bandage",1)
-	else:
+	var inv:Inventory=get_node("/root/Inv")
+	if not inv.has_item("bandage"):
 		_action_message("需要一份绷带，可在古月药堂或商铺购买。")
 		return false
-	b.stop_bleed(id)
-	b.heal_part(id,12)
+	var old_hp:float=p.hp
+	var old_loss:=b.total_bleed_rate()
+	if not _save_treatment(id): return false
 	_action_message("已处理%s：止血，恢复可修复的部位耐久。" % p.name)
-	save_game()
+	body_ui.show_treatment(id,old_hp,old_loss)
+	return true
+
+
+# 营地、身体页和药堂共用一次写入。保存成功后才通知背包与伤势界面。
+func _save_treatment(id: String) -> bool:
+	var clinic:=id.is_empty()
+	var inv:Inventory=get_node("/root/Inv")
+	var b:=player.body
+	var wounds:=b.save_data()
+	var old_items:=inv.items.duplicate() if not clinic else {}
+	var blocked:=b.is_blocking_signals()
+	if clinic:
+		player.crystals-=2
+	else:
+		var bag_blocked:=inv.is_blocking_signals()
+		inv.set_block_signals(true)
+		var consumed:=inv.remove_item("bandage",1)
+		inv.set_block_signals(bag_blocked)
+		if not consumed: return false
+	b.set_block_signals(true)
+	b.stop_bleed(id)
+	if not clinic: b.heal_part(id,12)
+	var saved:=save_game()
+	if not saved:
+		b.load_data(wounds)
+		if clinic: player.crystals+=2
+		else:
+			inv.items.clear()
+			inv.items.merge(old_items)
+	b.set_block_signals(blocked)
+	if not saved:
+		_action_message("保存失败，伤势未改变，未收取元石。" if clinic else "保存失败，伤势未改变，绷带已保留。")
+		if body_ui.is_visible_in_tree(): journal.footer.text=last_action_message
+		return false
+	if not clinic: inv.item_removed.emit("bandage",1)
+	b.state_changed.emit()
 	return true
 
 
@@ -2386,6 +2668,23 @@ func _sync_owned_gus() -> void:
 	else: gus.active_gu=null
 
 
+func _try_marked_person() -> bool:
+	if not world.on_surface() or waypoint_layer!=0 or not waypoint_name.ends_with(" · 行踪"): return false
+	for id in CanonPeople.ORDER+WolfTide.GUARDS:
+		var person:WorldPerson=population.actors.get(id)
+		if person==null or waypoint_name!=person.npc_name+" · 行踪": continue
+		if not person_talk_blocker(person).is_empty(): return false
+		talk_to_person(person)
+		return true
+	return false
+
+func _try_marked_site() -> bool:
+	if not world.on_surface() or waypoint_layer!=0 or waypoint==Vector2.ZERO: return false
+	var site:=world.exploration_at(player.position)
+	if site.is_empty() or visited_sites.has(site.id): return false
+	if MountainJourney.surface_point(site).distance_to(waypoint)>=76: return false
+	return _try_poi_interact()
+
 func _try_house_interact() -> bool:
 	if shang_city.active: return shang_city.interact()
 	if world.in_interior:
@@ -2413,8 +2712,9 @@ func _try_house_interact() -> bool:
 
 
 func enter_house(h: Dictionary) -> void:
-	if world.layer>0 or world.in_interior or world.destruction.broken("house:"+String(h.id)): return
+	if world.layer>0 or world.in_interior or not world.entrance_open(h.id): return
 	stop_meditation("")
+	clear_impacts()
 	outdoor_return=h.pos+Vector2(0,50)
 	current_house_id=h.id
 	player.utility_gu.clear_active()
@@ -2455,6 +2755,7 @@ func enter_house(h: Dictionary) -> void:
 
 func exit_house(should_save: bool = true) -> void:
 	if not world.in_interior: return
+	clear_impacts()
 	player.utility_gu.clear_active()
 	player.body_gu.clear_active()
 	world.in_interior=false
@@ -2484,19 +2785,26 @@ func exit_house(should_save: bool = true) -> void:
 
 func buy_supply(id: String, cost: int) -> bool:
 	if not world.in_interior or not service_available(current_house_id): return false
-	if GameData.utility_food_stock().has(id) and (SettlementData.service(current_house_id)!="shop" or cost!=1): return false
-	if not SettlementData.building(current_house_id).is_empty():
-		var stock:=SettlementData.stock(current_house_id)
-		if not stock.has(id) or cost!=int(stock[id]): return false
-	elif current_house_id not in ["shop","clinic"]: return false
+	var stock:=SettlementData.stock(current_house_id)
+	if not stock.has(id) or cost!=int(stock[id]): return false
+	var inv:Inventory=get_node("/root/Inv")
+	var count:=SettlementData.supply_count(id)
+	if inv.room_for(id)<count:
+		_action_message("%s还可携带 %d 份，装不下整批 %d 份。未扣元石。" % [inv.get_item_name(id),inv.room_for(id),count])
+		return false
 	if player.crystals<cost:
 		_action_message("元石不足，还需要 %d 元石。" % (cost-player.crystals))
 		return false
+	var old_bag:=inv.items.duplicate()
 	player.crystals-=cost
-	var inv := get_node_or_null("/root/Inv")
-	inv.add_item(id,1)
-	_action_message("购得%s ×1，花费 %d 元石。" % [inv.get_item_name(id),cost])
-	save_game()
+	inv.add_item(id,count)
+	if not save_game():
+		player.crystals+=cost
+		inv.items=old_bag
+		inventory_ui.refresh_inventory()
+		_action_message("保存失败，已取消购买并退还元石。")
+		return false
+	_action_message("购得%s ×%d，花费 %d 元石。" % [inv.get_item_name(id),count,cost])
 	return true
 
 
@@ -2519,13 +2827,23 @@ func buy_gu(id: String) -> bool:
 	if player.crystals<price:
 		_action_message("%s售价 %d 元石，钱袋不足。" % [data.name,price])
 		return false
+	var old_stock:=gu_shop_purchased.duplicate()
+	var old_jade:=jade_gu_purchased
+	var new_discovery:=not player.discovered.has(id)
 	player.crystals-=price
 	gu_shop_purchased[id]=int(GuProgression.SHOP_LIMITS.get(id,1))-gu_shop_remaining(id)+1
 	if id=="jade_skin": jade_gu_purchased=true
 	player.captured.append({"id":id,"rank":int(data.rank),"quality":"normal","progress":0.0})
-	if not player.discovered.has(id): player.discovered.append(id)
+	if new_discovery: player.discovered.append(id)
+	if not save_game():
+		player.crystals+=price
+		gu_shop_purchased=old_stock
+		jade_gu_purchased=old_jade
+		player.captured.pop_back()
+		if new_discovery: player.discovered.erase(id)
+		_action_message("保存失败，已恢复蛊虫库存并退还元石。")
+		return false
 	_action_message("%s已放入外部行囊，尚未炼化。" % data.name)
-	save_game()
 	return true
 
 
@@ -2533,14 +2851,21 @@ func sell_supply(id: String) -> bool:
 	if not world.in_interior or not SettlementData.can_sell(current_house_id,id) or not service_available(current_house_id): return false
 	var price:int=Inventory.SELL_PRICES.get(id,0)
 	var inv:Inventory=get_node("/root/Inv")
+	var old_bag:=inv.items.duplicate()
 	if price<=0 or not inv.remove_item(id,1): return false
 	player.crystals+=price
+	if not save_game():
+		player.crystals-=price
+		inv.items=old_bag
+		inventory_ui.refresh_inventory()
+		_action_message("保存失败，已取消出售并返还物品。")
+		return false
 	_action_message("售出%s ×1，得到 %d 元石。" % [inv.get_item_name(id),price])
-	save_game()
 	return true
 
 
 func clinic_heal() -> bool:
+	if player.dead or player.body.dead: return false
 	if not world.in_interior or SettlementData.service(current_house_id)!="clinic" or not service_available(current_house_id): return false
 	var b:=player.body
 	if b.total_bleed_rate()<=0:
@@ -2549,10 +2874,8 @@ func clinic_heal() -> bool:
 	if player.crystals<2:
 		_action_message("包扎需要两块元石。")
 		return false
-	player.crystals-=2
-	b.stop_bleed()
+	if not _save_treatment(""): return false
 	_action_message("伤口已经包扎止血；缺失部位没有再生。")
-	save_game()
 	return true
 
 
@@ -2561,6 +2884,7 @@ func rest_at_bed() -> void:
 
 
 func do_dash() -> void:
+	if player.impact.active: return
 	stop_meditation("疾步打断打坐。")
 	stop_gu_training("")
 	if player.dash_cd > 0.0 or player.dead:
@@ -3076,6 +3400,9 @@ func _play_tone(freq: float, duration: float, volume: float = 0.18) -> void:
 		stream.stereo = false
 		stream.data = data
 		_tone_cache[key] = stream
+	_play_sfx(stream)
+
+func _play_sfx(stream:AudioStreamWAV) -> void:
 	var player: AudioStreamPlayer = null
 	for p in _sfx_pool:
 		if not p.playing:
@@ -3106,6 +3433,38 @@ func _take_polish_shot(scenario: String) -> void:
 		fog.reveal(player.position,fog.radius_world())
 		_update_camera(0)
 		camera.reset_smoothing()
+		if scenario in ["vitals","vitalswide"]:
+			# Isolated composition: a breached bay, two injured people and a wounded wolf.
+			paused=true
+			player.position=Vector2(512,1016)
+			for person in active_npcs(): person.position=Vector2(1400,1040)
+			var patrol:WorldPerson=population.actors.guyue_patrol_0
+			patrol.position=Vector2(351,1066)
+			patrol.hp=113
+			npc.position=Vector2(598,958)
+			npc.hp=46
+			var wolf:Enemy=_make_host("wolf",Vector2(681,1075))
+			wolf.age_seconds=wolf.data.mature
+			wolf.refresh_growth()
+			wolf.hp=wolf.max_hp*0.22
+			enemies_root.add_child(wolf)
+			enemies.append(wolf)
+			target_hint=wolf
+			world.destruction.hit_area(Vector2(320,876),2,276,1,"",Vector2.ZERO,-1,"house:clinic")
+			world.destruction.objects["house:clinic"].visual.advance_visual(1.0)
+			if scenario=="vitalswide": hud.hide()
+			set_camera_zoom(0.65 if scenario=="vitalswide" else 1.25)
+			_update_camera(0)
+			camera.reset_smoothing()
+			fog.reveal(player.position,fog.radius_world())
+		if scenario=="drops":
+			player.position=TerrainLayers.center(World.EXPLORATION_SITES[1].pos)
+			ground_drops.place(player.position+Vector2(-46,12),{"rabbit_meat":1,"rabbit_skin":1})
+			ground_drops.place(player.position+Vector2(118,-44),{"fox_pelt":1})
+			fog.reveal(player.position,fog.radius_world())
+			_update_camera(0)
+			camera.reset_smoothing()
+			paused=true
 		if scenario in ["npcinspect","npcrelations","npcstatus","npcdead","npcitems","npcsell","npcloot"]:
 			enter_house(World.HOUSE_DATA[1])
 			var person:Npc=residents.shop
@@ -3237,6 +3596,7 @@ func _take_polish_shot(scenario: String) -> void:
 		if scenario=="atlasfull":
 			fog.reveal(Vector2(GameData.MAP_W,GameData.MAP_H)*16,10000)
 			open_journal("map")
+			minimap_ui.atlas.fit_world()
 		if scenario=="mapzoom":
 			fog.reveal(Vector2(GameData.MAP_W,GameData.MAP_H)*16,20000)
 			set_waypoint(Vector2(274,104)*32+Vector2(16,16),"云溪长桥",false)
@@ -3352,6 +3712,11 @@ func destruction_power() -> float:
 	return 1.0 # 破坏由实际攻击与材料硬度结算；升转不会凭空强化肉身。
 
 
+func clear_impacts() -> void:
+	player.impact.clear()
+	for person in active_npcs(): person.impact.clear()
+
+
 func active_npcs() -> Array:
 	if shang_city!=null and shang_city.active:
 		return [shang_city.opponent] if is_instance_valid(shang_city.opponent) and shang_city.bout else []
@@ -3365,11 +3730,11 @@ func active_npcs() -> Array:
 	return people
 
 func active_enemies() -> Array:
-	if shang_city!=null and shang_city.active: return []
-	return enemies if world.layer==0 else []
+	return enemies if world.on_surface() else []
 
 func change_layer(value: int, arrival: Vector2, persist: bool = true) -> void:
 	if value not in [0,1,2]: return
+	clear_impacts()
 	if world.in_interior: exit_house(false)
 	stop_meditation("")
 	stop_gu_training("")
@@ -3415,38 +3780,51 @@ func _try_layer_interact() -> bool:
 		return true
 	var site:=world.blocks.site_at(player.position,world.layer)
 	if site.is_empty() or not world.attack_clear(player.position,site.pos): return false
-	world.blocks.visited[site.id]=true
 	var detail:String=site.text
-	if not world.blocks.claimed.has(site.id):
-		world.blocks.claimed[site.id]=true
-		for item in site.loot: get_node("/root/Inv").add_item(item,int(site.loot[item]))
-		if not site.loot.is_empty(): detail+=" 获得"+materials_text(site.loot)+"。"
-	elif not site.loot.is_empty(): detail+=" 此处补给已取走。"
+	var claimed:=world.blocks.claimed.has(site.id)
+	var result:=_settle_site(site.id,world.blocks.visited,{} if claimed else site.loot,world.blocks.claimed,true)
+	if not result.ok: return true
+	if not site.loot.is_empty():
+		detail+=" 此处补给已取走。" if claimed else " "+String(result.receipt)
 	_action_message(detail)
 	world.queue_redraw()
-	save_game()
 	return true
 
-func hit_terrain(cell: Vector2i, amount: float, direction: Vector2) -> Dictionary:
+func hit_terrain(cell: Vector2i, amount: float, direction: Vector2, lateral: bool = false, persist: bool = true) -> Dictionary:
 	if shang_city.active: return {}
 	if world.in_interior: return {}
-	var result:=world.blocks.hit(cell,world.layer,amount)
+	var result:=world.blocks.hit(cell,world.layer,amount,lateral)
 	if result.is_empty(): return result
-	fx.text(result.pos.x,result.pos.y-26,"%s · %.0f / %.0f"%[result.name,result.hp,result.max_hp],UIStyle.GOLD,12)
+	var message:="%s · %.0f / %.0f"%[result.name,result.hp,result.max_hp]
+	if result.kind==0 and result.destroyed:
+		message="浅坑 · 通行减速"
+		_play_tone(104,0.11,0.10)
+	if result.destroyed and result.lateral:
+		message="凿开山洞 · 可通行" if world.blocks.tunnel_at(cell) else "山岩击穿 · 可通行"
+		_play_tone(85,0.16,0.15)
+	fx.text(result.pos.x,result.pos.y-22,message,UIStyle.GOLD,12)
 	if result.destroyed:
-		fx.eject_blocks(result.pos,direction,amount,world.blocks.color_at(cell,world.layer))
-		for item in result.loot: get_node("/root/Inv").add_item(item,int(result.loot[item]))
+		if result.kind!=0: world.environment.clear_rock(cell,world.layer)
+		if result.kind==0:
+			fx.burst(result.pos.x,result.pos.y,Color("bd996c"),14,66,0.48)
+			fx.eject_blocks(result.pos,direction,18,Color("8d6846"))
+		else: fx.eject_blocks(result.pos,direction,amount,world.blocks.color_at(cell,world.layer))
+		if not result.loot.is_empty():
+			var receipt:=ground_drops.collect_field(result.loot,true)
+			if not receipt.is_empty(): _action_message(receipt)
 	else:
 		fx.burst(result.pos.x,result.pos.y,Color("aba58e"),4,55,0.25)
 	if result.damage>0:
 		fx.impact_mark(result.pos,direction,result.destroyed)
 		shake=maxf(shake,2.0 if result.destroyed else 0.6)
-		save_game()
+		if persist: save_game()
 	return result
 
 func _try_settlement_talk() -> bool:
 	if not world.on_surface(): return false
 	var nearest:Npc=null
+	var accessible:Npc=null
+	var talk_distance:=80.0
 	var distance:=80.0
 	for person:Npc in active_npcs():
 		if not person.outdoors: continue
@@ -3454,6 +3832,10 @@ func _try_settlement_talk() -> bool:
 		if current<distance:
 			nearest=person
 			distance=current
+		if current<talk_distance and person_talk_blocker(person)=="":
+			accessible=person
+			talk_distance=current
+	if accessible!=null: nearest=accessible
 	if nearest==null: return false
 	var blocker:=person_talk_blocker(nearest)
 	if blocker!="": _action_message(blocker)
@@ -3464,7 +3846,7 @@ func person_at_screen(screen_position: Vector2) -> Npc:
 	var selected: Npc=null
 	for person: Npc in active_npcs():
 		if not is_instance_valid(person) or not person.is_visible_in_tree() or not fog.can_see(person.position): continue
-		var local:Vector2=person.get_global_transform_with_canvas().affine_inverse()*screen_position
+		var local:Vector2=get_viewport().get_canvas_transform().affine_inverse()*screen_position-person.visual_position()
 		if person.inspection_rect().has_point(local):
 			if selected==null or person.position.y>selected.position.y: selected=person
 	return selected
@@ -3477,6 +3859,8 @@ func inspect_person(person: Npc) -> void:
 func person_talk_blocker(person: Npc) -> String:
 	if not is_instance_valid(person) or not active_npcs().has(person): return "人物已不在当前场景。"
 	if person.dead: return "已死亡，无法交谈或提供服务。"
+	if person is WorldPerson and person.ice_trapped(): return "冰隙封闭，听不见里面的回应。"
+	if person is WorldPerson and timeline.tide.guard_busy(person): return "巡卫正在抵挡狼群，等他脱身再交谈。"
 	if person.hostile: return "与你敌对，拒绝交谈与服务。"
 	if person is WorldPerson and (population.valid_target(person,person.target) or person.flee_left>0): return "此人正在交战或避险，暂时无法交谈。"
 	if person.resident_id!="aqing" and not person.outdoors and not service_available(person.resident_id): return "所在建筑已毁损，暂时无法提供服务。"
@@ -3497,7 +3881,7 @@ func npc_save_data() -> Dictionary:
 	for id in residents: data[id]=residents[id].save_data()
 	return data
 
-func strike_world(center: Vector2, radius: float, damage: float, element: String, direction: Vector2 = Vector2.ZERO, cone: float = -1.0, include_people: bool = true, only_id: String = "", persist: bool = true) -> Array:
+func strike_world(center: Vector2, radius: float, damage: float, element: String, direction: Vector2 = Vector2.ZERO, cone: float = -1.0, include_people: bool = true, only_id: String = "", persist: bool = true, impact_dir: Vector2 = Vector2.ZERO) -> Array:
 	# Snapshot visibility before destruction: a single swing cannot break through a wall and hit behind it.
 	var people:Array=[]
 	if include_people:
@@ -3506,7 +3890,7 @@ func strike_world(center: Vector2, radius: float, damage: float, element: String
 			var offset:Vector2=person.position-center
 			if offset.length()<=radius+person.radius and (direction==Vector2.ZERO or offset.normalized().dot(direction)>=cone) and world.attack_clear(center,person.position):
 				people.append(person)
-	var hits := world.destruction.hit_area(center,radius,damage,destruction_power(),current_house_id if world.in_interior else "",direction,cone,only_id)
+	var hits := world.destruction.hit_area(center,radius,damage,destruction_power(),current_house_id if world.in_interior else "",direction,cone,only_id,element,impact_dir)
 	var damaged:=false
 	for hit in hits:
 		if hit.blocked:
@@ -3514,17 +3898,33 @@ func strike_world(center: Vector2, radius: float, damage: float, element: String
 			fx.text(hit.pos.x,hit.pos.y-25,"过于坚硬 · 未造成破坏",UIStyle.DIM,12)
 			continue
 		damaged=true
-		var wood:bool=hit.kind in ["tree","bamboo","house","furniture","bonfire"]
+		var wood:bool=hit.kind in ["tree","bamboo","house","furniture","bonfire","plank"]
 		fx.burst(hit.pos.x,hit.pos.y,Color("ba9765") if wood else Color("a6b2b3"),18 if hit.destroyed else 5,110 if hit.destroyed else 70,0.5 if hit.destroyed else 0.3)
-		fx.text(hit.pos.x,hit.pos.y-25,"%s -%.1f / 耐久 %.0f"%[world.destruction.object_name(hit.id),hit.damage,hit.hp],UIStyle.GOLD,11)
+		if hit.section>=0:
+			var part:String=world.destruction.objects[hit.id].structure.section_name(hit.section)
+			var feedback:=part+"破开" if hit.breach else "%s -%.1f"%[part,hit.damage]
+			fx.text(hit.pos.x-60,hit.pos.y-86,("墙体坍塌" if hit.kind=="wall" else "梁架断裂") if hit.destroyed else feedback,UIStyle.GOLD,13)
+			if hit.breach and hit.id.begins_with("house:"):
+				population.refresh_navigation(world.destruction.objects[hit.id].rect.grow(16))
+			if hit.breach and not hit.destroyed: _play_tone(173,0.12,0.11)
+		else:
+			var feedback:="%s -%.1f / 耐久 %.0f"%[world.destruction.object_name(hit.id),hit.damage,hit.hp]
+			if hit.destroyed: feedback=world.destruction.object_name(hit.id)+"毁损"
+			fx.text(hit.pos.x-60,hit.pos.y-86 if hit.kind=="furniture" else hit.pos.y-25,feedback,UIStyle.GOLD,11)
 		if hit.destroyed:
-			fx.eject_blocks(hit.pos,(hit.pos-player.position).normalized(),damage,Color("b48b58") if wood else Color("a6b2b3"))
-			fx.impact_mark(hit.pos,(hit.pos-player.position).normalized(),true)
-			var inv:Inventory=get_node("/root/Inv")
-			for item in hit.loot: inv.add_item(item,int(hit.loot[item]))
-			_action_message("%s已毁损。%s"%[world.destruction.object_name(hit.id),materials_text(hit.loot)+"已放入背包。" if not hit.loot.is_empty() else "可回收材料已取尽。"])
+			if hit.kind=="plank":
+				_play_tone(155,0.12,0.12)
+				_action_message("木板断裂，经过时减速。按 F 用木料修缮。")
+				continue
+			if hit.kind not in ["house","wall","tree","bamboo","furniture"]:
+				fx.eject_blocks(hit.pos,(hit.pos-player.position).normalized(),damage,Color("b48b58") if wood else Color("a6b2b3"))
+				fx.impact_mark(hit.pos,(hit.pos-player.position).normalized(),true)
+			var receipt:=ground_drops.collect_field(hit.loot) if not hit.loot.is_empty() else "可回收材料已取尽。"
+			_action_message("%s已毁损。%s"%[world.destruction.object_name(hit.id),receipt])
 			_play_tone(130 if wood else 85,0.16,0.15)
-	for person in people: person.take_damage(damage,self,element)
+	for person in people:
+		var push:Vector2=person.position-center
+		hit_person(person,damage,element,push if not push.is_zero_approx() else direction)
 	if damaged and persist: save_game()
 	return hits
 
@@ -3537,6 +3937,7 @@ func materials_text(items: Dictionary) -> String:
 
 
 func repair_unavailable_reason(id: String) -> String:
+	if id==SettlementWalls.ID: return world.walls.unavailable(self)
 	var destruct:DestructionSystem=world.destruction
 	if not running or player.dead or player.body.unconscious: return "当前无法修缮。"
 	if not destruct.within_reach(id,player.position,current_house_id if world.in_interior else ""):
@@ -3544,8 +3945,9 @@ func repair_unavailable_reason(id: String) -> String:
 	if not destruct.repairable(id): return "自然地物暂不能修复或再生。"
 	var cost:=destruct.repair_cost(id)
 	if cost.is_empty(): return "物件完好，无需修缮。"
-	if destruct.broken(id):
-		var rect:Rect2=destruct.objects[id].rect
+	var obj:Dictionary=destruct.objects[id]
+	if (destruct.broken(id) and obj.kind!="plank") or (obj.has("structure") and obj.structure.breached()):
+		var rect:Rect2=obj.rect
 		var people:Array=[player]
 		people.append_array(active_npcs())
 		if not world.in_interior: people.append_array(enemies)
@@ -3560,6 +3962,7 @@ func repair_unavailable_reason(id: String) -> String:
 
 
 func repair_world_object(id: String) -> bool:
+	if id==SettlementWalls.ID: return world.walls.repair(self)
 	var reason:=repair_unavailable_reason(id)
 	if reason!="":
 		_action_message(reason)
@@ -3567,6 +3970,7 @@ func repair_world_object(id: String) -> bool:
 	var destruct:DestructionSystem=world.destruction
 	var cost:=destruct.repair_cost(id)
 	if not destruct.repair(id,get_node("/root/Inv")): return false
+	if id.begins_with("house:"): population.refresh_navigation(destruct.objects[id].rect.grow(16))
 	var pos:Vector2=destruct.objects[id].rect.get_center()
 	fx.ring(pos.x,pos.y,UIStyle.JADE,12,48,0.5)
 	_action_message("%s已修复，消耗%s。"%[destruct.object_name(id),materials_text(cost)])
@@ -3578,8 +3982,14 @@ func toggle_meditation() -> void:
 		_action_message("尚未开窍，没有可温养的窍壁；按 Q 查看希望蛊指引。")
 		return
 	if meditating:
-		stop_meditation("收功，窍壁温养进度已保存。")
+		stop_meditation("冲窍中断，已耗真元不返还。" if player.aperture.crossing else "收功，保留窍壁温养进度。")
 		save_game()
+		return
+	if player.aperture.at_limit():
+		_action_message("已达五转巅峰，无需再温养窍壁。")
+		return
+	if player.aperture.wall_progress>=100:
+		_action_message("窍壁温养完成，请在 Q 空窍页冲关。")
 		return
 	if not can_meditate():
 		_action_message("需远离敌人、停止受击并处理出血或中毒后才能打坐。")
@@ -3609,6 +4019,9 @@ func meditation_rate() -> float:
 
 func _update_meditation(delta: float) -> void:
 	if not meditating or paused: return
+	if player.aperture.at_limit():
+		stop_meditation("已达五转巅峰，无需再温养窍壁。")
+		return
 	if not can_meditate():
 		stop_meditation("无法继续集中精神，打坐中断。")
 		return
@@ -3663,70 +4076,110 @@ func equipped_gu(slot: int) -> GuVirtual:
 	if gu==null or gu.dead or gu.location=="bag": return null
 	return gu
 
-func equip_gu(id: String, slot: int) -> void:
+func equip_gu(id: String, slot: int) -> bool:
 	if not player.aperture.is_open():
 		_action_message("尚未开窍，无法绑定催蛊快捷位。")
-		return
+		return false
 	var gu: GuVirtual=get_node("/root/Gus").get_gu_by_id(id)
 	if gu==null or gu.dead or gu.location=="bag" or slot<0 or slot>=3:
 		_action_message("请选择空窍或身体内的一只存活蛊虫，再绑定快捷位。")
-		return
+		return false
+	var previous:=player.skill_slots.duplicate()
 	for i in 3:
 		if player.skill_slots[i]==id: player.skill_slots[i]=""
 	player.skill_slots[slot]=id
+	if not save_game():
+		player.skill_slots.assign(previous)
+		_action_message("保存失败，快捷位未变更。可重新绑定。")
+		return false
 	player.cast_cds[slot]=maxf(player.cast_cds[slot],0.8)
-	save_game()
+	return true
 
 func move_gu(id: String, location: String) -> bool:
 	if not player.aperture.is_open() and location!="bag":
 		_action_message("凡人尚无空窍，蛊虫只能在外部携带。")
 		return false
 	var gu: GuVirtual=get_node("/root/Gus").get_gu_by_id(id)
-	if gu==null or gu.dead or location not in ["bag","aperture","body"]: return false
-	if location=="body" and gu.template_id not in ["moon_blade","little_light"]:
+	if gu==null or gu.dead or location not in ["bag","aperture","body"]:
+		_action_message("请选择存活的蛊虫和有效的寄居位置。")
+		return false
+	if location=="body" and not gu.can_reside_in_palm():
 		_action_message("这只蛊虫暂不支持寄居掌心，可收入空窍或外部携带。")
 		return false
+	var original:=gu.location
+	var previous:=player.skill_slots.duplicate()
 	gu.location=location
+	if location=="bag":
+		for i in 3:
+			if player.skill_slots[i]==id: player.skill_slots[i]=""
+	if not save_game():
+		gu.location=original
+		player.skill_slots.assign(previous)
+		_action_message("保存失败，蛊虫位置和快捷位未变。可重试。")
+		return false
+	# 只保存居处和快捷位。外携成功后再中止临时蛊效，失败时不打断正在进行的养力。
 	if location=="bag":
 		player.gu_effects.cancel(id)
 		player.utility_gu.cancel(id)
 		player.body_gu.cancel(id)
-		for i in 3:
-			if player.skill_slots[i]==id: player.skill_slots[i]=""
 		if gu.template_id=="jade_skin": player.jade_guard=false
 		if player.light_support_id==id: player.light_support_id=""
 		if player.boar_cultivation.active_id==id: stop_gu_training("")
-	save_game()
 	return true
 
-func absorb_primeval_stone() -> void:
+func stone_absorption_blocker() -> String:
 	var a:=player.aperture
-	if not a.is_open():
-		_action_message("尚未开窍，不能吸收元石形成真元。")
-		return
-	if player.crystals<=0 or a.stone_reserve>0 or a.total()>=a.capacity:
-		_action_message("无需吸收，或元石不足；已有元石余量时先继续吸收。")
-		return
+	if not a.is_open(): return "开窍后可吸收元石"
+	if a.stone_reserve>0: return "尚有元石余量，暂不需补充"
+	if a.total()>=a.capacity: return "真元已满"
+	if player.crystals<=0: return "元石不足"
+	return ""
+
+func absorb_primeval_stone() -> bool:
+	var blocker:=stone_absorption_blocker()
+	if not blocker.is_empty():
+		_action_message(blocker)
+		return false
+	var a:=player.aperture
+	var previous:=a.stone_reserve
 	player.crystals-=1
 	a.stone_reserve=100.0 # 每块储量为模拟参数，不作为原文固定数值。
+	if not save_game():
+		a.stone_reserve=previous
+		player.crystals+=1
+		_action_message("保存失败，元石已保留，可重新吸收。")
+		if journal.visible and journal.active_page=="aperture": journal.footer.text=last_action_message
+		return false
 	_action_message("开始吸收元石，逐步补充真元。")
-	save_game()
+	if journal.visible and journal.active_page=="aperture": journal.footer.text=last_action_message
+	return true
+
+func breakthrough_blocker() -> String:
+	var a:=player.aperture
+	if not a.is_open(): return "需先借希望蛊开窍，之后才能温养与冲关。"
+	if a.at_limit(): return "已达五转巅峰，修为已满。"
+	if a.crossing: return "正在冲窍，关闭修行录后继续"
+	if a.wall_progress<100: return "温养至 100% 后可冲关"
+	if a.stage==3:
+		if not can_meditate(): return "请到安全处调息、止血后再冲窍"
+		if a.essence<a.crossing_cost(): return "冲窍需 %.1f 点普通真元，请先回元" % a.crossing_cost()
+	return ""
 
 func attempt_breakthrough() -> void:
 	var a:=player.aperture
-	if not a.is_open():
-		_action_message("需先借希望蛊开窍，之后才能温养与冲关。")
+	var blocker:=breakthrough_blocker()
+	if not blocker.is_empty():
+		_action_message(blocker)
 		return
-	if a.stage==3 and a.wall_progress>=100:
-		if not can_meditate() or not a.begin_crossing():
-			_action_message("五转为当前上限。跨转需安全静处、当前转数巅峰、窍壁温养 100%%、普通真元至少 %.0f 点。"%minf(30,a.capacity))
-			return
+	if a.stage==3:
+		if not a.begin_crossing(): return
 		journal.close()
 		stop_gu_training("")
 		meditating=true
 		meditation_seconds=0
-		_action_message("开始冲窍：持续 30 秒，共耗当前普通真元 %.0f 点；移动、攻击、受伤或 J 收功会中断。"%minf(30,a.capacity))
+		_action_message("开始冲窍：持续 30 秒，共耗当前普通真元 %.1f 点；移动、攻击、受伤或 J 收功会中断。"%a.crossing_cost())
 		return
+	stop_meditation("")
 	_action_message(player.aperture.breakthrough())
 	save_game()
 	aperture_ui.refresh()
@@ -3767,6 +4220,7 @@ func _update_owned_gu(delta: float) -> void:
 		_action_message("养力已停止，永久力量 %.0f%%；本游戏日已练 %.1f / 15 秒。" % [training.progress*100,training.daily_used])
 	for c in player.captured:
 		if refining and refine_target>=0 and refine_target<player.captured.size() and is_same(c,player.captured[refine_target]): continue
+		if float(c.get("progress",0))>=100.0: continue # 入窍写盘待重试，意志已磨尽。
 		c["progress"]=maxf(0,float(c.get("progress",0))-delta*0.12)
 
 func active_light_gu() -> GuVirtual:
@@ -3799,6 +4253,21 @@ func _run_art_tests() -> void:
 func _run_character_tests() -> void:
 	var test:=CharacterSaveTests.new()
 	await test.run(self)
+
+func _run_ui_layout_tests() -> void:
+	await preload("res://scripts/UiLayoutTests.gd").new().run(self)
+
+func _run_journey_tests() -> void:
+	await preload("res://scripts/JourneyTests.gd").new().run(self)
+
+func _run_pilgrimage_tests() -> void:
+	await preload("res://scripts/PilgrimageTests.gd").new().run(self)
+
+func _run_southwilds_tests() -> void:
+	await preload("res://scripts/SouthWildsTests.gd").new().run(self)
+
+func _run_library_tests() -> void:
+	await LibraryTests.new().run(self)
 
 func _run_customization_tests() -> void:
 	await CharacterCustomizationTests.new().run(self)
@@ -3848,27 +4317,52 @@ func _run_village_tests() -> void:
 	get_tree().quit(0 if test.failures.is_empty() else 1)
 
 func set_waypoint(pos: Vector2, title: String, persist: bool = true, target_layer: int = 0) -> bool:
-	if target_layer not in [0,1,2]: return false
-	var bounds:=Rect2(Vector2.ZERO,TerrainLayers.extent(target_layer))
-	if not pos.is_finite() or pos==Vector2.ZERO or not bounds.has_point(pos): return false
+	var valid:=target_layer in [0,1,2] and pos.is_finite() and pos!=Vector2.ZERO
+	if not valid or not Rect2(Vector2.ZERO,TerrainLayers.extent(target_layer)).has_point(pos):
+		if persist: _action_message("该地点无法标记，请重新选择。")
+		return false
+	return _replace_waypoint(pos,title if not title.is_empty() else "自定标记",target_layer,persist)
+
+func clear_waypoint(persist: bool = true) -> bool:
+	return _replace_waypoint(Vector2.ZERO,"",0,persist)
+
+func mark_commission_counter(id: String, persist: bool = true) -> bool:
+	if id not in CommissionLedger.COUNTERS or not service_available(id):
+		_action_message("该柜台已停办，请重新查看委托。")
+		return false
+	var house:=MountainJourney.house(id)
+	return _replace_waypoint(house.pos+Vector2(0,40),house.name,0,persist,id)
+
+func _replace_waypoint(pos: Vector2, title: String, target_layer: int, persist: bool, counter: String = "") -> bool:
+	var previous_pos:=waypoint
+	var previous_name:=waypoint_name
+	var previous_layer:=waypoint_layer
+	var previous_notified:=waypoint_notified
+	var previous_counter:=waypoint_counter
 	waypoint=pos
-	waypoint_name=title if not title.is_empty() else "自定标记"
+	waypoint_name=title
 	waypoint_notified=false
 	waypoint_layer=target_layer
-	if persist: save_game()
-	return true
-
-func clear_waypoint(persist: bool = true) -> void:
-	waypoint=Vector2.ZERO
-	waypoint_layer=0
-	waypoint_name=""
-	waypoint_notified=false
-	if persist: save_game()
+	waypoint_counter=counter
+	if not persist or save_game(): return true
+	waypoint=previous_pos
+	waypoint_name=previous_name
+	waypoint_layer=previous_layer
+	waypoint_notified=previous_notified
+	waypoint_counter=previous_counter
+	_action_message("标点保存失败，已保留原来的导航。")
+	return false
 
 func waypoint_guidance() -> Dictionary:
 	if shang_city.active: return {}
 	if waypoint==Vector2.ZERO: return {}
 	var target:=HouseInterior.ORIGIN+Vector2(0,184) if world.in_interior else waypoint
+	var cave:=MountainJourney.cave_target(self)
+	var indoor_label:=cave
+	if not cave.is_empty(): target=HouseInterior.ORIGIN+HouseInterior.CAVE_FOCUS
+	if world.in_interior and current_house_id=="home" and waypoint_layer==0 and waypoint_name=="守寨竹楼" and waypoint==MountainJourney.house("home").pos and timeline.tide.fort_active():
+		target=HouseInterior.ORIGIN+HouseInterior.DESK_FOCUS
+		indoor_label="竹楼案桌"
 	var transition:=""
 	if not world.in_interior and world.layer!=waypoint_layer:
 		var portal:=world.blocks.navigation_portal(player.position,world.layer,waypoint_layer,waypoint)
@@ -3877,10 +4371,35 @@ func waypoint_guidance() -> Dictionary:
 	var directions:=["东","东南","南","西南","西","西北","北","东北"]
 	var direction:String=directions[posmod(roundi(delta.angle()/(PI/4)),8)]
 	var arrived:=not world.in_interior and world.layer==waypoint_layer and delta.length()<=48
-	return {"target":target,"delta":delta,"steps":delta.length()/TILE,"direction":direction,"arrived":arrived,"indoors":world.in_interior,"transition":transition}
+	if not indoor_label.is_empty(): arrived=world.interior.interaction_at(player.position)==current_house_id
+	return {"target":target,"delta":delta,"steps":delta.length()/TILE,"direction":direction,"arrived":arrived,"indoors":world.in_interior,"transition":transition,"cave":cave,"indoor_label":indoor_label}
 
 func _update_waypoint() -> void:
-	if waypoint==Vector2.ZERO or world.in_interior or world.layer!=waypoint_layer or waypoint_notified: return
+	# 仅委托页的柜台标记随营业状态调整。玩家自己标在相同门口的旗标保持原位。
+	if not waypoint_counter.is_empty() and not service_available(waypoint_counter):
+		var previous:=waypoint_name
+		var next:=commissions.next_counter(self)
+		if next.is_empty():
+			clear_waypoint(false)
+			_action_message("两处委托柜台均已停办，已取消柜台标点。委托进度保留。")
+		else:
+			mark_commission_counter(next.id,false)
+			_action_message("%s已停办，委托柜台改标至%s。"%[previous,waypoint_name])
+	if waypoint_layer==0 and waypoint_name.ends_with(" · 行踪"):
+		for id in CanonPeople.ORDER+WolfTide.GUARDS:
+			var person:WorldPerson=population.actors.get(id)
+			if person==null or waypoint_name!=person.npc_name+" · 行踪": continue
+			waypoint=person.position
+			if person.dead: waypoint_name=person.npc_name+" · 遗体"
+			break
+	if waypoint_name=="寒潮将至":
+		if timeline.outcome=="quiet" or not timeline.alive(MountainJourney.BAI) and timeline.outcome!="ice":
+			clear_waypoint(false)
+		elif timeline.stage>=8:
+			waypoint=timeline.ice_center()
+			if timeline.outcome=="ice": waypoint_name="青茅冰川"
+	if waypoint_name==WolfTide.FRONT and not timeline.tide.running(): clear_waypoint(false)
+	if waypoint==Vector2.ZERO or shang_city.active or world.in_interior or world.layer!=waypoint_layer or waypoint_notified: return
 	if player.position.distance_to(waypoint)<=48:
 		waypoint_notified=true
 		add_log("已到达「%s」附近 · M 查看或取消标点"%waypoint_name,UIStyle.GOLD)
@@ -3888,13 +4407,24 @@ func _update_waypoint() -> void:
 func _claim_cave_gu() -> void:
 	if current_house_id!="flower_cave": return
 	if cave_gu_claimed:
-		_action_message("遗藏中的酒虫已经取走，不会再次出现。")
+		_action_message("枯藤下只剩酒香。方源已经带走酒虫。" if timeline.wine=="yuan" else "遗藏中的酒虫已经取走，不会再次出现。")
 	elif get_node("/root/Inv").remove_item("bamboo_wine",1):
 		cave_gu_claimed=true
+		timeline.wine="player" if timeline.stage<2 else "late"
 		player.captured.append({"id":"jiu_chong","rank":1,"quality":"normal","progress":0.0})
-		if not player.discovered.has("jiu_chong"): player.discovered.append("jiu_chong")
+		var discovered:=player.discovered.has("jiu_chong")
+		if not discovered: player.discovered.append("jiu_chong")
+		if not save_game():
+			player.captured.pop_back()
+			if not discovered: player.discovered.erase("jiu_chong")
+			cave_gu_claimed=false
+			timeline.wine=""
+			get_node("/root/Inv").add_item("bamboo_wine",1)
+			_action_message("密洞进度未能保存，青竹酒已退回，可再次尝试。")
+			return
+		timeline.plan()
+		world.interior.queue_redraw()
 		_action_message("以青竹酒诱来酒虫，趁其醉后收起。它仍在外部行囊中，尚未炼化。")
-		save_game()
 	else: _action_message("先准备一坛青竹酒，才能引出酒虫。")
 
 func claim_camp_supplies(id: String) -> bool:
@@ -3905,12 +4435,10 @@ func claim_camp_supplies(id: String) -> bool:
 	if claimed_camps.has(id):
 		_action_message("这里的补给已经取空。")
 		return false
-	claimed_camps[id]=true
-	get_node("/root/Inv").add_item("bandage",2)
-	get_node("/root/Inv").add_item("bamboo_wine",1)
-	_action_message("获得绷带 ×2、青竹酒 ×1，已放入背包。")
+	var result:=_settle_site(id,visited_sites,GroundDrops.CAMP_PACK,claimed_camps,true)
+	if not result.ok: return false
+	_action_message(result.receipt)
 	world.queue_redraw()
-	save_game()
 	return true
 
 func field_bandage() -> bool:
@@ -3945,11 +4473,14 @@ func guide_awakening() -> void:
 	if world.in_interior and current_house_id=="spring_cave" and world.interior.interaction_at(player.position)=="spring_cave":
 		open_awakening()
 		return
-	journal.close()
-	village_ui.close()
 	for house in World.HOUSE_DATA:
 		if house.id=="spring_cave":
-			set_waypoint(house.pos,"希望蛊 · 地下溶洞",true,0)
+			if not set_waypoint(house.pos,MountainJourney.GROTTO,true,0):
+				if journal.visible: journal.footer.text=last_action_message
+				if village_ui.visible: village_ui.message.text=last_action_message
+				return
+			journal.close()
+			village_ui.close()
 			_action_message("已标记地下溶洞；到洞口按 E 进入，走近花海与灵泉再按 E。")
 			return
 

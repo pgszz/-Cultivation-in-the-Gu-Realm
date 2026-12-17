@@ -76,18 +76,24 @@ static func lore(id: String) -> String:
 	var text:="[color=#d8bc7c]%s · %s[/color]\n\n原著外貌\n%s\n\n美术补充\n%s\n\n[color=#d8bc7c]正文依据[/color]\n" % [data.name,data.period,data.look,data.inference]
 	for source in data.sources:
 		text+="\n%s\n%s\n" % [SOURCES[source].title,SOURCES[source].note]
-	return text+"\n[color=#93a99f]此处是前期外貌切片；共存、活动路线和交谈是自由探索改编，不表示原著同一天发生的事件。当前接入外观与徒手自卫，未还原人物完整蛊虫配置与剧情。[/color]"
+	return text+"\n[color=#93a99f]形象取自青茅山前期。按 L 查看青茅纪事。人物行程、交谈和可改变的分歧为游戏改编，未模拟完整持蛊战斗。[/color]"
 
 static func greeting(person: Npc) -> String:
 	var data:Dictionary=PEOPLE[person.resident_id]
 	person.social.ensure(person)
 	if person.hp<person.max_hp*0.5: return data.hurt
 	if person.social.affinity<0: return data.wary
+	if person.game!=null and person.game.timeline.orders.has(person.resident_id):
+		return person.game.timeline.orders[person.resident_id].speech
 	return data.familiar if not person.conversation.is_empty() else data.greeting
 
 static func reply(game: Node, person: Npc, topic: String) -> String:
 	var data:Dictionary=PEOPLE[person.resident_id]
 	if topic=="road":
+		if game.timeline.orders.has(person.resident_id):
+			var order:Dictionary=game.timeline.orders[person.resident_id]
+			game.set_waypoint(order.point,order.place+" · "+data.name,false,0)
+			return "我要去%s。路已经记在山志上了。"%order.place
 		game.set_waypoint(data.home,data.stops[0]+" · "+data.name,false,0)
 		return "我常在%s一带走动。位置记在山志上了，沿路过来就能找到这一带。" % data.stops[0]
 	return data.get(topic,"")

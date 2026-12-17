@@ -1,25 +1,10 @@
 class_name GuExpansionTests
 extends RefCounted
 
-func cast(game: Node, gu: GuVirtual, slot: int = 0) -> void:
+func cast(game: Node, gu: GuVirtual, slot: int = 0, target: Vector2 = Vector2.INF) -> void:
 	game.equip_gu(gu.id,slot)
 	game.player.cast_cds[slot]=0
-	game.cast_skill(slot)
-
-func aim_at(game: Node, position: Vector2) -> void:
-	game.shake=0.0
-	game.set_camera_zoom(1.0)
-	game._update_camera(0)
-	game.camera.reset_smoothing()
-	game.camera.force_update_scroll()
-	await game.get_tree().process_frame
-	var event:=InputEventMouseMotion.new()
-	event.position=game.get_viewport().get_canvas_transform()*position
-	event.global_position=event.position
-	# get_global_mouse_position polls the window cursor, not only dispatched events.
-	game.get_viewport().warp_mouse(event.position)
-	await RenderingServer.frame_post_draw
-	game.get_viewport().push_input(event,true)
+	game.cast_skill(slot,target)
 
 func run(suite: RefCounted) -> void:
 	var start:int=suite.checked
@@ -180,9 +165,8 @@ func run(suite: RefCounted) -> void:
 	p.aperture.essence=44
 	p.iframes=0
 	p.position=HouseInterior.ORIGIN+Vector2(0,60)
-	await aim_at(game,p.position+Vector2(180,0))
 	var from:Vector2=p.position
-	cast(game,instances.dragon_cricket)
+	cast(game,instances.dragon_cricket,0,from+Vector2(180,0))
 	var moved:float=from.distance_to(p.position)
 	suite.expect(moved>=8 and moved<=112.01 and not game.world.collides(p.position.x,p.position.y,p.radius),"cricket actual leap moves within collision-limited range")
 	suite.expect(p.aperture.essence==38 and p.gu_effects.stamina==80 and p.iframes==0,"cricket charges actual essence and stamina without invincibility")
@@ -199,19 +183,16 @@ func run(suite: RefCounted) -> void:
 	suite.expect(p.position==from and p.aperture.essence==38,"cricket needs stamina before charging essence")
 	p.gu_effects.stamina=100
 	p.aperture.essence=0
-	await aim_at(game,p.position+Vector2(-180,0))
-	cast(game,instances.dragon_cricket)
+	cast(game,instances.dragon_cricket,0,p.position+Vector2(-180,0))
 	suite.expect(p.position==from and p.gu_effects.stamina==100,"cricket cannot spend stamina when essence is insufficient")
 	p.aperture.essence=44
 	p.gu_effects.stamina=37
 	# Stand flush against the east wall; a blocked leap must not consume either resource.
 	p.position=HouseInterior.ORIGIN+Vector2(326,0)
 	p.gu_effects.leap_cd=0
-	await aim_at(game,p.position+Vector2(16,0))
 	var blocked:Vector2=p.position
 	suite.expect(game.world.collides(blocked.x+4,blocked.y,p.radius,true),"blocked leap fixture faces intact wall")
-	cast(game,instances.dragon_cricket)
-	if p.position!=blocked: print("LEAP_DIAGNOSTIC from=%s to=%s mouse=%s"%[blocked,p.position,game.get_global_mouse_position()])
+	cast(game,instances.dragon_cricket,0,blocked+Vector2(16,0))
 	suite.expect(p.position==blocked and p.aperture.essence==44 and p.gu_effects.stamina==37,"cricket rejects blocked wall leap before charging resources")
 	p.gu_effects.strain=72
 	cast(game,instances.yellow_camel)

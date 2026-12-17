@@ -4,8 +4,9 @@ extends RefCounted
 var game: Node
 var test := CanonTests.new()
 var instances: Dictionary = {}
+var injected_aims:=0
 
-func aim(point: Vector2) -> void:
+func aim(point: Vector2) -> Vector2:
 	game._update_camera(0)
 	game.camera.reset_smoothing()
 	game.camera.force_update_scroll()
@@ -17,7 +18,7 @@ func aim(point: Vector2) -> void:
 	motion.position=game.get_viewport().get_canvas_transform()*point
 	game.get_viewport().warp_mouse(motion.position)
 	game.get_viewport().push_input(motion,true)
-	# Leave the injected aim as the last event before the caller casts.
+	return game.get_viewport().get_canvas_transform().affine_inverse()*motion.position
 
 func cast(id: String, point: Vector2) -> void:
 	game.player.yuan=44
@@ -26,11 +27,19 @@ func cast(id: String, point: Vector2) -> void:
 	game.equip_gu(instances[id].id,0)
 	game.player.cast_cds[0]=0
 	game.projectiles.clear()
-	await aim(point)
+	var injected:=await aim(point)
 	var screen:Vector2=game.get_viewport().get_canvas_transform()*point
-	test.expect(game.get_viewport().get_mouse_position().distance_to(screen)<=2,"actual cast aims at requested world point: "+id)
-	game.cast_skill(0)
-	if not game.projectiles.is_empty() and absf(game.projectiles[0].ground_range-game.player.position.distance_to(point))>3: print("AIM DEBUG expected=%s mouse=%s pr=%s" % [point,game.get_global_mouse_position(),game.projectiles[0]])
+	# 在后台窗口系统光标可能无法移动，使用刚投递的视口坐标。两条路径都核对实际弹道。
+	if game.get_viewport().get_mouse_position().distance_to(screen)<=2:
+		game.cast_skill(0)
+	else:
+		injected_aims+=1
+		game.cast_skill(0,injected)
+	var endpoint:=Vector2.INF
+	if not game.projectiles.is_empty():
+		var pr:Dictionary=game.projectiles[0]
+		endpoint=pr.pos+Vector2(pr.vel).normalized()*float(pr.ground_range)
+	test.expect(endpoint.distance_to(point)<=3,"actual cast aims at requested world point: "+id)
 	test.expect(game.projectiles.size()==1 and game.player.yuan<44,"actual cast consumes essence and launches "+id)
 	for i in 16: game._update_projectiles(0.04)
 
@@ -136,8 +145,125 @@ func run(main: Node) -> void:
 	game.fx.clear_transients()
 	await aim(TerrainLayers.center(peak))
 	await render("mountain")
+	await tunnel()
+	print("ADVENTURETEST injected_aims=",injected_aims)
 	print("ADVENTURETEST checked=%d failures=%s" % [test.checked,str(test.failures)])
 	game.get_tree().quit(0 if test.failures.is_empty() else 1)
+
+# 选取程序生成山体中两端均为平地、山腹有顶的一行，不人为制造通道。
+func mountain_row() -> Array[Vector2i]:
+	var blocks:TerrainLayers=game.world.blocks
+	for cells:Array in blocks.mountain_cells.values():
+		for peak:Vector2i in cells:
+			if blocks.height_at(peak)<4: continue
+			var left:=peak
+			while blocks.height_at(left)>0: left+=Vector2i.LEFT
+			var row:Array[Vector2i]=[]
+			var right:=left+Vector2i.RIGHT
+			while blocks.height_at(right)>0:
+				row.append(right)
+				right+=Vector2i.RIGHT
+			if row.size()<8: continue
+			var start:=TerrainLayers.center(left)
+			var end:=TerrainLayers.center(right)
+			if game.world.collides(start.x,start.y,12) or game.world.collides(end.x,end.y,12): continue
+			if blocks.height_at(row[2])<=1 or blocks.height_at(row[2]+Vector2i.UP)<=0: continue
+			var occupied:=false
+			for actor in game.active_enemies()+game.active_npcs():
+				if actor.position.distance_to(Geometry2D.get_closest_point_to_segment(actor.position,start,end))<actor.radius+12:
+					occupied=true
+					break
+			if not occupied: return row
+	return []
+
+func drill_shot(target: Vector2, id: String) -> void:
+	var sk:Dictionary=GameData.GU[id].skill.duplicate(true)
+	sk.gu_id=id
+	sk.target=target
+	game.spawn_projectile(game.player.position,game.player.position.direction_to(target)*float(sk.speed),sk.dmg,sk.element,"player",sk)
+	game._update_projectiles(1.2)
+
+func tunnel() -> void:
+	var world:World=game.world
+	var blocks:=world.blocks
+	var row:=mountain_row()
+	test.expect(not row.is_empty(),"found a walkable cross-section of a real mountain")
+	if row.is_empty(): return
+	var start:=TerrainLayers.center(row.front()+Vector2i.LEFT)
+	var end:=TerrainLayers.center(row.back()+Vector2i.RIGHT)
+	var center:=TerrainLayers.center(row[2])
+	game.change_layer(0,start,false)
+	game.set_camera_zoom(1.6)
+	var inv:Inventory=game.get_node("/root/Inv")
+	var rubble:=inv.get_item_count("rubble")
+	var roof:=blocks.height_at(row[2])
+	var next_wall:=blocks.info(row[3],0,true)
+	test.expect(not world.attack_clear(start,end),"uncut ridge blocks horizontal fire")
+	# 普攻和投射物都要命中前方首块底岩。
+	game.player.atk_cd=0
+	game.basic_attack(end)
+	test.expect(blocks.info(row[0],0,true).hp<72,"left click hits exposed rock at the foot of a mountain")
+	drill_shot(end,"mountain_borer")
+	drill_shot(end,"mountain_borer")
+	var target:=world.aimed_block(start,end,640)
+	test.expect(target.get("cell")==row[2] and target.height==1 and target.lateral,"HUD looks through the first two holes at the next base block")
+	world.move_body(game.player,64,0,12)
+	await cast("stream_gu",center+Vector2(64,0))
+	await cast("frost_midge",center+Vector2(64,0))
+	var env:=world.environment
+	var hp:float=blocks.info(row[2],0,true).hp
+	test.expect(env.state(row[2],0).get("split",false) and hp<40,"actual wet frost cast splits the exposed base")
+	game.fx.clear_transients()
+	await aim(center)
+	await render("frost_rock")
+	var save:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH))
+	game._load_save(save)
+	test.expect(env.state(row[2],0).get("split",false) and blocks.info(row[2],0,true).hp==hp,"save restores a specific cracked rock without replaying damage")
+	await cast("ember_moth",center+Vector2(64,0))
+	test.expect(blocks.tunnel_at(row[2]) and blocks.height_at(row[2])==roof and blocks.walk_height(row[2])==0,"thermal burst opens a tunnel while retaining overhead rock")
+	test.expect(blocks.info(row[3],0,true)==next_wall and env.state(row[2],0).is_empty(),"blast does not repeat on the floor or strike the next wall")
+	world.move_body(game.player,32,0,12)
+	test.expect(game.player.position.distance_to(center)<1,"player walks into the bore at ground level")
+	world.move_body(game.player,0,-64,12)
+	test.expect(TerrainLayers.cell_at(game.player.position)==row[2],"intact side wall stops motion inside the mountain")
+	game.player.position=center
+	await cast("ember_moth",center+Vector2(96,0))
+	test.expect(env.state(row[3],0).get("heat",0)>0,"dry rock stores heat")
+	await cast("stream_gu",center+Vector2(96,0))
+	test.expect(blocks.info(row[3],0,true).hp<30 and env.state(row[3],0).get("heat",1)==0,"water consumes stored heat and fractures rock")
+	drill_shot(end,"burrow_grub")
+	await cast("frost_midge",center+Vector2(96,0))
+	drill_shot(end,"burrow_grub")
+	test.expect(blocks.walk_height(row[4])==0,"frost plus a single excavation projectile breaks ordinary rock")
+	for i in range(5,row.size()): drill_shot(end,"mountain_borer")
+	test.expect(world.attack_clear(start,end) and world.attack_clear(end,start),"completed tunnel passes attacks in both directions")
+	test.expect(inv.get_item_count("rubble")==rubble+row.size(),"one rubble per excavated rock, none from the roof")
+	game.save_game()
+	game._load_save(JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH)))
+	test.expect(game.player.position.distance_to(center)<1 and blocks.tunnel_at(row[2]) and world.attack_clear(start,end),"reload preserves the player under the roof and the passage")
+	game.fx.clear_transients()
+	game.reaction_events.clear()
+	await aim(end)
+	await render("tunnel")
+	world.move_body(game.player,end.x-center.x,0,12)
+	test.expect(game.player.position.distance_to(end)<1,"player walks out the opposite side after reloading")
+	world.move_body(game.player,start.x-end.x,0,12)
+	test.expect(game.player.position.distance_to(start)<1,"player can run back through the entire tunnel")
+	var wall:=row[2]+Vector2i.UP
+	var face:Dictionary=blocks.info(wall,0,true)
+	var obstacle:={"block":true,"cell":wall,"lateral":true,"id":face.id}
+	env.react_cell(game,wall,{"gu_id":"ember_moth"},obstacle)
+	game.change_layer(1,TerrainLayers.ENTRANCES[0].landing,false)
+	env.tick(7,game)
+	test.expect(env.state(wall,0).get("heat",0)==6,"surface heat pauses while underground")
+	game.change_layer(0,center,false)
+	env.tick(6.1,game)
+	test.expect(env.state(wall,0).is_empty() and env.react_cell(game,wall,{"gu_id":"stream_gu"},obstacle)==0,"expired heat grants no quench bonus")
+	env.react_cell(game,wall,{"gu_id":"frost_midge"},obstacle)
+	env.tick(6.1,game)
+	test.expect(env.react_cell(game,wall,{"gu_id":"burrow_grub"},obstacle)==0,"thawed rock grants no drill bonus")
+	env.react_cell(game,wall,{"gu_id":"ember_moth"},obstacle)
+	test.expect(env.react_cell(game,wall,{"gu_id":"frost_midge"},obstacle)==72,"frost can rapidly cool heated rock")
 
 func reactions() -> void:
 	game.change_layer(1,Vector2(1424,528),false)
@@ -215,6 +341,10 @@ func swimming() -> void:
 		game.world.environment.react_cell(game,TerrainLayers.cell_at(pair.water),{"gu_id":"frost_midge"})
 		game.update_water_state(false)
 		test.expect(not game.player.swimming and game.world.water_speed(pair.water)==0.9,"ice supports walking without swimming")
+		var water_cell:=TerrainLayers.cell_at(pair.water)
+		for dir:Vector2i in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+			var next:=water_cell+dir
+			test.expect(game.world.environment.frozen(next,layer)==game.world.water_at(TerrainLayers.center(next)),"ice spreads to adjacent water but not land")
 		var state:Dictionary=game.world.environment.save_data()
 		game.world.environment.load_data(state)
 		test.expect(game.world.environment.save_data()==state,"environment save restores remaining ice duration")

@@ -48,7 +48,7 @@ func _create(canvas: Node2D, blocks: TerrainLayers, key: Vector3i) -> void:
 		var empty:=true
 		for y in range(origin.y,origin.y+dimensions.y):
 			for x in range(origin.x,origin.x+dimensions.x):
-				if blocks.height_at(Vector2i(x,y))!=0:
+				if blocks.height_at(Vector2i(x,y))!=0 or blocks.floor_hp(Vector2i(x,y),0)<48:
 					empty=false
 					break
 			if not empty: break

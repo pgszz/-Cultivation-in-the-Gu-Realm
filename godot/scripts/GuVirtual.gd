@@ -29,6 +29,9 @@ var preferred_food: String = ""
 # 品质
 var quality: String = "normal"  # normal, elite, boss
 
+func can_reside_in_palm() -> bool:
+	return template_id in ["moon_blade","little_light"]
+
 func _init(tid: String, quality_: String = "normal"):
 	template_id = tid
 	quality = quality_
@@ -101,13 +104,14 @@ func to_dict() -> Dictionary:
 
 static func from_dict(data: Dictionary) -> GuVirtual:
 	var gu = GuVirtual.new(data.template_id, data.get("quality", "normal"))
-	gu.id = data.id
+	var saved_id:=String(data.get("id",""))
+	if not saved_id.is_empty(): gu.id=saved_id
 	gu.location = String(data.get("location","aperture"))
-	if gu.location not in ["aperture","body","bag"]: gu.location="aperture"
+	if gu.location not in ["aperture","body","bag"] or (gu.location=="body" and not gu.can_reside_in_palm()): gu.location="aperture"
 	gu.dead = bool(data.get("dead",false))
 	gu.level = data.get("level", 1)
 	gu.exp = data.get("exp", 0.0)
 	gu.hunger = data.get("hunger", 100.0)
 	gu.last_fed_time = data.get("last_fed_time", 0)
-	gu.preferred_food = data.get("preferred_food", "")
+	# 食性取自正式模板。旧档可能缺少此字段，或仍保留已经退役的蛊粮。
 	return gu

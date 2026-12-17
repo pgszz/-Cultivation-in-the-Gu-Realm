@@ -51,12 +51,14 @@ func run(main: Node) -> void:
 	test.expect(seen.size()==24,"four identities have separate cells for all six actions")
 	# A save written before this feature adds each new actor once without changing old people.
 	var legacy:Dictionary=game.population.save_data()
+	var expected_count:int=legacy.people.size()
 	for id in CanonPeople.ORDER: legacy.people.erase(id)
+	test.expect(legacy.people.size()==expected_count-4,"fixture removes exactly the four named actors")
 	legacy.people.caravan_merchant.hp=47.0
 	game.population.load_data(legacy)
-	test.expect(game.population.actors.size()==34 and game.population.actors.caravan_merchant.hp==47,"legacy population gains four identities without overwriting existing state")
+	test.expect(game.population.actors.size()==expected_count and game.population.actors.caravan_merchant.hp==47,"legacy population gains four identities without overwriting existing state")
 	game.population.load_data(game.population.save_data())
-	test.expect(game.population.actors.size()==34,"repeated load does not duplicate named actors")
+	test.expect(game.population.actors.size()==expected_count,"repeated load does not duplicate named actors")
 	var replies:Dictionary={}
 	for id in CanonPeople.ORDER:
 		var person:WorldPerson=game.population.actors[id]

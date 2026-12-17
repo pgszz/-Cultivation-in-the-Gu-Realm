@@ -101,6 +101,7 @@ func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 	game.village_ui.close()
 	game.stop_meditation("")
 	game.stop_gu_training("")
+	game.clear_impacts()
 	active=true
 	visited=true
 	if offers.is_empty(): _restock()
@@ -113,6 +114,7 @@ func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 	for p in game.residents.values(): p.visible=false
 	game.fog.visible=false
 	for prop in props: prop.visible=true
+	game.player.impact.clear()
 	game.projectiles.clear()
 	game.pending_melee.clear()
 	game.fx.clear_transients()
@@ -149,13 +151,13 @@ func collides(point: Vector2, radius: float) -> bool:
 	if not Rect2(ShangCityData.ORIGIN+Vector2(40,340),ShangCityData.SIZE-Vector2(80,380)).grow(-radius).has_point(point): return true
 	if bout and not ShangCityData.arena_rect().grow(-radius).has_point(point): return true
 	for b in ShangCityData.BUILDINGS:
-		if not game.world.destruction.broken("shang:"+b.id) and ShangCityData.body_rect(b.id).grow(radius).has_point(point): return true
+		if game.world.destruction.structure_blocks("shang:"+b.id,ShangCityData.body_rect(b.id),point,radius): return true
 	return false
 
 func obstacle(point: Vector2, radius: float = 0) -> Dictionary:
 	for b in ShangCityData.BUILDINGS:
 		var id:String="shang:"+b.id
-		if not game.world.destruction.broken(id) and ShangCityData.body_rect(b.id).grow(radius).has_point(point): return {"id":id,"pos":point,"block":false}
+		if game.world.destruction.structure_blocks(id,ShangCityData.body_rect(b.id),point,radius): return {"id":id,"pos":point,"block":false}
 	if not Rect2(ShangCityData.ORIGIN,ShangCityData.SIZE).has_point(point): return {"id":"boundary","pos":point,"block":false}
 	return {}
 
@@ -309,6 +311,7 @@ func start_bout() -> bool:
 	if not _transaction(func(): game.player.crystals-=20; bout=true,"报名成功。胜方获 50 元石；伤害真实，死亡将永久封存角色。"): return false
 	ui.close()
 	game.player.position=ShangCityData.ORIGIN+ShangCityData.ARENA.position+Vector2(150,230)
+	game.player.impact.clear()
 	game.projectiles.clear()
 	game.pending_melee.clear()
 	game._world_attack_held=false
@@ -337,6 +340,7 @@ func finish_bout(won: bool) -> bool:
 	,"演武胜出 · +50 元石，净胜 %d 场。"%(wins+1-losses) if won else "本场记负，报名费不退；保留当前伤势。"): return false
 	if is_instance_valid(opponent): opponent.queue_free()
 	opponent=null
+	game.player.impact.clear()
 	game.projectiles.clear()
 	game.pending_melee.clear()
 	game.player.utility_gu.person_status.erase("shang_opponent")

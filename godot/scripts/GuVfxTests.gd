@@ -6,6 +6,7 @@ var checked:=0
 var failures:Array[String]=[]
 var instances:Dictionary={}
 var label:Label
+var aim_point:=Vector2.INF
 
 func expect(ok:bool,message:String) -> void:
 	checked+=1
@@ -47,7 +48,7 @@ func reset() -> void:
 func cast(id:String,slot:int=0) -> void:
 	game.player.skill_slots[slot]=instances[id].id
 	game.player.cast_cds[slot]=0
-	game.cast_skill(slot)
+	game.cast_skill(slot,aim_point)
 	game.fx.gu.advance(0,game)
 
 func aim(at:Vector2) -> void:
@@ -56,7 +57,7 @@ func aim(at:Vector2) -> void:
 	game.camera.reset_smoothing()
 	game.camera.force_update_scroll()
 	await game.get_tree().process_frame
-	game.get_viewport().warp_mouse(game.get_viewport().get_canvas_transform()*at)
+	aim_point=at
 	await RenderingServer.frame_post_draw
 
 func render(path:String,title:String) -> void:
@@ -176,7 +177,7 @@ func run(main:Node) -> void:
 	cast("yellow_camel",1)
 	expect(visuals.active.has("brute") and visuals.active.has("endurance"),"both independent temporary states can be shown together")
 	p.atk_cd=0
-	game.basic_attack()
+	game.basic_attack(aim_point)
 	expect(count("melee")==1 and visuals.events[-1].strong,"real empowered melee gets its own colored strike")
 	await render("res://shot_guvfx_brute.png","蛮力天牛 · 双臂增力与强化普攻 / 黄骆 · 足部耐力流光")
 	var before_hp:=p.hp
@@ -201,7 +202,7 @@ func run(main:Node) -> void:
 	await render("res://shot_guvfx_leap.png","龙丸蛐蛐 · 腾跃残影与落地涟漪，黄骆节省体力")
 	reset()
 	p.position=HouseInterior.ORIGIN+Vector2(327,0)
-	# Keep the target inside the visible viewport; OS mouse warps clamp off-window coordinates.
+	# Exercise the same near-wall aim at normal zoom.
 	game.set_camera_zoom(1.0)
 	await aim(p.position+Vector2(16,0))
 	expect(game.world.collides(p.position.x+4,p.position.y,p.radius),"blocked leap fixture is touching the intact wall")
@@ -274,6 +275,8 @@ func run(main:Node) -> void:
 	expect(visuals.events.is_empty(),"finished effects are removed")
 	game.low_quality=false
 	await motion_preview()
+	await projectile_styles()
+	if OS.get_environment("GUDAO_MOTION_PREVIEW")=="1": await record_moves()
 	print("GUVFXTEST checked=%d failures=%s"%[checked,str(failures)])
 	game.get_tree().quit(0 if failures.is_empty() else 1)
 
@@ -297,7 +300,7 @@ func motion_preview() -> void:
 		if frame==30: cast("brute_longhorn")
 		if frame==36:
 			game.player.atk_cd=0
-			game.basic_attack()
+			game.basic_attack(aim_point)
 		if frame==44:
 			cast("dragon_cricket")
 			expect(count("leap")==1,"motion capture includes real leap event")
@@ -307,3 +310,106 @@ func motion_preview() -> void:
 		game.player.iframes=maxf(0,game.player.iframes-1.0/15)
 		game.player._process(1.0/15)
 		await render("res://vfx_frames/%03d.png"%frame,"实战特效演示 · 辅光月刃 / 玉皮受击 / 蛮力 / 黄骆 / 腾跃")
+
+
+func launch(id: String, from: Vector2, distance: float) -> void:
+	reset()
+	var p:Player=game.player
+	p.position=from
+	p._process(0)
+	p.aperture.rank=5
+	p.aperture.stage=3
+	p.utility_gu.cooldowns.clear()
+	p.skill_slots[0]=instances[id].id
+	p.cast_cds[0]=0
+	game.fx.gu.advance(0,game)
+	game.cast_skill(0,from+Vector2.RIGHT*distance)
+
+func projectile_styles() -> void:
+	var p:Player=game.player
+	var base:=HouseInterior.ORIGIN+Vector2(-62,24)
+	for low in [false,true]:
+		game.low_quality=low
+		var styles:={}
+		var casts:=0
+		for id in GameData.GU_ORDER:
+			var skill:Dictionary=GameData.GU[id].skill
+			if skill.kind!="utility_projectile": continue
+			casts+=1
+			var style:=GuSpellArt.motif(id)
+			var prefix:="res://shot_spell_"+style+("_low" if low else "")
+			var amount:=int(skill.get("count",1))
+			launch(id,base,124.0)
+			expect(p.animation.cast_id==id and game.projectiles.size()==amount and count("element_hit")==0,"projectile cast "+id)
+			game._update_projectiles(0.13)
+			p._process(0.13)
+			for pr in game.projectiles:
+				expect(pr.gu_id==id and pr.trail.size()>1 and pr.trail.size()<=(8 if low else 16),"moving trail "+id)
+			if not styles.has(style): await render(prefix+".png",GameData.GU[id].name+" · 出手")
+			game._update_projectiles(0.8)
+			game.fx._process(0.1)
+			p._process(0.4)
+			expect(game.projectiles.is_empty() and count("element_hit")==amount,"one landing per projectile "+id)
+			for e in game.fx.gu.events:
+				if e.kind=="element_hit":
+					expect(e.id==id and e.surface and absf(base.distance_to(e.pos)-124.0)<0.1,"landing anchor "+id)
+			if not styles.has(style): await render(prefix+"_hit.png",GameData.GU[id].name+" · 落点")
+			styles[style]=true
+			game.fx._process(0.27)
+			expect(count("element_hit")==0,"landing retires "+id)
+		expect(casts==23 and styles.size()==9,"23 ranged Gu and 9 visual families in each quality mode")
+	game.low_quality=false
+	reset()
+	var target:Enemy=game.spawn_enemy("moon_blade",base+Vector2(68,0))
+	launch("frost_midge",base,124.0)
+	game._update_projectiles(0.25)
+	expect(target.dead and count("element_hit")==2,"piercing shot hits creature once and reaches the surface")
+	var contacts:=0
+	for event in game.fx.gu.events:
+		if event.kind=="element_hit" and not event.surface: contacts+=1
+	expect(contacts==1,"only terrain hits produce a ground accent")
+
+# Optional fixed-step recordings use the actual viewport, player, attack and projectile handlers.
+func record_moves() -> void:
+	var p:Player=game.player
+	var dt:=1.0/25.0
+	var center:Vector2=game.get_viewport_rect().size*0.5
+	var path:="res://motion_frames/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	reset()
+	# Keep the demo mat clear after the impact tests have broken the underlying boards.
+	var boards:={}
+	var objects:Dictionary=game.world.destruction.objects
+	for key in objects.keys():
+		if objects[key].kind=="plank":
+			boards[key]=objects[key]
+			objects.erase(key)
+	game.world.interior.queue_redraw()
+	p.atk_cd=0
+	p.position=HouseInterior.ORIGIN+Vector2(-68,0)
+	p._process(0)
+	game.camera.zoom=Vector2.ONE*3.4
+	game.camera.force_update_scroll()
+	label.position=center+Vector2(-574,-204)
+	for frame in 115:
+		if frame<10: p.position.x+=p.speed*dt
+		if frame>=16 and frame<112 and (frame-16)%16==0:
+			game.basic_attack(p.position+Vector2.RIGHT*80)
+			expect(p.animation.action=="strike" and p.animation.beat==int((frame-16)/16.0),"live combo order")
+		p.atk_cd=maxf(0,p.atk_cd-dt)
+		game.fx._process(dt)
+		p._process(dt)
+		var title:String="疾行" if frame<10 else ("收步" if frame<16 else SkillLibrary.STRIKES[p.animation.beat])
+		await render(path+"moves_%03d.png"%frame,title)
+	game.camera.zoom=Vector2.ONE*2.4
+	game.camera.force_update_scroll()
+	label.position=center+Vector2(-406,-153)
+	for id in ["stream_gu","frost_midge","ember_moth","thunder_pupa","vine_spider","wind_shear","venom_gnat","stone_pellet","golden_splinter"]:
+		launch(id,HouseInterior.ORIGIN+Vector2(-52,13),86.0)
+		for frame in 25:
+			game.fx._process(dt)
+			game._update_projectiles(dt)
+			p._process(dt)
+			await render(path+id+"_%03d.png"%frame,GameData.GU[id].name)
+	objects.merge(boards)
+	game.world.interior.queue_redraw()

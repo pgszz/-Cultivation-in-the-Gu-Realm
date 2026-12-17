@@ -32,6 +32,9 @@ func click(button: Control) -> void:
 		e.pressed=pressed
 		viewport.push_input(e,true)
 	if is_instance_valid(game) and game.is_inside_tree(): await tree.process_frame
+	if is_instance_valid(game) and game.is_inside_tree() and game.start_screen.loading.visible:
+		await game.start_screen.loading.finished
+		await tree.process_frame
 
 static func prepare_cultivator(main: Node) -> void:
 	# 已有蛊师玩法的显式测试夹具；正常创建路径及开窍专项不调用。
@@ -435,7 +438,7 @@ func _check_routes() -> void:
 func _check_exploration() -> void:
 	var p:Player=game.player
 	var inv:Inventory=game.get_node("/root/Inv")
-	expect(GameData.MAP_W*GameData.MAP_H==172800,"world area expanded to 480x360")
+	expect(GameData.MAP_W*GameData.MAP_H==230400 and World.EXPLORATION_SITES.size()==44,"continuous southern surface covers 480x480 tiles with 44 sites")
 	expect(HouseInterior.ORIGIN.x-HouseInterior.BOUNDS.size.x>GameData.MAP_W*32,"interiors stay outside enlarged outdoor world")
 	for chunk in game.world.terrain_chunks.values():
 		expect(chunk.texture.get_width()<=1024 and chunk.texture.get_height()<=1024,"terrain textures fit 1024 pixel chunks")
@@ -515,6 +518,26 @@ func _click_order(id: String) -> void:
 	game.village_ui.action_scroll.ensure_control_visible(button)
 	await click(button)
 
+func _click_order_route(id: String) -> void:
+	var ui:VillageUI=game.village_ui
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	var marker:Button=ui.actions.find_child("OrderRoute_"+id,true,false)
+	expect(marker!=null and not marker.disabled,"commission route available for "+id)
+	if marker==null: return
+	ui.action_scroll.ensure_control_visible(marker)
+	await click(marker)
+
+func _capture_commission(key_name: String) -> void:
+	var ui:VillageUI=game.village_ui
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var viewport:=game.get_viewport()
+	expect(viewport.get_visible_rect().encloses(ui.panel.get_global_rect()) and ui.actions.size.x<=ui.action_scroll.size.x,"commission panel and rows fit viewport "+key_name)
+	var image:=viewport.get_texture().get_image()
+	expect(image.save_png("res://shot_commission_%s_%d.png"%[key_name,image.get_width()])==OK,"commission capture "+key_name)
+
 func _check_commissions_and_camps() -> void:
 	var p:Player=game.player
 	var inv:Inventory=game.get_node("/root/Inv")
@@ -525,22 +548,59 @@ func _check_commissions_and_camps() -> void:
 	game.minimap_ui.set_mode("notes")
 	expect(game.minimap_ui.notes.visible and game.minimap_ui.notes.text.contains("东麓竹坳") and game.minimap_ui.notes.text.contains("补给已领取"),"travel notes reflect real visits and claimed camp supplies")
 	game.journal.close()
+	inv.remove_item("timber",inv.get_item_count("timber"))
 	ui.show_commissions()
 	expect(ui.order_buttons.timber.disabled and not ledger.accept("timber",game),"remote ledger cannot accept commissions")
+	await _click_order_route("counter")
+	expect(game.world.house_at(game.waypoint).get("id")=="archive" and not ledger.state("timber").accepted,"a traveler can mark a working counter before gathering materials")
+	var prior_orders:=ledger.save_data()
+	for id in CommissionLedger.ORDERS:
+		ledger.state(id).completed=1
+		ledger.state(id).remaining=CommissionLedger.ORDERS[id].cooldown
+	ui.show_commissions()
+	expect(ui.actions.find_child("OrderRoute_*",true,false)==null,"no counter or field route when every order is completed or cooling")
+	ledger.load_data(prior_orders)
+	ui.show_commissions()
+	var notes:=ledger.progress("mountain_notes",game)
+	expect(notes.contains("2/9") and notes.contains("溪谷渡口") and notes.contains("远山观景台") and notes.contains("溪边营地") and not notes.contains("东麓竹坳") and not notes.contains("山民歇脚棚") and not notes.contains("东岭望山台"),"nine-stop survey lists outstanding original sites only")
+	await _click_order_route("mountain_notes")
+	expect(game.waypoint_name=="南麓竹坡" and game.waypoint_layer==0 and not ledger.state("mountain_notes").accepted,"preview points to the closest unvisited stop without accepting")
+	await _capture_commission("survey")
 	ui.close()
 	game.enter_house(World.HOUSE_DATA[1])
-	inv.remove_item("timber",inv.get_item_count("timber"))
 	ui.show_commissions()
 	await _click_order("timber")
 	expect(ledger.state("timber").accepted and ui.order_buttons.timber.disabled,"real accept button records order and waits for materials")
 	var money:int=p.crystals
 	var petals:int=inv.get_item_count("moon_petals")
 	expect(not ledger.submit("timber",game) and p.crystals==money and inv.get_item_count("moon_petals")==petals,"insufficient materials cannot grant or consume anything")
-	inv.add_item("timber",8)
+	inv.add_item("timber",2)
 	ui.show_commissions()
+	expect(ledger.progress("timber",game).contains("还缺 4") and ui.order_buttons.timber.disabled,"partial timber supply gives exact deficit")
+	await _click_order_route("timber")
+	expect(game.waypoint==MountainJourney.surface_point(World.EXPLORATION_SITES[4]) and game.poi_cd.bamboo_hollow>0 and inv.get_item_count("timber")==2,"gathering points to ready timber using the outdoor doorway and never harvests on click")
+	var previous_cooldowns:Dictionary=game.poi_cd.duplicate()
+	for site in World.EXPLORATION_SITES:
+		if site.kind=="timber": game.poi_cd[site.id]=45.0
+	game.poi_cd.red_pine=3.5
+	expect(ledger.next_site("timber",game).id=="red_pine","when every timber source is cooling, mark the first to recover")
+	game.poi_cd=previous_cooldowns
+	inv.add_item("timber",6)
+	var extra:=inv.room_for("moon_petals")-7
+	inv.add_item("moon_petals",extra)
+	ui.show_commissions()
+	var bag:=inv.items.duplicate()
+	expect(ledger.ready("timber",game) and ui.order_buttons.timber.disabled and ledger.reward_blocker("timber",game).contains("月兰花瓣腾出 3") and not ledger.submit("timber",game) and inv.items==bag and p.crystals==money,"seven free spaces block ten petals, preserve eligibility and identify the three missing spaces")
+	expect(not ui.title.text.contains("可交付"),"insufficient reward room is excluded from the delivery count")
+	await _capture_commission("capacity")
+	inv.remove_item("moon_petals",extra)
+	ui.show_commissions()
+	expect(not ui.order_buttons.timber.disabled and ui.actions.find_child("OrderRoute_timber",true,false)==null,"making room enables local hand-in without another field trip")
+	expect(ui.title.text.contains("1 份可交付"),"only the accepted order with reward space counts as deliverable")
 	await _click_order("timber")
 	expect(inv.get_item_count("timber")==2 and p.crystals==money+10 and inv.get_item_count("moon_petals")==petals+10,"real submit button exchanges exactly six wood for promised rewards")
 	expect(not ledger.submit("timber",game) and not ledger.accept("timber",game) and p.crystals==money+10,"repeat click and cooldown cannot duplicate rewards")
+	expect(ui.order_buttons.timber.disabled and ledger.next_site("timber",game).is_empty(),"cooling order offers no new errand")
 	var cooldown:float=ledger.state("timber").remaining
 	game._process(1)
 	expect(ledger.state("timber").remaining==cooldown,"commission menu pauses cooldown")
@@ -570,6 +630,17 @@ func _check_commissions_and_camps() -> void:
 	var wood:int=inv.get_item_count("timber")
 	money=p.crystals
 	expect(not ledger.submit("timber",game) and inv.get_item_count("timber")==wood and p.crystals==money,"completed material order cannot transact from wilderness")
+	game.residents.archive.hostile=true
+	ui.show_commissions()
+	await _click_order_route("timber")
+	expect(ui.order_buttons.timber.disabled and game.waypoint==World.HOUSE_DATA[1].pos+Vector2(0,40) and game.world.house_at(game.waypoint).get("id")=="shop" and ledger.ready("timber",game),"ready material order skips hostile academy and targets an actual open shop door")
+	await _capture_commission("return")
+	game.residents.shop.dead=true
+	ui.show_commissions()
+	expect(ledger.next_counter(game).is_empty() and ui.order_buttons.timber.disabled and ui.actions.find_child("OrderRoute_timber",true,false)==null,"no usable counter means no false delivery route")
+	game.residents.shop.dead=false
+	game.residents.archive.hostile=false
+	ui.close()
 	# Prior real exploration counts, while one missing stop prevents completion.
 	game.enter_house(World.HOUSE_DATA[1])
 	ledger.accept("east_trail",game)
@@ -579,7 +650,7 @@ func _check_commissions_and_camps() -> void:
 	expect(not ledger.ready("east_trail",game) and not ledger.submit("east_trail",game),"survey requires every named stop")
 	var next:Dictionary=ledger.next_site("east_trail",game)
 	ui.show_commissions()
-	ui._mark_order(next)
+	await _click_order_route("east_trail")
 	expect(game.waypoint==Vector2(next.pos)*32+Vector2(16,16) and next.id=="central_camp","survey points to the next unvisited stop")
 	ui.close()
 	game.exit_house(false)
@@ -587,12 +658,17 @@ func _check_commissions_and_camps() -> void:
 	game._try_poi_interact()
 	expect(ledger.ready("east_trail",game),"actual camp interaction completes survey without combat")
 	ui.close()
+	ui.show_commissions()
+	await _click_order_route("east_trail")
+	expect(game.waypoint==World.HOUSE_DATA[3].pos+Vector2(0,40) and game.waypoint_name=="古月学堂" and ui.order_buttons.east_trail.disabled,"last survey stop switches route to the closer usable counter without remote payout")
+	ui.close()
 	game.enter_house(World.HOUSE_DATA[1])
 	ui.show_commissions()
 	money=p.crystals
 	var wine:int=inv.get_item_count("bamboo_wine")
 	await _click_order("east_trail")
 	expect(p.crystals==money+45 and inv.get_item_count("bamboo_wine")==wine+2,"survey GUI grants exact one-time rewards")
+	expect(ui.order_buttons.east_trail.disabled and ui.actions.find_child("OrderRoute_east_trail",true,false)==null,"completed one-time order has neither a transaction nor a marker")
 	ui.close()
 	game.save_game()
 	game._load_save()

@@ -90,10 +90,15 @@ func guard_hit(pos: Vector2, id: String, reduced: float, broken: bool) -> void:
 	emit("guard_break" if broken else "guard_hit",pos,id,0.45 if broken else 0.32,{"reduced":reduced})
 
 func impact(pr: Dictionary, surface: bool = false) -> void:
-	if pr.get("gu_id","") not in ["moon_blade","moon_glow"]: return
+	var id:String=pr.get("gu_id","")
+	if GameData.is_utility_gu(id):
+		emit("element_hit",pr.pos,id,0.36,{"angle":Vector2(pr.vel).angle(),"color":pr.color,"surface":surface,"travel":pr.travel})
+		return
+	if id not in ["moon_blade","moon_glow"]: return
 	emit("moon_hit",pr.pos,pr.gu_id,0.34,{"angle":Vector2(pr.vel).angle(),"strong":float(pr.r)>6,"surface":surface})
 
 static func _star(c:CanvasItem,pos:Vector2,r:float,color:Color,rotation:float=0) -> void:
+	if r<0.25 or color.a<=0.005: return
 	var pts:=PackedVector2Array()
 	for i in 10: pts.append(pos+Vector2.from_angle(rotation-PI/2+i*PI/5)*(r if i%2==0 else r*0.42))
 	c.draw_colored_polygon(pts,color)
@@ -102,14 +107,15 @@ static func _line(c:CanvasItem,points:Array,color:Color,width:float=1.0) -> void
 	c.draw_polyline(PackedVector2Array(points),color,width,true)
 
 static func _plate(c:CanvasItem,pos:Vector2,size:Vector2,col:Color,shape:int=0) -> void:
+	if minf(size.x,size.y)<0.15 or col.a<=0.005: return
 	var pts:=PackedVector2Array()
 	if shape==0:
 		pts=PackedVector2Array([pos+Vector2(0,-size.y),pos+Vector2(size.x,0),pos+Vector2(0,size.y),pos+Vector2(-size.x,0)])
 	else:
 		pts=PackedVector2Array([pos+Vector2(-size.x,-size.y*0.7),pos+Vector2(size.x*0.6,-size.y),pos+size,pos+Vector2(-size.x*0.8,size.y*0.8)])
-	c.draw_colored_polygon(pts,Color(col,0.20))
+	c.draw_colored_polygon(pts,Color(col,0.20*col.a))
 	pts.append(pts[0])
-	c.draw_polyline(pts,Color(col,0.8),1.2,true)
+	c.draw_polyline(pts,Color(col,0.8*col.a),1.2,true)
 
 func draw_player(c:CanvasItem,game:Node,front:bool) -> void:
 	var p:Player=game.player
@@ -237,6 +243,7 @@ func draw_world(c:CanvasItem,game:Node) -> void:
 		var col:=tint(e.id)
 		var pos:Vector2=e.pos
 		match e.kind:
+			"element_hit": GuSpellArt.impact(c,e,t,low_quality)
 			"moon_cast":
 				c.draw_set_transform(pos+CAST_HEIGHT+Vector2.from_angle(e.angle)*13,e.angle)
 				c.draw_arc(Vector2.ZERO,8+t*11,-1.3,1.3,20,Color(col,fade),2,true)
@@ -253,10 +260,23 @@ func draw_world(c:CanvasItem,game:Node) -> void:
 					c.draw_line(start,start+dir*(4+fade*7),Color(col,fade),1.5 if i%2 else 2.2,true)
 				c.draw_arc(pos,4+t*19,0,TAU,24,Color(col,fade*0.6),1.4,true)
 			"melee":
-				pos+=CAST_HEIGHT
 				var a:float=e.angle
 				var radius:=lerpf(24,48,t)
-				var start:=a-0.85+t*0.9
+				var beat:=int(e.get("beat",0))
+				pos+=ActorMotion.strike_center(a,beat)
+				if beat>=3:
+					# The actor's hand trail already conveys the direction of these moves.
+					if e.strong: GuSpellArt.sweep(c,pos,Vector2(radius,radius*0.65),a-1.35,2.7,5,Color(col,fade))
+					continue
+				if beat==0:
+					var dir:=Vector2.from_angle(a)
+					for i in [-1,1]: c.draw_line(pos+dir*(radius-17)+dir.orthogonal()*i*6,pos+dir*radius,Color(col,fade),3 if e.strong else 1.5,true)
+					continue
+				if beat==2:
+					var at:=pos+Vector2.from_angle(a)*33
+					c.draw_arc(at,t*14+2,0,TAU,20,Color(col,fade),3 if e.strong else 1.5,true)
+					continue
+				var start:=a-0.05-t*0.9
 				c.draw_arc(pos,radius,start,start+0.9,24,Color(col,fade*0.85),4 if e.strong else 2,true)
 				c.draw_arc(pos,radius-5,start+0.1,start+0.75,20,Color(col,fade*0.3),2,true)
 			"guard_hit","guard_break":

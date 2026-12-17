@@ -2,7 +2,7 @@ class_name AwakeningUI
 extends Control
 
 const DURATION := 12.0
-const HOPE_TEXT := "希望蛊 · 开窍消耗蛊\n微弱白光从花海升起，汇入体内，开辟空窍。希望蛊随后消散成窍壁光膜，空窍中凝成青铜元海。\n\n转数、食性与稀有程度尚未核实；本版按仪式蛊处理，不进入快捷位，也不成为本命蛊。"
+const HOPE_TEXT := "微弱白光从花海升起，汇入体内，开辟空窍。希望蛊随后消散成窍壁光膜，空窍中凝成青铜元海。\n\n转数、食性与稀有程度尚未核实；本版按仪式蛊处理，不进入快捷位，也不成为本命蛊。"
 var game: Node
 var view: AwakeningView
 var title: Label

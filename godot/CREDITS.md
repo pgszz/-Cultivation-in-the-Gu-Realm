@@ -1,6 +1,6 @@
 # 素材来源
 
-记录更新：2026-11-20。[项目首页](../README.md) · [接入指南](../资源获取实操指南.md)。
+记录更新：2026-12-14。[项目首页](../README.md) · [接入指南](../资源获取实操指南.md)。
 
 ## 素材总索引
 
@@ -8,15 +8,19 @@
 
 | 资源 | 实际范围与状态 | 来源或说明 |
 | --- | --- | --- |
+| 伤痕与破衣 | 身体页与场景角色共用一张六格透明贴花，血滴和地面痕迹由游戏绘制 | 内置 image_gen 生成，见[素材记录](assets/ui/SOURCE.json) |
+| 身体检查 | 一张透明正面经脉人像，由 `BodyDiagram` 叠加交互标记 | 内置 image_gen 生成，见[原画记录](assets/ui/SOURCE.json) |
+| 首页 | 水墨月夜山谷背景一张，`StartScreen` 使用 | 内置 image_gen 生成，见[尺寸、创作要点和 SHA-256](assets/ui/SOURCE.json) |
 | 蛊虫 | 120 张正式透明插画及 1 张希望蛊仪式插画，`GuArt` 统一引用 | [蛊图来源](assets/gu/painted/SOURCE.json)、下方各批次记录 |
 | 人物与环境 | 主角、通用居民、建筑、植被、家具、基础地面与五域示意图 | [painted_world](assets/painted_world/SOURCE.json)、[美术](ART.md) |
 | 通用人员 | 20 套外观（4 套居民加 16 套新职业形象） | [people](assets/people/SOURCE.json) |
-| 原著关键人物 | 方源、方正、白凝冰、青书四套独立动作；人员外观合计 24 套 | [canon](assets/people/canon/SOURCE.json)、[人物依据](../青茅山关键人物.md) |
+| 分层人员 | 12 组面貌、10 套衣装、20 件头饰和 13 件腰饰 | [来源、生成要点与摘要](assets/character_library/SOURCE.json)、[接入说明](ART.md#npc-分层素材库) |
+| 原著关键人物 | 方源、方正、白凝冰、青书四套独立动作；固定外观合计 24 套 | [canon](assets/people/canon/SOURCE.json)、[人物依据](../青茅山关键人物.md) |
 | 商家城与新地面 | 全景、透明商楼、八种地面，共十张原图 | [shang_city](assets/shang_city/SOURCE.json) |
 | 普通物品与肉类 | 七种常用物品、七种肉类插图，`ItemArt` 统一引用 | [items](assets/items/painted/SOURCE.json) |
 | 动物与妖兽 | 九张插画及运行时网格动作 | [wildlife](assets/wildlife/painted/SOURCE.json) |
 | 玩家外观模板 | 代码绘制与导出，用户导入图仅在个人角色目录保存 | [character_templates](assets/character_templates/SOURCE.json)、[导入格式](CHARACTER_ART.md) |
-| 程序表现 | 分层山岩/洞网、水帘、梯田、人体、元海、UI、音效；未接外部背景音乐库 | 下方“程序绘制” |
+| 程序表现 | 分层山岩/洞网、水帘、梯田、伤势标记、元海、UI、音效；未接外部背景音乐库 | 下方“程序绘制” |
 | 历史资源 | Ninja Adventure、旧蛊 SVG、早期整山图保留对照及许可；不作为当前正式蛊图 | 下方独立署名与历史状态 |
 | 截图与演示 | 按验证快照保存，非运行资源 | [截图索引](screenshots/README.md) |
 
@@ -43,13 +47,13 @@
 
 ## 程序绘制
 
-水帘和梯田、篝火与旧炉、室内布局、人体示意图、地图交互标记、空窍元海、界面和音效由项目代码绘制或合成。人物姿态变换、疾步残影、局部受击、建筑碎片坠落和扬尘也是项目代码实现。
+水帘和梯田、篝火与旧炉、室内布局、人体伤势标记、地图交互标记、空窍元海、界面和音效由项目代码绘制或合成。人物姿态变换、疾步残影、局部受击、建筑碎片坠落和扬尘也是项目代码实现。
 
 衣冠工坊的三种衣装、三种发型、体型与四方向动作由 [CharacterAppearance.gd](scripts/CharacterAppearance.gd) 原创程序绘制：先生成几何轮廓与渐变，再由 Godot 光栅化为透明图集。[人物与衣服模板](assets/character_templates) 为同一生成器导出的 PNG，没有使用第三方图片输入；布局、参数与摘要见 [SOURCE.json](assets/character_templates/SOURCE.json)。用户自行导入的 PNG 仅存于本机角色目录，不属于仓库素材。
 
 ## 人物、建筑与地图 · 原创生成
 
-六幅正式 1536×1024 PNG 位于 [assets/painted_world](assets/painted_world)：主角动作图集、四类居民动作图集、建筑/废墟图集、山林/家具图集、地面材质图集和五域示意图。由内置 image_gen 制作，PNG 原样复制；居民第二版由同一工具去除背景。文件摘要、原始输出位置、完整提示词和实际 alpha 范围见 [SOURCE.json](assets/painted_world/SOURCE.json)，接入和动画范围见 [ART.md](ART.md)。
+七幅正式 1536×1024 PNG 位于 [assets/painted_world](assets/painted_world)：主角基础与扩展动作两套图集、四类居民动作图集、建筑/废墟图集、山林/家具图集、地面材质图集和五域示意图。由内置 image_gen 制作，PNG 原样复制；居民第二版由同一工具去除背景。文件摘要、生成提示、来源和实际 alpha 范围见 [SOURCE.json](assets/painted_world/SOURCE.json)，接入和动画范围见 [ART.md](ART.md)。
 
 图集不使用 Ninja Adventure 的人物或建筑作为输入，不套用第三方素材的 CC0/CC BY 声明。人物服装、房屋形制、地图轮廓为原创游戏美术推导；未宣称原著精确复原或官方插画。五域图只是方位示意，真实可游玩地图仍由程序网格定义。
 

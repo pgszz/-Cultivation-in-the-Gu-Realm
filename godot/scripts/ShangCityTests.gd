@@ -132,6 +132,10 @@ func run(main: Node) -> void:
 	game.basic_attack(ShangCityData.ORIGIN+Vector2(430,540))
 	test.expect(game.world.destruction.health("shang:stones")<360,"actual attack damages city building")
 	var prop:WorldProp=city.props[0]
+	var left:=ShangCityData.ORIGIN+Vector2(370,535)
+	game.spawn_projectile(left+Vector2(0,60),Vector2(0,-520),175,"none","player",{})
+	game._update_projectiles(0.2)
+	test.expect(prop.structure.hp[0]==0 and city.available("stones") and not city.collides(left,12),"city projectile opens one bay while the shop remains usable")
 	game.strike_world(game.player.position,85,1000,"none",Vector2.UP,-1,false,"shang:stones")
 	test.expect(prop.broken and prop.collapse_elapsed==0 and not city.available("stones"),"collapse starts and service closes")
 	test.expect(not game.world.collides(ShangCityData.ORIGIN.x+430,ShangCityData.ORIGIN.y+540,12),"collapsed building releases collision")
@@ -185,8 +189,11 @@ func run(main: Node) -> void:
 	var health:float=game.player.hp
 	city.opponent.tick(0.6,game)
 	test.expect(game.player.hp<health,"opponent windup delivers real damage")
+	city.opponent.take_damage(city.opponent.max_hp*0.5,game)
+	test.expect(city.opponent.is_bleeding() and city.bout and not city.opponent.defeated,"arena half-health opponent bleeds during the bout")
 	await shot("arena_combat")
 	city.opponent.take_damage(1000,game)
+	test.expect(city.opponent.defeated and not city.opponent.is_bleeding(),"arena defeat stops bleeding before deferred settlement")
 	await game.get_tree().process_frame
 	test.expect(not city.bout and city.wins==1 and game.player.crystals==cash+30,"defeat settles exactly one victory")
 	cash=game.player.crystals

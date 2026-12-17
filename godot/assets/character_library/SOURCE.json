@@ -1,0 +1,178 @@
+{
+  "created": "2026-12-14",
+  "generator": "Built-in image_gen.imagegen",
+  "usage": "原创普通 NPC 部件与服装，游戏美术设计。PNG 保留生成结果，Godot 在运行时组合。",
+  "prompt_summary": "手绘国风山寨 RPG 透明 PNG 素材。衣装为 1536×1024，每格 256×256，空领口，四行正、左、背、右，六列站立、两步、出手、抬掌、倒地。配饰和头部单独绘制。无文字、网格、场景和地面。",
+  "assets": [
+    {
+      "file": "body.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "366738219a88d3ffb440e502ee419a30c5be96c5cd9e6d2d9fa1ecf1305f2fef",
+      "source": "call_BFX5T4CVfecVPMlRAlqbmjhv",
+      "prompt_summary": "素衣底层，深灰贴身常服，保持自然肩宽、四肢与脚位。"
+    },
+    {
+      "file": "faces.png",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "sha256": "0f4ee2e2570dde527673df6af96b225b8eb19b9a0a01813b33bc17bd9d07ddb7",
+      "source": "call_18i2A2U8KxFOZ9msdpjPr4Md",
+      "prompt_summary": "六种成人头部，束发青年、短髯壮年、盘发女子、银发女子、白须老人、马尾女子。按正面、向右侧面、背面排列，保留短颈。"
+    },
+    {
+      "file": "ornaments.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "8d302cb4097586b4bd5d0c461ded9cc250530f0a615df07159669954c675f609",
+      "source": "call_AZrxY7pr0R2CMiV4C1E4buvM",
+      "prompt_summary": "独立的斗笠、银冠、花簪、红带、蝶梳、玉冠、玉坠、药囊和铜铃，三列三行。"
+    },
+    {
+      "file": "jade.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "8524c99e9bbc96c6db23084231391874dec19550815bed9360f0c8eb680c023c",
+      "source": "call_BaOrypaWyRwCKT6g3bCa73Vz",
+      "prompt_summary": "竹青短袖行装，米白交领、缠腕、金色纹边和轻便束腿。"
+    },
+    {
+      "file": "bronze.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "54277965405872ed7187e600022dde071cefdefe3d5cab183b81d89c659fa27f",
+      "source": "call_O6tWwubzM6ejwQm14Ste6hqa",
+      "prompt_summary": "绛红铜甲，厚肩甲与层叠衣摆，站立抱臂。"
+    },
+    {
+      "file": "orchid.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "2b592f2e26da9c538fb3540e552947df84efd47aa492e66a55114a052babf1d9",
+      "source": "call_cPE0t1vsvib4lcHc7mf9GJae",
+      "prompt_summary": "青绿兰裙与象牙色层叠下摆、金绣和宽袖。正面居中交领、双肩自然舒展，双手在腰带下方交握。去除背景，保留全部姿势。"
+    },
+    {
+      "file": "indigo.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "07f03008094b384e0697a98d2156d9e748aab21d8142852954dc8a30c75a737a",
+      "source": "call_WwSGXcedoeViN1T27fXklsuq",
+      "prompt_summary": "靛蓝巡卫服，银边短披、护臂、深灰裤、白绑腿、深靴。背面表现披风纹饰。"
+    },
+    {
+      "file": "cotton.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "1cb144f50b8e91a1cffd72b14f272c6639afefc0b7c10e947ed0a9612bfc313e",
+      "source": "call_C2hGI3krX1upnVhJ68YIm8bd",
+      "prompt_summary": "山村劳动者赭麻短褂、青布束带、褪色蓝裤、白绑腿和草鞋。"
+    },
+    {
+      "file": "plum.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "0c221e8a16323190d04528523a553d1cd1cfea6a34bb2989e8a78abd440eef23",
+      "source": "call_NudSLnSUzQq3fUK1ULtoJfWd",
+      "prompt_summary": "女商人绛红梅色绸衣、绣金短披、米白绒边、深色束腰和浅粉褶裙。"
+    },
+    {
+      "file": "travel.png",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "sha256": "aba193bac74bccedac9257f4caad5f3af1575fb154f2e19a2d12ce4422b0474b",
+      "source": "call_eLbGJUDl2iUSRUauXA4dVpM1",
+      "prompt_summary": "四列三行独立配饰。方巾、缠头、毡帽、暖帽，牡丹绢花、金凤梳、银月冠、木簪垂玉，葫芦、皮钱袋、竹筒和香囊。"
+    },
+    {
+      "file": "headwear.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "4916bf51bc681477f02a476242625b02e2796e506eb64ffd044d65b82ffd37c1",
+      "source": "call_c3QyDSeW1lYUBkx2HwLY8H1P",
+      "prompt_summary": "六列四行国风透明头戴图集，斗笠、绛红窄发带、玉扣方巾、靛蓝缠头、驼色毡帽、棕绒暖帽。正面、右侧、背面、备用正面。帽檐和飘带避开五官，不含人物或背景。"
+    },
+    {
+      "file": "women.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "4462b25d09221ff82dad56029b41baeee614d82b42f0534b7a597b79891f513c",
+      "source": "call_vzH5EH9POe40K04M2OB11eLy",
+      "prompt_summary": "国风成年女性头部三视图。低盘发织户、霜鬓挽髻医者、高束马尾行人。正面与向右侧面保持自然平视，背面保留相同发型和短颈，无头饰、肩膀和衣物。替代 faces.png 中三个仰头的女性形象。"
+    },
+    {
+      "file": "straw.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "4db59907559c298a548fb174731a63358aa909a5da3c0b66d840d087fe1dc0b6",
+      "source": "call_Oybm4VsHCQou7EH5CXQ0CU73",
+      "prompt_summary": "金蓑短衣，金黄草编蓑肩、交领短衣、苔绿束腰和绑腿。以竹青行装的四向动作作参考。"
+    },
+    {
+      "file": "iris.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "9952aace28a01cf26dd3de5a8ea4dd0445f0b6c65db30078aaa83aec11eaabbc",
+      "source": "call_7nRlryZZiTIQXXR0mtFWmrfW",
+      "prompt_summary": "紫蝶绣裙，银边翠蝶纹肩襟、层叠藤紫宽袖、青缎束腰和淡紫褶裙。以绛梅绒披裙的四向动作作参考。"
+    },
+    {
+      "file": "watch.png",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "sha256": "37e6d3a9422bbaf9330fb99520eabdbffaed1f9cb0b708353647f12843eebb55",
+      "source": "call_auPT5WaBvv00MEPCeGXAJrRD",
+      "prompt_summary": "玄铁云纹甲，银云护肩、玄色鳞甲、冰蓝交领和深色长靴。以竹青行装的四向动作作参考。"
+    },
+    {
+      "file": "highlands.png",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "sha256": "60417be49fd4aad456aefefde4ccb998c34399fa0d8992e4251a5b35a7e4141f",
+      "source": "call_lkwxDKRHFxfAbqoPPmC434Af",
+      "prompt_summary": "六列山民头部三视图。乱发山客、细髯文士、齐刘海双髻、光头壮汉、银发老妪与乌发低髻。参考原有头部三视图。"
+    },
+    {
+      "file": "trinkets.png",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "sha256": "15cc6b20ae5e4eba214ea8c0f6cbe553141b4eee2edc9621cd91650155dc74cf",
+      "source": "call_SHIPFvloOz5iHzdkdXnA1uF8",
+      "prompt_summary": "紫蝶梳、金桂簪、白莲玉冠、嵌红石角扣、翠羽簪、朱果簪和六种腰饰。独立透明裁片。"
+    }
+  ]
+}

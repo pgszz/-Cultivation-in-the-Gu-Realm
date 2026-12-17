@@ -10,10 +10,14 @@ static func movement(game: Node, direction: Vector2) -> Dictionary:
 	factors.append(["肉身蛊效",p.body_gu.modifier("move")])
 	if float(p.status.get("slow",0))>0: factors.append(["迟缓",0.55])
 	if float(p.status.get("shock",0))>0: factors.append(["震颤",0.8])
+	var ice:float=game.timeline.ice_speed(p.position)
+	if ice<1.0: factors.append(["冰川余寒",ice])
 	var water:float=game.world.water_speed(p.position)
 	if game.world.swimming_at(p.position) and p.utility_gu.has("swim"): water=1.0
 	factors.append(["游泳" if game.world.swimming_at(p.position) else "冰面",water])
-	if not game.world.in_interior:
+	if game.world.in_interior:
+		if game.world.destruction.broken(game.world.interior.plank_at(p.position)): factors.append(["破损地板",0.74])
+	else:
 		if float(game.world.environment.state(TerrainLayers.cell_at(p.position),game.world.layer).get("wet",0))>0 and not game.world.water_at(p.position):
 			factors.append(["湿地",0.85])
 		factors.append(["地形坡度",game.world.blocks.speed_multiplier(p.position,direction)])
@@ -112,15 +116,15 @@ static func snapshot(game: Node) -> Dictionary:
 	var guard:=g.usable(gus,g.guard_id)
 	if guard!=null:
 		var sk:Dictionary=GameData.GU[guard.template_id].skill
-		effects.append(effect("guard",guard.name,"减伤 %.0f%%"%(float(sk.reduction)*100),"受击伤害 -%.0f%%；持续耗元 %.2f/秒，受击每点基础伤害耗元 %.3f。真元不足失效。"%[float(sk.reduction)*100,p.aperture.cost_at_stage(float(sk.upkeep)),p.aperture.cost_at_stage(float(sk.hit_cost))],true))
-	if p.jade_guard: effects.append(effect("jade","玉皮护体","减伤 60%","受击伤害 -60%%；持续耗元 %.2f/秒，受击每点基础伤害耗元 %.3f。真元不足失效。"%[p.aperture.cost_at_stage(1),p.aperture.cost_at_stage(0.35)],true))
+		effects.append(effect("guard",guard.name,"减伤 %.0f%%"%(float(sk.reduction)*100),"受击伤害 -%.0f%%；持续耗元 %s/秒，受击每点基础伤害耗元 %s。真元不足失效。"%[float(sk.reduction)*100,GameData.essence_cost_text(p.aperture.cost_at_stage(float(sk.upkeep))),GameData.essence_cost_text(p.aperture.cost_at_stage(float(sk.hit_cost)))],true))
+	if p.jade_guard: effects.append(effect("jade","玉皮护体","减伤 60%","受击伤害 -60%%；持续耗元 %s/秒，受击每点基础伤害耗元 %s。真元不足失效。"%[GameData.essence_cost_text(p.aperture.cost_at_stage(1)),GameData.essence_cost_text(p.aperture.cost_at_stage(0.35))],true))
 	if g.ward_valid(game):
 		var sk:Dictionary=GameData.GU.moon_raiment.skill
-		effects.append(effect("ward","月霓庇护","庇护同伴","庇护 %s，受到伤害 -%.0f%%；自身减伤 +0。持续耗元 %.2f/秒，受击每点基础伤害耗元 %.3f。距离超过 180 像素或真元不足时解除。"%[g.ward_target.npc_name,float(sk.reduction)*100,p.aperture.cost_at_stage(float(sk.upkeep)),p.aperture.cost_at_stage(float(sk.hit_cost))],true))
+		effects.append(effect("ward","月霓庇护","庇护同伴","庇护 %s，受到伤害 -%.0f%%；自身减伤 +0。持续耗元 %s/秒，受击每点基础伤害耗元 %s。距离超过 180 像素或真元不足时解除。"%[g.ward_target.npc_name,float(sk.reduction)*100,GameData.essence_cost_text(p.aperture.cost_at_stage(float(sk.upkeep))),GameData.essence_cost_text(p.aperture.cost_at_stage(float(sk.hit_cost)))],true))
 	if p.shield>0: effects.append(effect("shield","护盾","吸收 %.0f"%p.shield,"剩余吸收 %.1f 点伤害。"%p.shield,true))
 	if game.active_light_gu()!=null:
-		effects.append(effect("light","小光辅月","月刃 +100%","月光蛊月刃基础伤害 ×2（+100%%），每次额外耗元 %.2f。"%p.aperture.cost_at_stage(float(GameData.GU.little_light.skill.cost)),true))
-	if p.boar_cultivation.active_id!="": effects.append(effect("training","豕蛊养力","养力 +2%/秒","每秒增加永久进度 2 个百分点，耗元 %.2f/秒；每日最多 15 秒，进度上限 100%%。"%p.aperture.cost_at_stage(1),true))
+		effects.append(effect("light","小光辅月","月刃 +100%","月光蛊月刃基础伤害 ×2（+100%%），每次额外耗元 %s。"%GameData.essence_cost_text(p.aperture.cost_at_stage(float(GameData.GU.little_light.skill.cost))),true))
+	if p.boar_cultivation.active_id!="": effects.append(effect("training","豕蛊养力","养力 +2%/秒","每秒增加永久进度 2 个百分点，耗元 %s/秒；每日最多 15 秒，进度上限 100%%。"%GameData.essence_cost_text(p.aperture.cost_at_stage(1)),true))
 	if p.dash_t>0: effects.append(effect("dash","疾步","移速 +220%","移动速度 ×3.2（+220%），与其他移动倍率相乘。",true,p.dash_t))
 	if p.iframes>0: effects.append(effect("iframes","受击保护","免疫受击","短时间免疫再次受击；不阻止伤口继续失血。",true,p.iframes))
 	if p.aperture.stone_reserve>0: effects.append(effect("stone","吸收元石","真元 +1/s","额外补充普通真元 +1/秒，剩余储量 %.1f；元海已满时停止消耗储量。"%p.aperture.stone_reserve,true))
@@ -172,7 +176,7 @@ static func snapshot(game: Node) -> Dictionary:
 			detail="每次基础气血伤害 %.1f，概率触发频率约 %.1f 次/秒；实际伤害受护体、护盾和受击间隔影响。"%[info[key][0],info[key][1]]
 		effects.append(effect(key,String(names.get(key,key)),short_text,detail,false,left))
 	for factor in move.factors:
-		if factor[0] not in ["游泳","冰面","湿地","地形坡度"] or is_equal_approx(float(factor[1]),1): continue
+		if factor[0] not in ["游泳","冰面","湿地","地形坡度","冰川余寒"] or is_equal_approx(float(factor[1]),1): continue
 		effects.append(effect(String(factor[0]),String(factor[0]),"移速 %+.0f%%"%((float(factor[1])-1)*100),"移动速度 %+.0f%%（×%.2f）；离开对应地形后恢复。地形坡度按当前朝向计算。"%[(float(factor[1])-1)*100,factor[1]],false))
 	if g.strain>65: effects.append(effect("strain","蛮力负担","负担 %.0f"%g.strain,"当前负担 %.1f；继续使用蛮力可能拉伤。负担每秒减少 1，实际伤势单独列出。"%g.strain,false))
 	return {"attributes":rows,"effects":effects}

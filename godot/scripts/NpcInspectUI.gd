@@ -76,8 +76,9 @@ func _ready() -> void:
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size=Vector2(0,164 if size.y>=650 else 106)
 	portrait.size_flags_vertical=SIZE_FILL
-	portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	portrait.mouse_filter=MOUSE_FILTER_IGNORE
+	portrait.draw.connect(_draw_wounds)
 	left.add_child(portrait)
 	health_label=UIStyle.label("",15)
 	left.add_child(health_label)
@@ -157,6 +158,11 @@ func _ready() -> void:
 	layout.add_child(UIStyle.label("查看时暂停 · 顶部头像 / Alt + 左键查看 · 近处可交谈与操作物品",13,UIStyle.DIM))
 	hide()
 
+func _draw_wounds() -> void:
+	if not is_instance_valid(person) or person.hp>=person.max_hp: return
+	var side:=Vector2.ONE*minf(portrait.size.x,portrait.size.y)
+	person.wounds.draw_pose(portrait,person,Rect2((portrait.size-side)*0.5,side),0,5 if person.dead else 0)
+
 func _layout_panel() -> void:
 	if panel==null: return
 	if portrait!=null: portrait.custom_minimum_size.y=164 if size.y>=650 else 106
@@ -199,6 +205,7 @@ func refresh() -> void:
 	if active_tab=="canon" and not tabs.canon.visible: active_tab="attributes"
 	var info:=person.inspection_data()
 	info["social"]=person.social.save_data(person)
+	if active_tab=="attributes": info["intel"]=person.gu_arts.report(person)
 	if active_tab=="relations": info["bonds"]=person.social.relations(person)
 	info["tab"]=active_tab
 	info["talk_blocker"]=game.person_talk_blocker(person)
@@ -223,15 +230,18 @@ func refresh() -> void:
 	role_label.text=info.faction+" · "+info.role
 	portrait.texture=NpcAppearance.portrait(person.get_appearance(),person.dead)
 	health_label.text="气血 %.0f / %.0f · %s" % [info.hp,info.max_hp,info.health]
+	if info.wound!="": health_label.text+=" · "+info.wound
+	health_label.add_theme_color_override("font_color",UIStyle.RED if person.is_bleeding() else UIStyle.INK)
 	health_bar.max_value=info.max_hp
 	health_bar.value=info.hp
-	health_bar.modulate=UIStyle.RED if person.dead or person.hp<=person.max_hp*0.25 else Color.WHITE
+	var fill:=health_bar.get_theme_stylebox("fill") as StyleBoxFlat
+	fill.bg_color=UIStyle.RED if person.is_bleeding() or person.hp<=person.max_hp*0.25 else UIStyle.JADE
 	affinity_label.text="好感 %+d · %s" % [person.social.affinity,person.social.label(person)]
 	affinity_label.add_theme_color_override("font_color",person.social.tint(person))
 	affinity_bar.value=person.social.affinity+100
 	affinity_bar.modulate=person.social.tint(person)
-	summary.text="%s\n%s · %s\n衣着 · %s\n\n%s" % [info.place,info.relationship,info.activity,NpcAppearance.STYLES[person.get_appearance()].name,info.description]
-	for key in tabs: tabs[key].modulate=UIStyle.GOLD if key==active_tab else Color.WHITE
+	summary.text="%s\n%s · %s\n衣着 · %s\n\n%s" % [info.place,info.relationship,info.activity,NpcAppearance.description(person.get_appearance()),info.description]
+	for key in tabs: UIStyle.selected(tabs[key],key==active_tab)
 	details.visible=active_tab!="items"
 	items_panel.visible=active_tab=="items"
 	loot_all_button.visible=active_tab=="items" and person.dead
@@ -240,7 +250,7 @@ func refresh() -> void:
 	match active_tab:
 		"canon": details.text=CanonPeople.lore(person.resident_id)
 		"attributes":
-			details.text="[color=#d8bc7c]身份与能力[/color]\n\n身份    %s\n职责    %s\n修为    未探明\n持有蛊虫    未探明\n\n[color=#d8bc7c]徒手行动[/color]\n\n基础攻击    %.0f\n出手间隔    %.1f 秒\n追击速度    %.0f 像素/秒\n\n[color=#93a99f]能力数值为存活时的基础值；当前能否行动见「状态」。[/color]" % [info.role,info.duty,info.get("attack",Npc.ATTACK_DAMAGE),info.get("interval",Npc.ATTACK_INTERVAL),info.get("speed",Npc.PURSUIT_SPEED)]
+			details.text="[color=#d8bc7c]身份与能力[/color]\n\n身份    %s\n职责    %s\n修为    未探明\n持有蛊虫    %s\n杀招    %s\n[color=#93a99f]催动远睛蛊或望野枭蛾蛊可查持蛊。亲眼见过的蛊和杀招会记下。[/color]\n\n[color=#d8bc7c]徒手行动[/color]\n\n基础攻击    %.0f\n出手间隔    %.1f 秒\n追击速度    %.0f 像素/秒\n\n[color=#93a99f]以上为存活时的基础值。人物配蛊与近战杀招为游戏改编。[/color]" % [info.role,info.duty,info.intel.gu,info.intel.combo,info.get("attack",Npc.ATTACK_DAMAGE),info.get("interval",Npc.ATTACK_INTERVAL),info.get("speed",Npc.PURSUIT_SPEED)]
 		"relations":
 			details.text="[color=#d8bc7c]与你的关系[/color]\n\n%s · %s    好感 %+d / 100\n%s\n\n[color=#d8bc7c]人物往来 · %d 人[/color]\n所属势力    %s\n\n" % [info.relationship,person.social.label(person),person.social.affinity,info.relationship_reason,info.bonds.size(),info.faction]
 			for bond in info.bonds:
@@ -255,8 +265,16 @@ func refresh() -> void:
 				var change:="  好感 %+d" % int(entry.change) if int(entry.change)!=0 else ""
 				details.text+="[color=#d8bc7c]%s%s[/color]\n%s%s\n\n" % [NpcSocial.stamp(entry.time),change,str(entry.text).replace("[","[lb]"),"（共 %d 次）" % int(entry.count) if int(entry.count)>1 else ""]
 		"status":
-			details.text="[color=#d8bc7c]身体与行动[/color]\n\n生命    %s\n气血    %.0f / %.0f\n伤势    %s\n行动    %s\n\n[color=#d8bc7c]交谈与服务[/color]\n\n%s\n\n[color=#93a99f]交谈不会自动消除敌对，死亡后不能继续提供服务。[/color]" % ["已死亡" if person.dead else "存活",info.hp,info.max_hp,info.health,info.activity,game.person_talk_blocker(person) if game.person_talk_blocker(person)!="" else "可以交谈"]
-	var reason:String=game.person_talk_blocker(person)
+			var injury:String=info.health
+			if info.wound!="": injury+=" · "+info.wound
+			if info.hp<info.max_hp: injury+=" · 衣物破损"
+			var tip:="交谈不会自动消除敌对，死亡后不能继续提供服务。"
+			if info.talk_blocker=="" and info.wound!="":
+				tip="交谈时选择「帮忙包扎」，消耗 1 份绷带，最多恢复 18 点气血。"
+				if person.is_bleeding(): tip="包扎可以止血。"+tip
+				if person.bandaged: tip="伤口已包扎，可继续治疗至气血回满。"
+			details.text="[color=#d8bc7c]身体与行动[/color]\n\n生命    %s\n气血    %.0f / %.0f\n伤势    %s\n行动    %s\n\n[color=#d8bc7c]交谈与服务[/color]\n\n%s\n\n[color=#93a99f]%s[/color]" % ["已死亡" if person.dead else "存活",info.hp,info.max_hp,injury,info.activity,info.talk_blocker if info.talk_blocker!="" else "可以交谈",tip]
+	var reason:String=info.talk_blocker
 	talk_button.disabled=reason!=""
 	talk_button.text="交谈 · "+String(info.duty)
 	context_label.add_theme_color_override("font_color",UIStyle.DIM)
@@ -282,9 +300,9 @@ func _refresh_items() -> void:
 	gift_button.visible=not person.dead
 	theft_button.visible=not person.dead
 	owner_button.text="遗留物品" if person.dead else "买入"
-	owner_button.modulate=UIStyle.GOLD if item_mode=="buy" else Color.WHITE
-	player_button.modulate=UIStyle.GOLD if item_mode=="sell" else Color.WHITE
-	gift_button.modulate=UIStyle.GOLD if item_mode=="gift" else Color.WHITE
+	UIStyle.selected(owner_button,item_mode=="buy")
+	UIStyle.selected(player_button,item_mode=="sell")
+	UIStyle.selected(gift_button,item_mode=="gift")
 	theft_button.modulate=UIStyle.RED if item_mode=="theft" else Color.WHITE
 	funds_label.text="你的元石  %d    |    对方元石  %d" % [game.player.crystals,person.carried_crystals]
 	var reason:=PersonExchange.blocker(game,person,person.dead)
@@ -333,8 +351,9 @@ func _refresh_items() -> void:
 		label.tooltip_text=inv.get_item_desc(id)
 		row.add_child(label)
 		var count:=int(quantity.value)
-		var unit:=PersonExchange.price(id,not selling)
-		var button:=UIStyle.button("收取 ×%d" % mini(count,int(contents[id])) if person.dead else "%s ×%d · %d 元石" % ["卖出" if selling else "买入",count,unit*count],_item_action.bind(id))
+		var total:=PersonExchange.trade_total(id,count,not selling)
+		var transferable:=mini(inv.room_for(id),mini(count,int(contents[id])))
+		var button:=UIStyle.button("收取 ×%d" % transferable if person.dead else "%s ×%d · %d 元石" % ["卖出" if selling else "买入",count,total],_item_action.bind(id))
 		button.disabled=reason!=""
 		if not person.dead and item_mode in ["gift","theft"]:
 			var offer:Dictionary=PersonExchange.gift_offer(game,person,id,count) if item_mode=="gift" else PersonExchange.theft_offer(game,person,id,count)
@@ -349,7 +368,10 @@ func _refresh_items() -> void:
 		elif not person.dead:
 			var funds:int=person.carried_crystals if selling else game.player.crystals
 			var recipient:int=int(person.carried_items.get(id,0)) if selling else inv.get_item_count(id)
-			button.disabled=button.disabled or count>int(contents[id]) or funds<unit*count or recipient+count>Inventory.MAX_STACK*10
+			button.disabled=button.disabled or total<=0 or count>int(contents[id]) or funds<total or recipient+count>Inventory.MAX_STACK*10
+			if id=="moon_petals" and total<=0:
+				button.text="每 10 片 · 1 元石"
+				button.tooltip_text="请把交易数量设为 10 的倍数。"
 		else:
 			button.disabled=button.disabled or inv.get_item_count(id)>=Inventory.MAX_STACK*10
 		row.add_child(button)

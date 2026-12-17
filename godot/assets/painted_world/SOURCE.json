@@ -3,6 +3,22 @@
   "style": "Original ink-and-gouache game art; architecture, costumes and atlas geography are game art interpretations, not official or exact novel reconstructions.",
   "files": [
     {
+      "file": "hero_motion.png",
+      "source": "call_UigeOBZitx7up8JuVbDeAIBH",
+      "method": "built-in image_gen, 2026-12-14",
+      "prompt": "Based on character.png. Same green robed protagonist. Four directions, six poses: knee lift, running stride, lowered guard, rising fist, low sweeping palm, standing hand seal. Transparent background pass on call_vwcKdl89472vI92a1k3TBq3g.",
+      "size": [
+        1536,
+        1024
+      ],
+      "mode": "RGBA",
+      "sha256": "ffb089e2611867b235c5382979b11b4e3f4f98182fddd2df82a25b563799e769",
+      "alpha_range": [
+        0,
+        254
+      ]
+    },
+    {
       "file": "character.png",
       "source": "C:\\Users\\ASD\\.codex\\generated_images\\01a1ed52-b950-79b2-866f-c05aaaa4e200\\exec-3b5ee28e-74cd-4307-9c1c-d071ee28a541.png",
       "method": "built-in image_gen",

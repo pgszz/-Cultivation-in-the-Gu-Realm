@@ -93,7 +93,7 @@ func absorb_damage(amount: float, p: Player, gus: GuManager) -> float:
 		return amount
 	return amount*(1.0-float(skill.reduction))
 
-func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
+func cast(game: Node, gu: GuVirtual, slot: int, target: Vector2) -> bool:
 	var sk:Dictionary=GameData.GU[gu.template_id].skill
 	if sk.kind not in ["skin_guard","brute_force","endurance","cricket_leap"]: return false
 	var p:Player=game.player
@@ -114,14 +114,14 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 			if gu.template_id=="moon_raiment":
 				var distance:=36.0
 				for person in game.active_npcs():
-					var cursor_distance:float=person.position.distance_to(game.get_global_mouse_position())
+					var cursor_distance:float=person.position.distance_to(target)
 					if person is WorldPerson and not person.dead and not person.hostile and p.position.distance_to(person.position)<=180 and cursor_distance<distance:
 						ward_target=person
 						distance=cursor_distance
 				if ward_target!=null:
 					ward_id=gu.id
 					guard_id=""
-			p.animation.play("cast",p.dir,0.32)
+			p.animation.cast(gu.template_id,p.dir,0.32)
 			game._action_message("%s正在庇护%s；持续与受击耗元，超出 180 像素会消散。" % [gu.name,ward_target.npc_name] if ward_target!=null else "%s护体开启；持续与受击耗元，其他护体不叠加。" % gu.name)
 		p.cast_cds[slot]=0.3
 		return true
@@ -143,7 +143,7 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 		if stamina<stamina_cost(20):
 			game._action_message("体力不足以腾跃，稍作休息。")
 			return true
-		var direction:Vector2=(game.get_global_mouse_position()-p.position).normalized()
+		var direction:Vector2=(target-origin).normalized()
 		for step in 28:
 			# Sample from the fixed origin to avoid accumulated rounding at distant map coordinates.
 			var next:Vector2=origin+direction*((step+1)*4.0)
@@ -181,7 +181,7 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 			game._action_message("借蛐蛐蛊腾跃闪避；碰到障碍会停下。")
 	p.cast_cds[slot]=float(sk.cd)
 	p.cast_flash=0.25
-	p.animation.play("cast",p.dir,0.28)
+	p.animation.cast(gu.template_id,p.dir,0.28)
 	return true
 
 func summary(gus: GuManager) -> String:

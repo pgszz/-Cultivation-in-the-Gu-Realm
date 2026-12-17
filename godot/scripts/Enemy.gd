@@ -32,6 +32,7 @@ var dead := false
 var moving := false
 
 var wildlife_slot := ""
+var tide_id := "" # 狼潮独立编号，不占常驻栖息地名额。
 var habitat_id := ""
 var age_seconds := 0.0
 var cultivation_seconds := 0.0
@@ -171,14 +172,14 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var bob := sin(_t * 4.0) * 1.5
-	var near := player_pos.distance_to(position) < 520.0 and not low_detail and not low_detail and not low_detail
+	var near := player_pos.distance_to(position) < 520.0 and not low_detail
 	# 影子
 	if wildlife_animation==null:
 		draw_circle(Vector2(0, radius * 0.9), radius * 0.9, Color(0, 0, 0, 0.35))
 	if not near and ((is_creature() and WildlifeArt.texture(kind)==null) or (not is_creature() and GuArt.texture(kind)==null)):
 		# 远处只画简化轮廓，减少 draw call
 		draw_circle(Vector2(0, bob), radius, color)
-		if hp < max_hp:
+		if not is_creature() and not dead and hp < max_hp:
 			var fw := radius * 2.4
 			var fr := clampf(hp / max_hp, 0.0, 1.0)
 			draw_rect(Rect2(-fw / 2.0, -radius - 10.0, fw, 3.0), Color(0, 0, 0, 0.5))
@@ -264,9 +265,10 @@ func _draw() -> void:
 	if flash > 0.0 and wildlife_animation==null:
 		draw_circle(Vector2(0, bob), radius + 2.0, Color(1, 1, 1, min(0.7, flash / 0.12 * 0.7)))
 
-	# 血条
+	# 动物与妖兽由 WorldVitals 统一排版，保留野生蛊虫的捕获提示。
+	if is_creature(): return
 	var w := radius * 2.4
-	var bar_y := -radius*3.8-6.0 if wildlife_animation!=null else -radius-12.0
+	var bar_y := -radius-12.0
 	draw_rect(Rect2(-w / 2.0, bar_y, w, 4.0), Color(0, 0, 0, 0.6))
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var bar_col := Color("#5fbf6a")
@@ -276,13 +278,9 @@ func _draw() -> void:
 		bar_col = Color("#d9a04a")
 	draw_rect(Rect2(-w / 2.0, bar_y, w * ratio, 4.0), bar_col)
 
-	if ratio <= 0.35 and not dead:
-		var hint := "可捕获 E"
-		if is_creature():
-			hint = "可收蛊 E" if not carried_gu.is_empty() else ""
-		if hint != "":
-			draw_string(ThemeDB.fallback_font, Vector2(-radius - 20.0, bar_y-6.0), hint,
-				HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 + 40.0, 10, Color("#d9c46a"))
+	if ratio <= 0.35:
+		draw_string(ThemeDB.fallback_font, Vector2(-radius - 20.0, bar_y-6.0), "可捕获 E",
+			HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0 + 40.0, 10, Color("#d9c46a"))
 
 func _draw_beast(bob: float) -> void:
 	var art:=WildlifeArt.texture(kind)
@@ -299,12 +297,6 @@ func _draw_beast(bob: float) -> void:
 		if dead: return
 		if cultivating:
 			draw_arc(Vector2(0,radius*0.55),radius*1.35,0,TAU,32,Color(0.4,0.85,0.7,0.4+sin(_t*2)*0.15),2,true)
-		if player_pos.distance_to(position)<430:
-			var category:="妖兽" if is_monster else "动物"
-			var label:=category+" · "+display_name+" · "+growth_name()
-			var label_y:=-radius*3.8-13.0 if wildlife_animation!=null else -radius*2.95
-			draw_string_outline(ThemeDB.fallback_font,Vector2(-95,label_y),label,HORIZONTAL_ALIGNMENT_CENTER,190,12,3,Color(0.06,0.09,0.07,0.9))
-			draw_string(ThemeDB.fallback_font,Vector2(-95,label_y),label,HORIZONTAL_ALIGNMENT_CENTER,190,12,Color("e8a994") if is_monster else Color("e2d6b7"))
 		return
 	var body_col := color
 	var head := Vector2(cos(dir) * radius * 0.95, sin(dir) * radius * 0.95)

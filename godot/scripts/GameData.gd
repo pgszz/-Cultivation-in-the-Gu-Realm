@@ -5,8 +5,8 @@ extends RefCounted
 
 const TILE := 32
 const MAP_W := 480
-const MAP_H := 360
-const MAP_VERSION := 7
+const MAP_H := 480
+const MAP_VERSION := 8
 # 三寨距离是自由探索布局，不是原著测绘比例。
 const BAI_VILLAGE := Vector2(360 * TILE, 64 * TILE)
 const XIONG_VILLAGE := Vector2(248 * TILE, 304 * TILE)
@@ -95,7 +95,7 @@ const GU := {
 	"shadow_step_spider": {"name":"影步蛛蛊","rank":4,"dao":"移动","category":"移动","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"shadow_step_spider_care","origin":"原创蛊虫","shop":"xiong_shop","rarity":"珍稀（游戏）","hint":"16 秒内敌人侦测你的距离 ×0.15；攻击或受击解除，不清除已有追击。","skill":{"kind":"veil","cost":11000,"cd":25,"dmg":0,"element":"none","duration":16,"detection":0.15,"name":"影步蛛蛊","color":Color("a597be")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("a597be")},
 	"lantern_antenna": {"name":"灯须蛊","rank":1,"dao":"侦察","category":"侦察","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"lantern_antenna_care","origin":"原创蛊虫","shop":"shop","rarity":"常规（游戏）","hint":"视野半径 +100 像素，持续 20 秒；随后乘眼部状态倍率，不治眼伤。","skill":{"kind":"vision","cost":5,"cd":25,"dmg":0,"element":"none","duration":20,"bonus":100,"name":"灯须蛊","color":Color("ebd797")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("ebd797")},
 	"ore_echo_cicada": {"name":"矿鸣蝉蛊","rank":2,"dao":"侦察","category":"侦察","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"ore_echo_cicada_care","origin":"原创蛊虫","shop":"xiong_shop","rarity":"常规（游戏）","hint":"定位地表 2400 像素内最近的可采集木石点，并探明其周围地形；不采集、不显示人物。","skill":{"kind":"prospect","cost":70,"cd":20,"dmg":0,"element":"none","range":2400,"name":"矿鸣蝉蛊","color":Color("c5af83")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("c5af83")},
-	"horizon_owl_moth": {"name":"望野枭蛾蛊","rank":3,"dao":"侦察","category":"侦察","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"horizon_owl_moth_care","origin":"原创蛊虫","shop":"bai_shop","rarity":"罕见（游戏）","hint":"视野半径 +400 像素，持续 16 秒；随后乘眼部状态倍率，不治眼伤。","skill":{"kind":"vision","cost":800,"cd":24,"dmg":0,"element":"none","duration":16,"bonus":400,"name":"望野枭蛾蛊","color":Color("a5bb83")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("a5bb83")},
+	"horizon_owl_moth": {"name":"望野枭蛾蛊","rank":3,"dao":"侦察","category":"侦察","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"horizon_owl_moth_care","origin":"原创蛊虫","shop":"bai_shop","rarity":"罕见（游戏）","hint":"视野半径 +400 像素，持续 16 秒。效果期间可查看视线内人物的持蛊。仍受眼伤限制，不治眼伤。","skill":{"kind":"vision","cost":800,"cd":24,"dmg":0,"element":"none","duration":16,"bonus":400,"name":"望野枭蛾蛊","color":Color("a5bb83")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("a5bb83")},
 	"deep_resonance_beetle": {"name":"深鸣甲蛊","rank":4,"dao":"侦察","category":"侦察","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"deep_resonance_beetle_care","origin":"原创蛊虫","shop":"xiong_shop","rarity":"珍稀（游戏）","hint":"探明地表 1800 像素内地形；已探索不等于当前视野，不显示远处人物。","skill":{"kind":"survey","cost":14000,"cd":36,"dmg":0,"element":"none","range":1800,"name":"深鸣甲蛊","color":Color("82afbd")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("82afbd")},
 	"reed_cutter": {"name":"芦刃蛊","rank":1,"dao":"生计","category":"生计","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"reed_cutter_care","origin":"原创蛊虫","shop":"bai_shop","rarity":"常规（游戏）","hint":"20 秒内木料采集 +1、碎石采集 +0；保留刷新冷却，不影响普攻或房屋掉落。","skill":{"kind":"harvest","cost":6,"cd":25,"dmg":0,"element":"none","duration":20,"timber_bonus":1,"rubble_bonus":0,"name":"芦刃蛊","color":Color("a8bf82")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("a8bf82")},
 	"flint_mason": {"name":"燧石匠蛊","rank":2,"dao":"生计","category":"生计","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"flint_mason_care","origin":"原创蛊虫","shop":"xiong_shop","rarity":"常规（游戏）","hint":"18 秒内木料采集 +0、碎石采集 +5；保留刷新冷却，不影响普攻或房屋掉落。","skill":{"kind":"harvest","cost":90,"cd":28,"dmg":0,"element":"none","duration":18,"timber_bonus":0,"rubble_bonus":5,"name":"燧石匠蛊","color":Color("a3a8b4")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("a3a8b4")},
@@ -265,7 +265,7 @@ const GU := {
 	"far_sight": {
 		"name":"远睛蛊","rank":2,"dao":"侦察","category":"侦察","element":"none",
 		"hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],
-		"preferred_food":"far_sight_care","origin":"原创蛊虫","shop":"bai_shop","hint":"基础视野增加 300 像素，持续 8 秒；仍受眼伤限制，与萤瞳互斥。",
+		"preferred_food":"far_sight_care","origin":"原创蛊虫","shop":"bai_shop","hint":"基础视野增加 300 像素，持续 8 秒。效果期间可查看视线内人物的持蛊。仍受眼伤限制，与其他视野蛊互斥。",
 		"skill":{"color":Color("e0d7a6"),"name":"远睛蛊","kind":"vision","cost":70,"cd":18,"dmg":0,"element":"none","duration":8,"bonus":300},
 		"flavor":"本作原创蛊虫；名称、外形、食性、用途与数值均为游戏设计。","color":Color("e0d7a6")
 	},
@@ -547,25 +547,29 @@ static func gu_category(id: String) -> String:
 	if kind=="proj": return "攻击"
 	return "辅助"
 
+static func essence_cost_text(amount: float) -> String:
+	# 高转每次用量可能不足万分之一点，按有效小数位显示，避免误报免费。
+	return String.num(amount,9)
+
 static func activation_hint(id: String, stage: int = 0, rank: int = 1) -> String:
 	if rank<1: return "凡人尚无空窍和真元；需先借希望蛊开窍，之后才能炼化、催动。"
 	var potency:=pow(2.0,stage)*pow(10.0,rank-1)
 	var skill:Dictionary=GU.get(id,{}).get("skill",{})
 	if skill.get("kind","")=="relic": return GU[id].hint
 	if GU.get(id,{}).has("hint"):
-		return GU[id].hint+" 耗普通真元 %.2f 点，冷却 %.1f 秒，同类蛊共用冷却。" % [float(skill.cost)/potency,float(skill.cd)]
+		return GU[id].hint+" 耗普通真元 %s 点，冷却 %.1f 秒，同类蛊共用冷却。" % [essence_cost_text(float(skill.cost)/potency),float(skill.cd)]
 	if skill.get("kind","")=="skin_guard":
-		return "维持每秒耗普通真元 %.2f 点；每点来袭伤害另耗 %.3f 点，减伤 %.0f%%。与其他护体互斥；断供失效。" % [float(skill.upkeep)/potency,float(skill.hit_cost)/potency,float(skill.reduction)*100]+(" 鼠标指向 180 像素内的非敌对行人可庇护对方；再次催动关闭。" if id=="moon_raiment" else "")
+		return "维持每秒耗普通真元 %s 点；每点来袭伤害另耗 %s 点，减伤 %.0f%%。与其他护体互斥；断供失效。" % [essence_cost_text(float(skill.upkeep)/potency),essence_cost_text(float(skill.hit_cost)/potency),float(skill.reduction)*100]+(" 鼠标指向 180 像素内的非敌对行人可庇护对方；再次催动关闭。" if id=="moon_raiment" else "")
 	match id:
-		"moon_glow": return "月刃伤害 26→78（3 倍），冷却 0.8 秒；当前真元每次 %.2f 点。需二转修为；小光不再额外增幅。" % (60.0/potency)
-		"brute_longhorn": return "一次耗普通真元 %.2f 点，肉身攻击 +22，持续 5 秒。不能叠加；身体负担过高会拉伤，C 页可查看。不会增加月刃伤害或永久力量。" % (20.0/potency)
-		"yellow_camel": return "一次耗普通真元 %.2f 点，持续 15 秒，疾步与蛐蛐腾跃的体力消耗降至 40%%。不能叠加或提前续时。" % (8.0/potency)
-		"dragon_cricket": return "朝鼠标腾跃最多 112 像素，耗普通真元 %.2f 点 和体力 20，冷却 2 秒。墙壁挡路；重伤腿无法使用，无攻击或无敌效果。" % (6.0/potency)
-		"moon_blade": return "当前小阶普通真元：每次 %.2f 点。高一小阶真元效力翻倍。" % (10.0/potency)
+		"moon_glow": return "月刃伤害 26→78（3 倍），冷却 0.8 秒；当前真元每次 %s 点。需二转修为；小光不再额外增幅。" % (essence_cost_text(60.0/potency))
+		"brute_longhorn": return "一次耗普通真元 %s 点，肉身攻击 +22，持续 5 秒。不能叠加；身体负担过高会拉伤，C 页可查看。不会增加月刃伤害或永久力量。" % (essence_cost_text(20.0/potency))
+		"yellow_camel": return "一次耗普通真元 %s 点，持续 15 秒，疾步与蛐蛐腾跃的体力消耗降至 40%%。不能叠加或提前续时。" % (essence_cost_text(8.0/potency))
+		"dragon_cricket": return "朝鼠标腾跃最多 112 像素，耗普通真元 %s 点和体力 20，冷却 2 秒。墙壁挡路；重伤腿无法使用，无攻击或无敌效果。" % (essence_cost_text(6.0/potency))
+		"moon_blade": return "当前小阶普通真元：每次 %s 点。高一小阶真元效力翻倍。" % (essence_cost_text(10.0/potency))
 		"jiu_chong": return "每次共耗两成未精炼真元，得到半成高一小阶真元。只能作用于一转初、中、高阶。"
-		"jade_skin": return "维持每秒耗普通真元 %.2f 点；每点来袭伤害另耗 %.3f 点，减伤 60%%。真元不足时防御消退。" % [1.0/potency,0.35/potency]
-		"little_light": return "开启后催月刃：伤害 26→52，弹体大小 ×2；总耗普通真元 %.2f 点。多只不叠加；再次催动关闭。" % (12.5/potency)
-		"white_boar", "black_boar": return "静处每秒耗普通真元 %.2f 点，力量进度 +2%%；每日合计最多 15 秒。达到一猪之力后停止；不增加月刃伤害。再次催动收功。" % (1.0/potency)
+		"jade_skin": return "维持每秒耗普通真元 %s 点；每点来袭伤害另耗 %s 点，减伤 60%%。真元不足时防御消退。" % [essence_cost_text(1.0/potency),essence_cost_text(0.35/potency)]
+		"little_light": return "开启后催月刃：伤害 26→52，弹体大小 ×2；总耗普通真元 %s 点。多只不叠加；再次催动关闭。" % (essence_cost_text(12.5/potency))
+		"white_boar", "black_boar": return "静处每秒耗普通真元 %s 点，力量进度 +2%%；每日合计最多 15 秒。达到一猪之力后停止；不增加月刃伤害。再次催动收功。" % (essence_cost_text(1.0/potency))
 	return ""
 
 static func rank_name(r: int) -> String:

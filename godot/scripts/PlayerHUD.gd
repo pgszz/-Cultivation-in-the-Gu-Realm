@@ -12,6 +12,7 @@ var meters: Dictionary={}
 var meter_labels: Dictionary={}
 var vitals: VBoxContainer
 var identity: Label
+var world_time: Label
 var status_rows: Dictionary={}
 var status_buttons: Dictionary={}
 var status_signature:="@initial"
@@ -53,6 +54,9 @@ func _ready() -> void:
 	collapse_button=small_button("−",toggle)
 	collapse_button.custom_minimum_size=Vector2(25,24)
 	title.add_child(collapse_button)
+	world_time=UIStyle.label("",13,UIStyle.JADE)
+	world_time.tooltip_text="每三分钟一昼夜 · 按 L 查阅山中大事"
+	info.add_child(world_time)
 	vitals=VBoxContainer.new()
 	vitals.add_theme_constant_override("separation",3)
 	info.add_child(vitals)
@@ -60,15 +64,15 @@ func _ready() -> void:
 		var line:=HBoxContainer.new()
 		line.add_theme_constant_override("separation",5)
 		vitals.add_child(line)
-		line.add_child(UIStyle.label(spec[1],11,UIStyle.DIM))
+		line.add_child(UIStyle.label(spec[1],12,UIStyle.DIM))
 		var meter:=UIStyle.meter(0,100,spec[2])
-		meter.custom_minimum_size=Vector2(70,7)
+		meter.custom_minimum_size=Vector2(70,9)
 		meter.size_flags_horizontal=SIZE_EXPAND_FILL
 		meter.size_flags_vertical=SIZE_SHRINK_CENTER
 		meter.mouse_filter=MOUSE_FILTER_IGNORE
 		line.add_child(meter)
 		meters[spec[0]]=meter
-		var amount:=UIStyle.label("",11)
+		var amount:=UIStyle.label("",12)
 		amount.custom_minimum_size.x=78
 		amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(amount)
@@ -76,7 +80,7 @@ func _ready() -> void:
 	quickbar=HBoxContainer.new()
 	quickbar.add_theme_constant_override("separation",3)
 	layout.add_child(quickbar)
-	for item in [["人物","character","C"],["空窍","aperture","Q"],["身体","body","B"],["背包","inventory","I"],["山志","map","M"],["蛊术","elements","V"],["炼蛊","refinement",""]]:
+	for item in [["人物","character","C"],["空窍","aperture","Q"],["身体","body","B"],["背包","inventory","I"],["山志","map","M"],["蛊术","elements","V"],["炼蛊","refinement",""],["世界","journey","L"]]:
 		var button:=small_button(item[0],func(): game.open_journal(item[1]))
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		button.tooltip_text="%s %s"%[item[0],item[2]]
@@ -97,7 +101,7 @@ func _ready() -> void:
 func small_button(text: String, callback: Callable) -> Button:
 	var button:=UIStyle.button(text,callback)
 	button.custom_minimum_size=Vector2(0,27)
-	button.add_theme_font_size_override("font_size",11)
+	button.add_theme_font_size_override("font_size",12)
 	button.focus_mode=FOCUS_NONE
 	button.mouse_force_pass_scroll_events=false
 	for state in ["normal","hover","pressed","focus"]:
@@ -133,13 +137,14 @@ func refresh() -> void:
 	collapse_button.tooltip_text="展开信息 · F1" if hud.minimal else "收起信息 · F1；头像与快捷按钮仍可使用"
 	identity.text=game.character_name+" · "+p.aperture.realm()
 	identity.tooltip_text=identity.text
+	world_time.text="青茅历  "+game.timeline.date_at(game.timeline.clock)
 	portrait.appearance.texture=p.appearance.texture
 	portrait.appearance.data=p.appearance.data
 	meters.hp.value=p.hp/p.max_hp*100
 	meters.yuan.value=p.aperture.fill_ratio()*100
 	meters.stamina.value=p.gu_effects.stamina
 	meter_labels.hp.text="%.0f / %.0f"%[p.hp,p.max_hp]
-	meter_labels.yuan.text=p.aperture.amount_text()
+	meter_labels.yuan.text=p.aperture.amount_text() if p.aperture.is_open() else "未开窍"
 	meter_labels.stamina.text="%.0f / 100"%p.gu_effects.stamina
 	portrait_button.tooltip_text="%s\n气血 %.1f / %.0f · 真元 %s · 体力 %.1f / 100\n点击查看完整属性（C）"%[identity.text,p.hp,p.max_hp,p.aperture.amount_text(),p.gu_effects.stamina]
 	var data:=PlayerStatus.snapshot(game)
@@ -155,7 +160,7 @@ func refresh() -> void:
 				container.remove_child(child)
 				child.queue_free()
 			var matching:Array=data.effects.filter(func(item:Dictionary): return item.good==good)
-			if matching.is_empty(): container.add_child(UIStyle.label("暂无",11,UIStyle.DIM))
+			container.get_parent().visible=not matching.is_empty()
 			for i in mini(2,matching.size()):
 				var button:=small_button("",open_status)
 				button.custom_minimum_size.x=112

@@ -125,30 +125,51 @@ func height_at(cell: Vector2i) -> int:
 	while h>=0 and float(damage.get(key(cell,0,h),1))<=0: h-=1
 	return h
 
+# 横凿只去掉高度 1，仍有上层岩块时保留洞顶。沿用原有分块 HP 存档。
+func tunnel_at(cell: Vector2i) -> bool:
+	return float(damage.get(key(cell,0,1),1))<=0 and height_at(cell)>1
+
+func walk_height(cell: Vector2i) -> int:
+	var h:=height_at(cell)
+	if h>1 and float(damage.get(key(cell,0,1),1))<=0: return 0
+	return h
+
+func can_cross(from: Vector2i, to: Vector2i) -> bool:
+	if from==to: return true
+	# 洞内不能挤进侧壁或直接翻上洞顶。未开洞的山坡仍可自由攀爬。
+	if tunnel_at(from): return walk_height(to)<=0
+	if tunnel_at(to): return walk_height(from)<=0
+	return true
+
 func kind_at(cell: Vector2i, layer: int) -> int:
 	if not valid(cell,layer): return 4
 	if layer==0: return 1 if height_at(cell)>0 else 0
 	var kind:int=caves[layer][cell.y*UNDER_SIZE.x+cell.x]
 	return 0 if float(damage.get(key(cell,layer),1))<=0 else kind
 
-func info(cell: Vector2i, layer: int) -> Dictionary:
+func info(cell: Vector2i, layer: int, lateral: bool = false) -> Dictionary:
 	if not valid(cell,layer): return {}
 	var h:=height_at(cell) if layer==0 else 0
+	var tunnel:=layer==0 and tunnel_at(cell)
+	if tunnel: h=0
+	elif lateral and h>0: h=1
 	if h<0: return {}
-	var kind:=kind_at(cell,layer)
+	var kind:=0 if tunnel else kind_at(cell,layer)
 	if kind==2 or (layer==0 and world.map[cell.y*GameData.MAP_W+cell.x]==GameData.T_WATER): return {}
 	# Removing a cave wall exposes a separate floor block underneath it.
 	if layer>0 and caves[layer][cell.y*UNDER_SIZE.x+cell.x] in [1,3,4] and kind==0: h=-1
 	var id:=key(cell,layer,h)
 	if float(damage.get(id,1))<=0: return {}
 	var maximum:=48.0 if kind==0 else (96.0 if kind==3 else (120.0 if kind==4 else 72.0))
-	return {"id":id,"cell":cell,"layer":layer,"height":h,"kind":kind,"name":{0:"土石地块",1:"山岩方块" if layer==0 else "洞壁岩块",3:"含玉岩块",4:"深层岩块"}.get(kind,"岩块"),"hp":float(damage.get(id,maximum)),"max_hp":maximum,"hardness":1.0 if kind==0 else (3.0 if kind==4 else 2.0),"pos":center(cell)}
+	var side:=lateral and layer==0 and h==1
+	var title:String={0:"山洞底板" if tunnel else "土石地块",1:"山岩方块" if layer==0 else "洞壁岩块",3:"含玉岩块",4:"深层岩块"}.get(kind,"岩块")
+	return {"id":id,"cell":cell,"layer":layer,"height":h,"kind":kind,"lateral":side,"name":"山脚岩壁" if side else title,"hp":float(damage.get(id,maximum)),"max_hp":maximum,"hardness":1.0 if kind==0 else (3.0 if kind==4 else 2.0),"pos":center(cell)}
 
 func solid(cell: Vector2i, layer: int) -> bool:
-	return not valid(cell,layer) or kind_at(cell,layer) in [1,2,3,4]
+	return not valid(cell,layer) or (walk_height(cell)>0 if layer==0 else kind_at(cell,layer) in [1,2,3,4])
 
-func hit(cell: Vector2i, layer: int, amount: float) -> Dictionary:
-	var data:=info(cell,layer)
+func hit(cell: Vector2i, layer: int, amount: float, lateral: bool = false) -> Dictionary:
+	var data:=info(cell,layer,lateral)
 	if data.is_empty() or amount<=0: return {}
 	var dealt:=amount/float(data.hardness)
 	if dealt<float(data.hardness): dealt=0
@@ -169,10 +190,19 @@ func hit(cell: Vector2i, layer: int, amount: float) -> Dictionary:
 	world.queue_redraw()
 	return data
 
+# A cave wall and its newly exposed floor have distinct save keys.
+func floor_hp(cell: Vector2i, layer: int) -> float:
+	if not valid(cell,layer): return 48.0
+	var h:=0
+	if layer>0 and caves[layer][cell.y*UNDER_SIZE.x+cell.x] in [1,3,4]: h=-1
+	return float(damage.get(key(cell,layer,h),48.0))
+
 func speed_multiplier(pos: Vector2, direction: Vector2) -> float:
+	if floor_hp(cell_at(pos),world.layer)<=0:
+		return 0.62 if world.layer>0 else 0.72
 	if world.layer>0: return 0.82 if kind_at(cell_at(pos),world.layer)==0 else 1.0
-	var height:=height_at(cell_at(pos))
-	var ahead:=height_at(cell_at(pos+direction.normalized()*24))
+	var height:=walk_height(cell_at(pos))
+	var ahead:=walk_height(cell_at(pos+direction.normalized()*24))
 	return 0.48 if ahead>height else (0.72 if height>0 else (0.8 if height<0 else 1.0))
 
 func portals(layer: int) -> Array:
@@ -209,6 +239,7 @@ func navigation_portal(pos: Vector2, layer: int, target_layer: int, target: Vect
 func color_at(cell: Vector2i, layer: int) -> Color:
 	var kind:=kind_at(cell,layer)
 	if layer==0:
+		if tunnel_at(cell): return Color("e6b778")
 		return Color("697c52").lerp(Color("b9b7a3"),clampf(height_at(cell)/5.0,0,1))
 	return {0:Color("697471") if layer==1 else Color("626679"),1:Color("a4a48c"),2:Color("275564"),3:Color("639c81"),4:Color("818496")}[kind]
 
@@ -229,15 +260,62 @@ func draw_cells(canvas: Node2D, cells: Rect2i, layer: int) -> void:
 		for x in range(cells.position.x,cells.end.x):
 			var cell:=Vector2i(x,y)
 			var h:=height_at(cell) if layer==0 else 0
-			if layer==0 and h==0: continue
+			var floor_health:=floor_hp(cell,layer)
+			if layer==0 and (h<=0 or tunnel_at(cell)):
+				if h>0: _draw_tunnel(canvas,cell)
+				if floor_health<48: GroundDamage.draw(canvas,self,cell,layer,floor_health)
+				continue
 			var kind:=kind_at(cell,layer)
 			var rect:=Rect2(Vector2(cell)*32,Vector2(32,32))
 			var color:=color_at(cell,layer).lightened(float(posmod(x*13+y*7,5))*0.012)
-			if h<0: color=Color("695b49")
-			var base_kind:int=0 if layer==0 else caves[layer][y*UNDER_SIZE.x+x]
-			var floor_key:=key(cell,layer,-1 if base_kind in [1,3,4] else 0)
-			if layer>0 and float(damage.get(floor_key,1))<=0: color=color.darkened(0.35)
 			_draw_block_model(canvas,rect,cell,layer,h,kind,color)
+			if kind==0 and floor_health<48: GroundDamage.draw(canvas,self,cell,layer,floor_health)
+
+# 俯视剖面。相邻洞格共用地板，岩壁和透光的入口只画在通道边缘。
+func _draw_tunnel(canvas: Node2D, cell: Vector2i) -> void:
+	var mid:=center(cell)
+	var floor_rect:=Rect2(mid-Vector2(16,16),Vector2(32,32))
+	var dug:=float(damage.get(key(cell,0,0),1))<=0
+	canvas.draw_rect(floor_rect,Color("192124") if dug else Color("32393a"))
+	var source:=Rect2(Vector2(posmod(cell.x,4)*128,512+posmod(cell.y,4)*128),Vector2(128,128))
+	canvas.draw_texture_rect_region(PaintedArt.TERRAIN,floor_rect,source,Color(0.43,0.40,0.35,0.5))
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=cell.y*GameData.MAP_W+cell.x
+	for dir:Vector2i in [Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
+		var next:=cell+dir
+		if tunnel_at(next): continue
+		var normal:=Vector2(dir)
+		var tangent:=normal.orthogonal()
+		var edge:=mid+normal*16
+		if height_at(next)>0:
+			var width:=7.0 if dir==Vector2i.UP else 4.0
+			var cut:=-16.0
+			while cut<16:
+				var stop:=minf(16,cut+rng.randf_range(5,12))
+				var a:=edge+tangent*cut
+				var b:=edge+tangent*stop
+				var toe:=a.lerp(b,rng.randf_range(0.25,0.75))-normal*rng.randf_range(width,width+3)
+				var ridge:=a.lerp(toe,0.38)
+				var shade:=Color("898374").darkened(rng.randf_range(0,0.35))
+				canvas.draw_colored_polygon(PackedVector2Array([a,b,b-normal*width,toe-normal*3,a-normal*width]),Color("161e20"))
+				canvas.draw_colored_polygon(PackedVector2Array([a,b,b-normal*width*0.6,toe,a-normal*width*0.5]),shade.darkened(0.3))
+				canvas.draw_colored_polygon(PackedVector2Array([a,b,ridge,a-normal*2]),shade.lightened(0.15))
+				canvas.draw_colored_polygon(PackedVector2Array([ridge,toe,b-normal*width*0.6,b]),shade)
+				cut=stop
+		else:
+			# 洞口向内渐暗，留下碎岩边框和外界透入的暖光。
+			for i in 14:
+				var at:=edge-normal*(1+i*2)
+				var spread:=tangent*(15-i*0.58)
+				canvas.draw_line(at-spread,at+spread,Color(0.98,0.75,0.41,0.55-i*0.04),2)
+			var rim:=PackedVector2Array([edge-tangent*14,edge-tangent*11-normal*7,edge-tangent*6-normal*10,edge+tangent*5-normal*11,edge+tangent*12-normal*6,edge+tangent*14])
+			canvas.draw_polyline(rim,Color("151e1d"),5,true)
+			canvas.draw_polyline(rim,Color("cfbd93"),2.5,true)
+	for i in 8:
+		var chip:=mid+Vector2(rng.randf_range(-14,14),rng.randf_range(-12,12))
+		var size:=rng.randf_range(0.5,1.9)
+		canvas.draw_circle(chip+Vector2(0,1),size,Color("222828"))
+		canvas.draw_line(chip,chip+Vector2(size,0.4),Color("a6987c").darkened(rng.randf_range(0,0.58)),size,true)
 
 func draw_markers(canvas: Node2D, view: Rect2, layer: int) -> void:
 	for portal in portals(layer):
@@ -311,7 +389,12 @@ func _draw_block_model(canvas: Node2D, rect: Rect2, cell: Vector2i, layer: int, 
 	if kind==3 and layer>0:
 		canvas.draw_polyline(PackedVector2Array([origin+Vector2(5,5),origin+Vector2(15,13),origin+Vector2(23,8)]),Color("b5e3c6"),2.6,true)
 	var block:=info(cell,layer)
-	if not block.is_empty() and float(block.hp)<float(block.max_hp):
+	if layer==0 and height>1 and float(damage.get(key(cell,0,1),72))<72:
+		var depth_ratio:=1.0-float(damage[key(cell,0,1)])/72.0
+		var fissure:=PackedVector2Array([origin+Vector2(1,24),origin+Vector2(12,19),origin+Vector2(16,24),origin+Vector2(23,17),origin+Vector2(31,19)])
+		canvas.draw_polyline(fissure,Color("232821"),1.5+depth_ratio*3,true)
+		canvas.draw_line(origin+Vector2(12,20),origin+Vector2(14,9),Color("30352e"),depth_ratio*3,true)
+	if kind!=0 and not block.is_empty() and float(block.hp)<float(block.max_hp):
 		var fraction:=1.0-float(block.hp)/float(block.max_hp)
 		canvas.draw_polyline(PackedVector2Array([origin+Vector2(10,2),origin+Vector2(17,10),origin+Vector2(11,19),origin+Vector2(22,28)]),color.darkened(0.65),1+fraction*1.5,true)
 		if fraction>0.4:

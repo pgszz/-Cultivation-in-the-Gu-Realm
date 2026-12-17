@@ -42,7 +42,9 @@ func run(main: Node) -> void:
 	game=main
 	game.set_process(false)
 	await settle()
-	await click_at(game.start_btn.get_global_rect().get_center())
+	var gui:=CanonTests.new()
+	gui.game=game
+	await gui.start_character(false)
 	expect(game.running,"start button receives real GUI mouse events")
 	await click_at(game.hud.quickbar.get_child(1).get_global_rect().get_center())
 	expect(game.journal.visible and game.journal.active_page=="body","HUD body button routes to journal")
@@ -51,7 +53,7 @@ func run(main: Node) -> void:
 	await click_at(diagram.global_position+diagram.hit_regions.leg_l.get_center())
 	expect(game.body_ui.selected_part=="leg_l","anatomy leg click selects correct character side")
 	await settle()
-	expect(game.body_ui.part_scroll.scroll_vertical>0,"selected lower limb is scrolled into view")
+	expect(diagram.get_global_rect().encloses(game.body_ui.rows.leg_l.get_global_rect()),"selected lower limb is visible without scrolling")
 	await click_at(game.journal.tabs.inventory.get_global_rect().get_center())
 	expect(game.journal.active_page=="inventory","journal tab click changes page")
 	var zoom: float=game.zoom_level

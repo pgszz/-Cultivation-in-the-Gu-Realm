@@ -14,6 +14,7 @@ var music_slider: HSlider
 var sfx_slider: HSlider
 var resolutions: Array[Vector2i] = []
 var _was_paused := false
+var _previous_focus: Control
 var _resize_timer: Timer
 var _volume_labels := {}
 
@@ -42,7 +43,7 @@ func _build_ui() -> void:
 	UIStyle.fill(shade)
 	add_child(shade)
 	panel=PanelContainer.new()
-	panel.add_theme_stylebox_override("panel",UIStyle.box(UIStyle.BG,UIStyle.GOLD,12))
+	panel.add_theme_stylebox_override("panel",UIStyle.surface())
 	add_child(panel)
 	var margin:=MarginContainer.new()
 	for side in ["left","right","top","bottom"]: margin.add_theme_constant_override("margin_"+side,20)
@@ -53,6 +54,7 @@ func _build_ui() -> void:
 	column.add_child(UIStyle.label("设置",28,UIStyle.GOLD))
 	var scroll:=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus=true
 	scroll.size_flags_vertical=SIZE_EXPAND_FILL
 	column.add_child(scroll)
 	var body:=VBoxContainer.new()
@@ -79,8 +81,10 @@ func _build_ui() -> void:
 	status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(status)
 	close_button=UIStyle.button("返回  ·  Esc / O",close)
+	UIStyle.primary(close_button)
 	close_button.custom_minimum_size.y=42
 	column.add_child(close_button)
+	UIStyle.focus_loop(mode_option,close_button)
 
 func _option_row(parent: VBoxContainer, title: String) -> OptionButton:
 	var row:=HBoxContainer.new()
@@ -130,6 +134,7 @@ func _layout() -> void:
 
 func open() -> void:
 	if visible: return
+	_previous_focus=get_viewport().gui_get_focus_owner()
 	_was_paused=game.paused
 	game.paused=true
 	game._world_attack_held=false
@@ -142,7 +147,9 @@ func close() -> void:
 	hide()
 	game.paused=_was_paused
 	game._world_attack_held=false
-	close_button.release_focus()
+	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
+		_previous_focus.grab_focus()
+	_previous_focus=null
 
 func _sync_audio() -> void:
 	for pair in [[master_slider,"Master"],[music_slider,"Music"],[sfx_slider,"SFX"]]:

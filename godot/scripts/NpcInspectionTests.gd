@@ -11,11 +11,6 @@ func pointer(person: Npc, pressed: bool, alt: bool = true) -> void:
 	motion.global_position=pos
 	motion.button_mask=MOUSE_BUTTON_MASK_LEFT if pressed else 0
 	game.get_viewport().push_input(motion,true)
-	# Basic melee polls the window cursor; dispatched click coordinates alone are insufficient.
-	if not alt:
-		game.get_viewport().warp_mouse(pos)
-		await game.get_tree().process_frame
-		game.get_viewport().push_input(motion,true)
 	var event:=InputEventMouseButton.new()
 	event.position=pos
 	event.global_position=pos
@@ -25,11 +20,6 @@ func pointer(person: Npc, pressed: bool, alt: bool = true) -> void:
 	event.alt_pressed=alt
 	game.get_viewport().push_input(event,true)
 	await game.get_tree().process_frame
-	# Root-window mouse polling reads the OS cursor, not push_input's GUI position.
-	# Warp after the awaited frame so desktop motion during that frame cannot change the aim.
-	if not alt:
-		game.get_viewport().warp_mouse(pos)
-		game.get_viewport().push_input(motion,true)
 
 func focus(person: Npc, offset: Vector2 = Vector2(-45,20)) -> void:
 	game.player.position=person.position+offset
@@ -72,6 +62,15 @@ func run(main: Node) -> void:
 	for zoom in [0.65,1.75]:
 		game.set_camera_zoom(zoom)
 		await focus(person)
+		var motion:=InputEventMouseMotion.new()
+		motion.position=person.get_global_transform_with_canvas()*Vector2(0,-18)
+		game.get_viewport().push_input(motion,true)
+		await RenderingServer.frame_post_draw
+		test.expect(game.vitals.hovered==person and person.hp==hp and not ui.visible,"hover identifies a healthy resident at zoom %.2f without interaction"%zoom)
+		game.vitals.notification(Node.NOTIFICATION_WM_MOUSE_EXIT)
+		await game.get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		test.expect(game.vitals.hovered==null,"leaving the window clears the health preview")
 		await pointer(person,true)
 		await pointer(person,false)
 		test.expect(ui.visible and ui.person==person,"world click selects person at zoom %.2f" % zoom)
@@ -96,13 +95,13 @@ func run(main: Node) -> void:
 	test.expect(game.person_at_screen(screen)==null,"hidden person cannot be selected")
 	person.show()
 	# Deliberate attack remains available, while release reaches Main even over a modal.
+	game.player.atk_cd=0
+	var expected_aim:float=(person.position+Vector2(0,-18)-game.player.position).angle()
 	await pointer(person,true,false)
 	test.expect(not ui.visible and game._world_attack_held,"plain left press arms melee without opening inspection")
-	if game.get_global_mouse_position().distance_to(person.position+Vector2(0,-18))>=3: print("CURSOR DEBUG mouse=%s target=%s offset=%s" % [game.get_global_mouse_position(),person.position+Vector2(0,-18),game.camera.offset])
-	test.expect(game.get_global_mouse_position().distance_to(person.position+Vector2(0,-18))<3,"intentional melee cursor matches the clicked person at the actual window size")
-	game.player.atk_cd=0
-	game.basic_attack()
-	test.expect(person.hp<hp and person.hostile,"intentional melee still injures the person and makes them hostile")
+	# Main resolves the first hit from event.position. Check that actual swing, before any repeat.
+	test.expect(game.player.animation.action=="strike" and absf(angle_difference(game.player.animation.direction,expected_aim))<0.01,"clicked world position sets the strike direction at this window size")
+	test.expect(person.hp<hp and person.hostile,"the click itself injures the person and makes them hostile")
 	await pointer(person,false,false)
 	test.expect(not game._world_attack_held,"release disarms world attack")
 	await pointer(person,true)
@@ -138,6 +137,7 @@ func run(main: Node) -> void:
 	await pointer(person,false)
 	await test.click(ui.tabs.status)
 	test.expect(ui.health_bar.value==person.hp and ui.details.text.contains("濒危") and ui.talk_button.disabled,"low health and hostility share live model state")
+	test.expect(person.is_bleeding() and ui.details.text.contains("出血 · 衣物破损"),"real resident wound is shown in status")
 	game.save_game()
 	ui.close()
 	person.load_data({})
@@ -150,6 +150,7 @@ func run(main: Node) -> void:
 	person.take_damage(999,game)
 	ui.select_tab("status")
 	test.expect(ui.health_bar.value==0 and ui.details.text.contains("已死亡") and ui.talk_button.disabled,"death updates displayed life and prevents services")
+	test.expect(not person.is_bleeding() and not ui.health_label.text.contains("出血"),"death stops active blood drops")
 	ui.close()
 	await pointer(person,true)
 	await pointer(person,false)
@@ -188,9 +189,102 @@ func run(main: Node) -> void:
 		ui.select_tab("relations")
 		test.expect(ui.details.text.contains(info.relationship_reason),"dynamic relationship reason is preserved: "+id)
 		ui.close()
+	await NpcGuTests.run(game,test)
+	await injury_tests()
 	await exchange_tests()
+	await vitals_tests()
 	print("INSPECTTEST checked=%d failures=%s" % [test.checked,str(test.failures)])
 	game.get_tree().quit(0 if test.failures.is_empty() else 1)
+
+func injury_shot(label: String) -> void:
+	await game.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image:=game.get_viewport().get_texture().get_image()
+	test.expect(image.save_png("res://shot_npc_"+label+".png")==OK,"saved NPC injury evidence "+label)
+
+func injury_tests() -> void:
+	var snapshot:Dictionary=game._snapshot()
+	var fixed:Npc=game.npc
+	var merchant:WorldPerson=game.population.actors.caravan_merchant
+	var escort:WorldPerson=game.population.actors.caravan_guard_a
+	var bandit:WorldPerson=game.population.actors.east_bandit_0
+	var ui:NpcInspectUI=game.npc_inspect_ui
+	var inv:Inventory=game.get_node("/root/Inv")
+	var original:=fixed.position
+	var center:=Vector2(1104,1616)
+	game.player.position=center+Vector2.DOWN*95
+	game._update_camera(0)
+	game.camera.position=center+Vector2.UP*21
+	game.camera.zoom=Vector2.ONE*5
+	game.camera.reset_smoothing()
+	game.fog.reveal(center,600)
+	game.paused=true
+	fixed.position=center+Vector2.LEFT*46
+	merchant.position=center
+	escort.position=center+Vector2.RIGHT*46
+	for actor:Npc in [fixed,merchant,escort]:
+		actor.show()
+		actor.facing=PI/2
+		actor.animation.advance(0.1,false,actor.facing)
+	fixed.load_data({"hp":78})
+	merchant.receive_hit(54,bandit)
+	game.fx.clear_transients()
+	merchant.impact.clear()
+	merchant.flee_left=0
+	merchant.target=null
+	merchant.hurt_timer=0
+	merchant.activity="休整"
+	merchant.animation.advance(1.0,false,PI/2)
+	escort.load_data({"hp":58,"bandaged":true})
+	escort.activity="护送"
+	test.expect(fixed.wound_label()=="擦伤" and merchant.is_bleeding() and escort.bandaged and not escort.is_bleeding(),"each actor has independent wounds after NPC combat")
+	for i in 21: merchant.advance_wounds(0.05,0)
+	var stains:=merchant.wounds.spots.duplicate()
+	var phase:=merchant.wounds.phase
+	game.population.tick(0.8)
+	test.expect(not stains.is_empty() and merchant.wounds.phase==phase and merchant.wounds.spots==stains and merchant.hp==11,"pause freezes blood drops without changing combat HP")
+	await injury_shot("wounds")
+	game.paused=false
+	game.population.tick(0.016)
+	test.expect(merchant.wounds.phase>phase and merchant.hp==11,"population clock resumes visual bleeding without HP loss")
+	merchant.position=game.population.walkable_position(center)
+	await focus(merchant,Vector2(0,12))
+	game.inspect_person(merchant)
+	ui.select_tab("status")
+	test.expect(ui.visible and ui.health_label.text.contains("濒危 · 出血") and not ui.talk_button.disabled,"wounded merchant can be helped after danger")
+	await injury_shot("bleeding")
+	await test.click(ui.talk_button)
+	inv.items.erase("bandage")
+	await test.click(game.village_ui.actions.get_node("Talk_care"))
+	test.expect(merchant.is_bleeding() and merchant.hp==11,"failed care does not stop bleeding")
+	inv.add_item("bandage",1)
+	await test.click(game.village_ui.actions.get_node("Talk_care"))
+	test.expect(merchant.bandaged and not merchant.is_bleeding() and merchant.hp==29 and not inv.has_item("bandage",1),"care button consumes one bandage and stops bleeding even below half HP")
+	game.village_ui.close()
+	merchant.advance_wounds(BloodTrail.LIFETIME+0.1,0)
+	test.expect(merchant.wounds.spots.is_empty(),"old spots fade without new drops after care")
+	game.inspect_person(merchant)
+	ui.select_tab("status")
+	test.expect(ui.health_label.text.contains("已包扎") and not ui.details.text.contains("出血"),"portrait status updates after care")
+	await injury_shot("dressed")
+	ui.close()
+	fixed.load_data({"hp":25,"bandaged":true})
+	game.save_game()
+	game._load_save()
+	merchant=game.population.actors.caravan_merchant
+	test.expect(fixed.bandaged and merchant.bandaged and merchant.hp==29 and merchant.wounds.spots.is_empty(),"real save reload restores both dressings but no transient drops")
+	merchant.receive_hit(0,null)
+	test.expect(merchant.bandaged,"zero damage leaves the dressing intact")
+	merchant.receive_hit(1,null)
+	test.expect(merchant.is_bleeding() and not merchant.bandaged,"new injury reopens a dressed wound")
+	fixed.load_data({"hp":21,"conversation":{"care":true}})
+	test.expect(fixed.is_bleeding() and not fixed.bandaged,"old conversation history does not count as a dressing")
+	fixed.load_data({"hp":21,"bandaged":"false"})
+	test.expect(fixed.is_bleeding(),"invalid dressing fields default to untreated")
+	fixed.position=original
+	game._load_save(snapshot)
+	game._update_camera(0)
+	game.camera.reset_smoothing()
 
 func exchange_tests() -> void:
 	var ui:NpcInspectUI=game.npc_inspect_ui
@@ -214,8 +308,27 @@ func exchange_tests() -> void:
 	await game.get_tree().process_frame
 	await test.click(ui.item_buttons.timber)
 	test.expect(inv.get_item_count("timber")==4 and person.carried_items.timber==2 and game.player.crystals==100 and person.carried_crystals==coins,"real sell button respects selected quantity and pays from recipient wallet")
+	inv.add_item("moon_petals",10)
+	ui.refresh()
+	test.expect(ui.item_buttons.moon_petals.disabled and not PersonExchange.trade(game,person,"moon_petals",1,false) and not PersonExchange.trade(game,person,"moon_petals",9,false),"individual petals cannot be sold at a full pack price")
+	ui.quantity.value=10
+	await test.click(ui.item_buttons.moon_petals)
+	test.expect(not inv.has_item("moon_petals") and game.player.crystals==101 and person.carried_crystals==coins-1,"ten petals sell for exactly one stone")
+	test.expect(PersonExchange.trade(game,person,"moon_petals",10,true) and inv.get_item_count("moon_petals")==10 and game.player.crystals==100 and person.carried_crystals==coins,"buying back a pack creates no extra money")
+	ui.quantity.value=2
 	var before:=person.save_possessions()
 	var inventory_before:=inv.items.duplicate()
+	var original:String=game.character_id
+	var social:=person.social.save_data(person)
+	game.character_id="missing_profile"
+	test.expect(not PersonExchange.trade(game,person,"bandage",1,true) and before==person.save_possessions() and inventory_before==inv.items and game.player.crystals==100 and social==person.social.save_data(person),"failed trade save restores both wallets, possessions and social history")
+	game.character_id=original
+	var previous:=person.position
+	person.position=HouseInterior.ORIGIN+Vector2(-364,0)
+	game.player.position=HouseInterior.ORIGIN+Vector2(-330,0)
+	test.expect(not PersonExchange.trade(game,person,"bandage",1,true) and person.save_possessions()==before,"short distances cannot bypass a solid wall")
+	person.position=previous
+	await focus(person)
 	for amount in [0,-1,991]:
 		test.expect(not PersonExchange.trade(game,person,"bandage",amount,true),"invalid quantity is rejected: "+str(amount))
 	test.expect(not PersonExchange.trade(game,person,"moonlight",1,true),"Gu template cannot be traded as ordinary inventory")
@@ -317,3 +430,144 @@ func exchange_tests() -> void:
 	empty.alt_pressed=true
 	game._unhandled_input(empty)
 	test.expect(not game._world_attack_held and not ui.visible,"Alt click on empty space never arms an attack")
+
+func _vitals_frame(at: Vector2, shot: String = "") -> void:
+	await game.get_tree().process_frame
+	var motion:=InputEventMouseMotion.new()
+	motion.position=at
+	motion.global_position=at
+	game.get_viewport().push_input(motion,true)
+	await RenderingServer.frame_post_draw
+	if not shot.is_empty():
+		# HUD 与名牌分别重绘，待两者都响应悬停后再取证。
+		await game.get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var image:Image=game.get_viewport().get_texture().get_image()
+		test.expect(image.save_png("res://shot_vitals_"+shot+".png")==OK,"saved vitals "+shot)
+
+func _vitals_camera(center: Vector2, zoom: float) -> void:
+	game.player.position=center
+	game.set_camera_zoom(zoom)
+	game.shake=0
+	game._update_camera(0)
+	game.camera.reset_smoothing()
+	game.camera.force_update_scroll()
+	game.fog.reveal(center,game.fog.radius_world())
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+
+func _vitals_animal(id: String, pos: Vector2) -> Enemy:
+	var animal:Enemy=game._make_host(id,pos)
+	animal.age_seconds=animal.data.mature
+	animal.refresh_growth()
+	game.enemies_root.add_child(animal)
+	game.enemies.append(animal)
+	return animal
+
+func _check_plates(label: String, important: Array) -> void:
+	var vitals:WorldVitals=game.vitals
+	var screen:Rect2=game.get_viewport_rect().grow(-5)
+	var bounds:Array[Rect2]=[game.hud.player_panel.get_global_rect(),game.hud.map_hitbox.get_global_rect()]
+	if game.npc_sight_ui.visible: bounds.append(game.npc_sight_ui.get_global_rect())
+	var view:Transform2D=game.get_viewport().get_canvas_transform()
+	for person:Npc in game.active_npcs():
+		if not person.is_visible_in_tree() or person.dead: continue
+		var base:=view*person.visual_position()
+		if game.get_viewport_rect().has_point(base):
+			bounds.append(Rect2(base-Vector2(12,44)*view.get_scale(),Vector2(24,50)*view.get_scale()))
+	if game.target_hint!=null:
+		var vp:Vector2=game.get_viewport_rect().size
+		bounds.append(Rect2(vp.x*0.5-180,vp.y-130,360,55))
+	var clear:=true
+	var inside:=true
+	for unit:Node2D in vitals.plates:
+		var rect:Rect2=vitals.plates[unit]
+		if not screen.encloses(rect): inside=false
+		for other in bounds:
+			if rect.grow(2).intersects(other): clear=false
+		bounds.append(rect)
+	test.expect(inside and not vitals.plates.is_empty(),label+" visible plates fit inside the window")
+	test.expect(clear,label+" plates avoid each other, people, player HUD, target bar, portraits and map")
+	for unit:Node2D in important:
+		test.expect(vitals.plates.has(unit) and vitals.amounts.get(unit)==VitalBar.amount(unit.hp,unit.max_hp),label+" keeps full values for "+unit.name)
+
+# Last fixture in the isolated process. Nothing below writes the character.
+func vitals_tests() -> void:
+	var clinic:WorldProp=game.world.destruction.objects["house:clinic"].visual
+	var vitals:WorldVitals=game.vitals
+	var screen:Rect2=game.get_viewport_rect()
+	var away:=screen.get_center()+Vector2(70,65)
+	game.paused=false
+	game.target_hint=null
+	for person:Npc in game.active_npcs(): person.position=Vector2(2400,2400)
+	for animal:Enemy in game.active_enemies(): animal.position=Vector2(2400,2400)
+	for zoom in [0.65,1.75]:
+		await _vitals_camera(clinic.position+Vector2(110,70),zoom)
+		var door:=clinic.get_global_transform_with_canvas()*Vector2(0,-16)
+		await _vitals_frame(door,"building" if zoom>1 else "")
+		test.expect(vitals.hovered==clinic and clinic.hp==clinic.max_hp,"hover healthy house at zoom %.2f"%zoom)
+		_check_plates("house %.2f"%zoom,[clinic])
+		await _vitals_frame(away,"restored" if zoom>1 else "")
+		test.expect(vitals.hovered==null and clinic.hp==clinic.max_hp and vitals.plates.has(clinic) and not vitals.amounts.has(clinic),"moving off the house restores the short plaque at zoom %.2f"%zoom)
+	game.world.destruction.hit_area(clinic.position+Vector2.UP*20,2,276,1,"",Vector2.ZERO,-1,"house:clinic")
+	clinic.advance_visual(1)
+	test.expect(clinic.structure.breached() and not clinic.broken,"real damaged clinic with an open bay")
+	var group:Array[Npc]=[]
+	var locations:=[Vector2(-52,38),Vector2(-17,35),Vector2(19,36),Vector2(53,36),Vector2(-39,82),Vector2(-5,82),Vector2(32,83),Vector2(72,86)]
+	for id in ["caravan_guard_a","caravan_porter","caravan_guard_b","guyue_civil_0","guyue_civil_1","guyue_patrol_0","guyue_civil_2","guyue_patrol_1"]:
+		var actor:Npc=game.population.actors[id]
+		actor.load_data({})
+		actor.position=clinic.position+locations[group.size()]
+		actor.facing=PI/2
+		actor.speech_left=0
+		group.append(actor)
+	group[0].hp=18
+	group[1].hp=39
+	group[2].hp=102
+	group[3].speech="小心路边的狼群！"
+	group[3].speech_left=4
+	var wolf:=_vitals_animal("wolf",clinic.position+Vector2(108,43))
+	var hare:=_vitals_animal("rabbit",clinic.position+Vector2(-86,74))
+	wolf.hp=wolf.max_hp*0.55
+	hare.hp=hare.max_hp*0.19
+	game.target_hint=wolf
+	for zoom in [0.65,1.25,1.75]:
+		await _vitals_camera(clinic.position+Vector2(128,105),zoom)
+		var face:=group[5].get_global_transform_with_canvas()*Vector2(0,-15)
+		await _vitals_frame(face,"crowd_%d"%roundi(zoom*100))
+		test.expect(vitals.hovered==group[5],"front person wins over the crowd at %.2f"%zoom)
+		_check_plates("crowd %.2f"%zoom,[group[5],wolf,group[0],hare,clinic])
+		var stable:=vitals.plates.duplicate()
+		await _vitals_frame(face)
+		test.expect(vitals.plates==stable,"static crowd keeps the same layout at %.2f"%zoom)
+		if zoom==1.25:
+			var pos:=clinic.get_global_transform_with_canvas()*Vector2(0,-28)
+			await _vitals_frame(pos,"breach")
+			test.expect(vitals.hovered==clinic and not vitals.amounts.has(group[5]),"moving from front rank to damaged building releases the healthy guard")
+			_check_plates("breach",[clinic,wolf,group[0],hare])
+			await _vitals_frame(away)
+			test.expect(vitals.hovered==null and vitals.amounts.has(clinic),"damaged building remains expanded after hover ends")
+			var off_actor:=vitals.plates.duplicate()
+			await _vitals_frame(away+Vector2(48,12))
+			test.expect(vitals.hovered==null and vitals.plates==off_actor,"moving over empty ground does not displace actor or building labels")
+	await _vitals_camera(Vector2(670,950),1.75)
+	var inverse:Transform2D=game.get_viewport().get_canvas_transform().affine_inverse()
+	hare.position=inverse*Vector2(screen.end.x-16,screen.size.y*0.52)
+	var outside:=_vitals_animal("rabbit",inverse*Vector2(screen.end.x+32,screen.size.y*0.42))
+	await _vitals_frame(hare.get_global_transform_with_canvas()*Vector2(0,-5),"edge")
+	test.expect(vitals.hovered==hare and game.fog.can_see(outside.position) and not vitals.plates.has(outside),"edge rabbit is hovered, offscreen rabbit in sight stays offscreen")
+	_check_plates("right edge",[hare,clinic,wolf])
+	# The overlapping rabbit is behind the patrol. Sliding down the same edge exposes it.
+	hare.position=group[5].position+Vector2.UP*20
+	await _vitals_frame(hare.get_global_transform_with_canvas()*Vector2(0,-4))
+	test.expect(vitals.hovered==group[5] and vitals.amounts.has(group[5]),"foreground guard wins above the overlapping rabbit at the left edge")
+	for edge:Vector2 in [Vector2(13,screen.size.y*0.72),Vector2(screen.size.x*0.81,12),Vector2(screen.size.x*0.81,screen.end.y-12)]:
+		hare.position=inverse*edge
+		await _vitals_frame(edge-Vector2(0,4))
+		test.expect(vitals.hovered==hare,"on-screen animal remains hoverable at "+str(edge))
+		_check_plates("edge "+str(edge),[hare])
+	await _vitals_camera(Vector2(1024,1024),0.65)
+	hare.position=game.player.position+Vector2.RIGHT*(game.fog.radius_world()+10)
+	var hidden:=hare.get_global_transform_with_canvas().origin
+	await _vitals_frame(hidden)
+	test.expect(screen.has_point(hidden) and vitals.hovered!=hare and not vitals.plates.has(hare),"fogged rabbit inside the viewport cannot expose its health")

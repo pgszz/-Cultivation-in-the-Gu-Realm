@@ -18,11 +18,12 @@ func inspection_data() -> Dictionary:
 
 func take_damage(amount: float, main: Node, element: String = "none") -> void:
 	if defeated or not city.bout or amount<=0: return
-	hp=maxf(0,hp-amount)
+	take_wound(amount)
 	animation.play("hurt",facing,0.22)
-	main.fx.text(position.x,position.y-25,"-%.0f"%amount,GameData.el_color(element))
+	main.fx.text(position.x-60,visual_position().y-60,"-%.0f"%amount,GameData.el_color(element))
 	if hp<=0:
 		defeated=true
+		impact.clear()
 		animation.play("death",facing)
 		# Deferred: projectile iteration must finish before clearing transients.
 		city.finish_bout.call_deferred(true)
@@ -43,7 +44,7 @@ func tick(delta: float, main: Node) -> void:
 			if int(profile.style)==2:
 				main.spawn_projectile(position,(aim-position).normalized()*270,float(profile.damage),"moon","enemy",{"color":Color("92dcf4")})
 			elif main.player.position.distance_to(aim)<48 and position.distance_to(main.player.position)<90:
-				main.damage_player(float(profile.damage))
+				main.damage_player(float(profile.damage),"none",offset)
 		return
 	var reach:=210.0 if int(profile.style)==2 else 48.0
 	if offset.length()>reach:
@@ -55,9 +56,3 @@ func tick(delta: float, main: Node) -> void:
 		aim=main.player.position
 		main.fx.ring(aim.x,aim.y,UIStyle.RED,12,46,0.55)
 		main.fx.text(position.x,position.y-90,"蓄势 · 闪避",UIStyle.RED,12)
-
-func _draw() -> void:
-	animation.draw(self,true,0,false,get_appearance())
-	draw_string(ThemeDB.fallback_font,Vector2(-80,-85),npc_name,HORIZONTAL_ALIGNMENT_CENTER,160,13,UIStyle.GOLD)
-	draw_rect(Rect2(-40,-74,80,6),Color("293332"))
-	draw_rect(Rect2(-40,-74,80*hp/max_hp,6),UIStyle.RED)

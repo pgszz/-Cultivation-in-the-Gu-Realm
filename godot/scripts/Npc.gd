@@ -17,6 +17,8 @@ const PROFILES := {
 
 var hp := 100.0
 var max_hp := 100.0
+var bandaged := false
+var wounds := NpcInjuries.new()
 var hostile := false
 var dead := false
 var attack_timer := 0.0
@@ -31,6 +33,7 @@ var quest_state := 0  # 0 未接，1 进行中，2 已完成
 var _t := 0.0
 var game: Node
 var animation := ActorAnimation.new()
+var impact := ActorImpact.new()
 var facing := 0.0
 var _last_position := Vector2.ZERO
 var carried_items: Dictionary = {}
@@ -39,29 +42,14 @@ var possessions_initialized := false
 var appearance_id := ""
 var conversation: Dictionary = {}
 var social := NpcSocial.new()
+var gu_arts := NpcGuArts.new()
 var speech := ""
 var speech_left := 0.0
-var greeting_cooldown := 0.0
 
 func social_tick(delta: float) -> void:
+	if speech_left<=0: return
 	speech_left=maxf(0,speech_left-delta)
-	greeting_cooldown=maxf(0,greeting_cooldown-delta)
-	if dead or hostile:
-		speech_left=0
-		return
-	if greeting_cooldown>0 or player_pos.distance_to(position)>86: return
-	if game.person_talk_blocker(self)!="": return
-	greeting_cooldown=24.0
-	speech_left=3.5
-	speech="又见面了，路上可好？" if not conversation.is_empty() else ("伤还没好，容我歇歇。" if hp<max_hp*0.5 else "要问路吗？过来聊聊。")
-	if CanonPeople.has(resident_id): speech=CanonPeople.PEOPLE[resident_id].bubble
-	if not self is WorldPerson: facing=(player_pos-position).angle()
-
-func draw_speech() -> void:
-	if speech_left<=0 or dead or hostile: return
-	var rect:=Rect2(-112,-113,224,28)
-	draw_style_box(UIStyle.box(Color("172d2c"),Color("718675"),5),rect)
-	draw_string(ThemeDB.fallback_font,rect.position+Vector2(5,19),speech,HORIZONTAL_ALIGNMENT_CENTER,214,12,Color("e0e5ce"))
+	if dead or hostile or game.person_talk_blocker(self)!="": speech_left=0
 
 func load_conversation(data: Dictionary) -> void:
 	conversation.clear()
@@ -70,7 +58,7 @@ func load_conversation(data: Dictionary) -> void:
 		for topic in raw:
 			if NpcConversation.TOPICS.has(topic) or topic=="care": conversation[topic]=true
 	speech_left=0
-	greeting_cooldown=0
+	speech=""
 
 func appearance_role() -> String:
 	return ""
@@ -80,46 +68,77 @@ func get_appearance() -> String:
 	return appearance_id
 
 
+func play_strike(seconds: float) -> void:
+	animation.play("strike",facing,seconds,ActorMotion.npc_manner(get_appearance()))
+
+func is_bleeding() -> bool:
+	return not dead and not bandaged and hp>0 and hp<=max_hp*0.5
+
+func health_label() -> String:
+	if dead: return "已死亡"
+	if hp<=max_hp*0.25: return "濒危"
+	return "受伤" if hp<max_hp else "健康"
+
+func wound_label() -> String:
+	if dead or hp<=0 or hp>=max_hp: return ""
+	if bandaged: return "已包扎"
+	return "出血" if is_bleeding() else "擦伤"
+
+func take_wound(amount: float) -> void:
+	if dead or amount<=0: return
+	hp=maxf(0.0,hp-amount)
+	bandaged=false
+	queue_redraw()
+
+func dress_wound() -> float:
+	if dead or hp<=0 or hp>=max_hp: return 0.0
+	var before:=hp
+	hp=minf(max_hp,hp+18.0)
+	bandaged=hp<max_hp
+	wounds.phase=0.0
+	queue_redraw()
+	return hp-before
+
+func advance_wounds(delta: float, distance: float) -> void:
+	if distance>64: wounds.clear()
+	var bleeding:=is_bleeding()
+	if not bleeding and wounds.spots.is_empty(): return
+	var frequency:=lerpf(1.0,2.1,1.0-2.0*hp/max_hp) if bleeding else 0.0
+	wounds.advance_trail(delta,position,frequency)
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		wounds.clear()
+
 func _process(delta: float) -> void:
-	var walking:=position.distance_to(_last_position)>0.1
+	var distance:=position.distance_to(_last_position)
 	_last_position=position
 	if not visible or (game!=null and game.paused): return
 	_t += delta
-	animation.advance(delta,walking,facing)
+	advance_wounds(delta,distance)
+	animation.advance(delta,not impact.active and distance>0.001,facing,distance)
 	queue_redraw()
 
 
 func _draw() -> void:
-	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	animation.draw(self,true,0,false,get_appearance())
-	draw_speech()
-	if dead:
-		draw_string(ThemeDB.fallback_font,Vector2(-70,-8),npc_name+" · 已死亡",HORIZONTAL_ALIGNMENT_CENTER,140,11,UIStyle.DIM)
-		return
-	if hostile or hp<max_hp:
-		draw_rect(Rect2(-25,-78,50,5),Color("27332b"))
-		draw_rect(Rect2(-25,-78,50*hp/max_hp,5),UIStyle.RED)
-
-	draw_string(ThemeDB.fallback_font, Vector2(-46, -56), npc_name,
-		HORIZONTAL_ALIGNMENT_CENTER, 92, 11, Color("#d9c46a"))
-
-	if player_pos.distance_to(position) < 80.0 and not hostile:
-		draw_string(ThemeDB.fallback_font, Vector2(-90, -70), "Alt + 左键查看 · E 交谈",
-			HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color("#f0e8d0"))
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	wounds.draw_ground(self)
+	animation.draw(self,true,0,false,get_appearance(),null,0,game!=null and game.low_quality,null,impact)
 
 func take_damage(amount: float, game: Node, element: String = "none") -> void:
 	if dead or amount<=0: return
 	NpcSocial.hit(self,game.player)
 	ensure_possessions()
-	hp=maxf(0.0,hp-amount)
+	take_wound(amount)
 	hurt_timer=0.25
 	animation.play("hurt",facing,0.28)
 	if not hostile:
 		hostile=true
 		game.add_log(npc_name+"遭到攻击，与你敌对。",UIStyle.RED)
-	game.fx.text(position.x,position.y-18,"-%d"%ceili(amount),GameData.el_color(element))
+	game.fx.text(position.x-60,visual_position().y-60,"-%d"%ceili(amount),GameData.el_color(element))
 	if hp<=0:
 		dead=true
+		impact.clear()
 		NpcSocial.died(self,game.player)
 		animation.play("death",facing)
 		game.add_log(npc_name+"已死亡，无法继续交谈或提供服务。",UIStyle.RED)
@@ -139,12 +158,12 @@ func tick(delta: float, game: Node) -> void:
 		game.world.move_body(self,step.x,step.y,radius)
 	elif attack_timer<=0 and game.world.attack_clear(position,game.player.position):
 		attack_timer=ATTACK_INTERVAL
-		animation.play("strike",facing,0.4)
-		game.damage_player(ATTACK_DAMAGE,"none")
+		play_strike(0.4)
+		var hit:=gu_arts.strike(self,ATTACK_DAMAGE,game.player.position)
+		game.damage_player(hit.damage,hit.element,offset)
 
 func inspection_data() -> Dictionary:
 	var profile:=inspection_profile()
-	var health:="已死亡" if dead else ("濒危" if hp<=max_hp*0.25 else ("受伤" if hp<max_hp else "健康"))
 	var activity:="停留" if resident_id=="aqing" or outdoors else "当值"
 	if hostile:
 		var distance:float=position.distance_to(game.player.position) if game!=null else INF
@@ -154,7 +173,10 @@ func inspection_data() -> Dictionary:
 	return {"name":npc_name,"role":profile.role,"place":profile.place,"duty":profile.duty,"description":profile.text,
 		"faction":profile.faction,"relationship":"敌对" if hostile else "中立",
 		"relationship_reason":("因你盗窃随身物品而反击，已与你敌对。" if social.theft_retaliation else "曾遭到你的攻击，已与你敌对。") if hostile else "目前没有与你发生敌对冲突。",
-		"health":health,"activity":activity,"hp":hp,"max_hp":max_hp,"dead":dead,"hostile":hostile,"appearance":get_appearance()}
+		"health":health_label(),"wound":wound_label(),"activity":activity,"hp":hp,"max_hp":max_hp,"dead":dead,"hostile":hostile,"appearance":get_appearance()}
+
+func visual_position() -> Vector2:
+	return position+Vector2.UP*impact.height
 
 func inspection_rect() -> Rect2:
 	return Rect2(-34,-28,68,48) if dead else Rect2(-30,-54,60,68)
@@ -174,7 +196,7 @@ func inspection_profile() -> Dictionary:
 	return {"role":npc_name,"place":"未知","duty":"未知","faction":"未知","text":"尚无更多身份资料。"}
 
 func save_data() -> Dictionary:
-	return {"hp":hp,"hostile":hostile,"dead":dead,"possessions":save_possessions(),"appearance":get_appearance(),"conversation":conversation.duplicate(),"social":social.save_data(self)}
+	return {"hp":hp,"bandaged":bandaged,"hostile":hostile,"dead":dead,"possessions":save_possessions(),"appearance":get_appearance(),"conversation":conversation.duplicate(),"social":social.save_data(self),"witnessed":gu_arts.save_data(self)}
 
 func ensure_possessions() -> void:
 	if possessions_initialized: return
@@ -210,6 +232,7 @@ func load_possessions(data: Dictionary) -> void:
 
 func load_data(data: Dictionary) -> void:
 	load_conversation(data)
+	gu_arts.load_data(self,data.get("witnessed"))
 	appearance_id=NpcAppearance.restore(data.get("appearance"),resident_id,appearance_role(),settlement_id)
 	hurt_timer=0.0
 	attack_timer=0.0
@@ -217,7 +240,10 @@ func load_data(data: Dictionary) -> void:
 	dead=bool(data.get("dead",false)) or hp<=0
 	hostile=bool(data.get("hostile",false))
 	if dead: hp=0
+	bandaged=not dead and hp<max_hp and data.get("bandaged") is bool and data.bandaged
+	wounds.clear()
 	social.load_data(self,data.get("social"))
 	load_possessions(data)
+	impact.clear()
 	animation.restore_dead(dead)
 	queue_redraw()

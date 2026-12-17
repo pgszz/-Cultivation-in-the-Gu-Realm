@@ -122,6 +122,7 @@ func run(main: Node) -> void:
 	aptitude_tests()
 	other_effect_tests()
 	progression_tests()
+	refinement_boundaries()
 	setup_rank()
 	p.discovered.assign(GameData.GU_ORDER)
 	game.compendium_ui.refresh()
@@ -145,8 +146,110 @@ func run(main: Node) -> void:
 	game.journal.open_page("aperture")
 	await render("shot_hundred_aperture.png")
 	game.journal.close()
+	await aperture_supplies()
 	print("HUNDREDGUTEST checked=%d failures=%s"%[checked,str(failures)])
 	game.get_tree().quit(0 if failures.is_empty() else 1)
+
+func aperture_supplies() -> void:
+	var page:ApertureUI=game.aperture_ui
+	var p:Player=game.player
+	var gus:GuManager=game.get_node("/root/Gus")
+	var hunger:HungerSystem=game.get_node("/root/Hunger")
+	var inv:Inventory=game.get_node("/root/Inv")
+	var input:=CanonTests.new()
+	input.game=game
+	var palm:=grant("moon_blade")
+	var carried:=grant("moon_blade")
+	var dead:=grant("moon_blade")
+	var jade:=grant("white_jade")
+	var wine:=grant("jiu_chong")
+	var healthy:=grant("jade_skin")
+	p.vital_gu_id=carried.id
+	palm.location="body"
+	carried.location="bag"
+	dead.dead=true
+	inv.items["moon_petals"]=2
+	inv.items["jade"]=1
+	inv.items.erase("bamboo_wine")
+	hunger.load_data({
+		palm.id:{"current_hunger":0,"starving_seconds":120},
+		carried.id:{"current_hunger":0,"starving_seconds":HungerSystem.GAME_DAY_SECONDS-75},
+		dead.id:{"current_hunger":0,"starving_seconds":HungerSystem.GAME_DAY_SECONDS,"dead":true},
+		jade.id:{"current_hunger":10},wine.id:{"current_hunger":15},
+	})
+	var before:=hunger.save_data()
+	var inventory:=inv.items.duplicate()
+	var slots:=p.skill_slots.duplicate()
+	var order:=gus.owned_gus.duplicate()
+	var window:Window=game.get_window()
+	var original:=window.size
+	for extent in [Vector2i(1280,720),Vector2i(960,540)]:
+		window.size=extent
+		await game.get_tree().process_frame
+		await input.key(KEY_Q)
+		await render("shot_supply_%d.png"%extent.x)
+		expect(game.get_viewport().get_texture().get_size()==Vector2(extent),"Q rendered at "+str(extent))
+		expect(game.journal.visible and game.paused and page.is_visible_in_tree() and page.rows.size()==order.size() and order.size()>40,"Q opens real long roster")
+		expect(page.selected_id==carried.id and page.rows[carried.id].get_index()<page.rows[palm.id].get_index() and page.rows[wine.id].get_index()<page.rows[jade.id].get_index(),"least grace first, then compare low rations by actual burn rate")
+		expect(page.bind_button.disabled and not page.feed_button.disabled and "本命" in page.identity.text and "体外" in page.residence.text and "1分15秒" in page.risk.text,"vital carried instance can be fed but not bound")
+		expect(page.food.text==FoodSystem.GRAINS.moon_petals.name and "2" in page.stock.text and page.ration.value==0,"exact diet, inventory and empty ration on Q")
+		expect(page.get_global_rect().encloses(page.cols.get_global_rect()) and page.scroll.get_global_rect().encloses(page.rows[carried.id].get_global_rect()) and page.scroll.get_v_scroll_bar().max_value>page.scroll.size.y,"Q columns and first result fit, roster scrolls")
+		await click(page.rows[palm.id])
+		expect(page.selected_id==palm.id and not page.bind_button.disabled and "掌心" in page.residence.text and "本命" not in page.identity.text,"real row click distinguishes two equal-name instances")
+		page.search.text="#%02d"%(order.find(carried)+1)
+		page.search.text_changed.emit(page.search.text)
+		expect(page.selected_id==carried.id and not page.rows[palm.id].visible,"display number still identifies the same instance after sorting")
+		page.search.text="月兰花瓣"
+		page.search.text_changed.emit(page.search.text)
+		expect(page.rows[palm.id].visible and page.rows[dead.id].visible and not page.rows[wine.id].visible,"food name selects only matching instances")
+		await click(page.rows[dead.id])
+		await click(page.feed_button)
+		expect(page.selected_id==dead.id and page.feed_button.disabled and page.bind_button.disabled and page.move_buttons.bag.disabled,"dead instance remains inspectable with every action disabled")
+		if extent.x==960: await render("shot_supply_dead_960.png")
+		page.search.text="不存在的蛊"
+		page.search.text_changed.emit(page.search.text)
+		expect(page.selected_id=="" and page.feed_button.disabled and page.bind_button.disabled,"no hidden target after empty search")
+		await click(page.urgent_button)
+		expect(page.search.text=="" and page.selected_id==carried.id and page.scroll.scroll_vertical==0,"urgent action clears search and selects first living risk")
+		page.scroll.scroll_vertical=int(page.scroll.get_v_scroll_bar().max_value)
+		await click(page.urgent_button)
+		expect(page.scroll.get_global_rect().encloses(page.rows[carried.id].get_global_rect()),"returns from bottom of long roster to urgent instance")
+		await input.key(KEY_ESCAPE)
+	window.size=original
+	expect(before==hunger.save_data() and inv.items==inventory and order==gus.owned_gus and p.skill_slots==slots,"inspection, sorting and blocked actions leave food, clocks, instance order and slots intact")
+	await input.key(KEY_Q)
+	for category in [ApertureUI.Filter.MISSING,ApertureUI.Filter.VITAL,ApertureUI.Filter.OUTSIDE,ApertureUI.Filter.DEAD,ApertureUI.Filter.NEED]:
+		page.supply_filter.select(category)
+		page.supply_filter.item_selected.emit(category)
+		match category:
+			ApertureUI.Filter.MISSING:
+				expect(page.selected_id==wine.id and page.feed_button.disabled and not page.rows[dead.id].visible,"missing stock excludes dead and blocks feeding")
+			ApertureUI.Filter.VITAL,ApertureUI.Filter.OUTSIDE:
+				expect(page.selected_id==carried.id and not page.rows[palm.id].visible,"vital and external filters respect individual identity")
+			ApertureUI.Filter.DEAD:
+				expect(page.selected_id==dead.id and page.feed_button.disabled,"dead filter isolates the dead instance")
+			ApertureUI.Filter.NEED:
+				expect(page.selected_id==carried.id and page.rows[palm.id].visible and not page.rows[dead.id].visible and not page.rows[healthy.id].visible,"need filter never offers dead or full instances")
+	await click(page.feed_button)
+	await render("shot_supply_fed.png")
+	expect(inv.get_item_count("moon_petals")==1 and hunger.get_hunger(carried.id)==25 and hunger.gu_data[carried.id].starving_seconds==0 and hunger.get_hunger(palm.id)==0 and hunger.gu_data[palm.id].starving_seconds==120,"one explicit click feeds one carried instance and resets only its grace")
+	expect(page.selected_id==carried.id and page.rows[carried.id].visible and page.ration.value==25 and page.scroll.get_global_rect().encloses(page.rows[carried.id].get_global_rect()),"feeding reorders while keeping target visible at the exact 25 percent boundary")
+	var snapshot:Dictionary=game.character_saves.load_character(game.character_id)
+	expect(snapshot.inventory.moon_petals==1 and snapshot.hunger[carried.id].current_hunger==25 and snapshot.hunger[palm.id].current_hunger==0,"formal save contains food and individual rations together")
+	await click(page.urgent_button)
+	expect(page.selected_id==palm.id,"next remaining starvation is selected after feeding")
+	await click(page.rows[jade.id])
+	await click(page.feed_button)
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	expect(hunger.get_hunger(jade.id)==35 and hunger.get_hunger(healthy.id)==100 and not inv.has_item("jade") and page.feed_button.disabled,"white jade uses the existing quarter-ration rule and consumes the last shared jade")
+	expect(page.scroll.scroll_vertical>0 and page.scroll.get_global_rect().encloses(page.rows[jade.id].get_global_rect()),"a fed Gu moving dozens of rows stays in view")
+	await click(page.feed_button)
+	expect(hunger.get_hunger(jade.id)==35 and inv.get_item_count("moon_petals")==1,"empty stock cannot fall back to another food")
+	page.select_gu(healthy.id)
+	await render("shot_supply_full.png")
+	expect(page.feed_button.disabled and page.selected_id==healthy.id and page.scroll.get_global_rect().encloses(page.rows[healthy.id].get_global_rect()),"external selection reveals even a full instance near the end")
+	await input.key(KEY_ESCAPE)
 
 func relic_tests() -> void:
 	var p:Player=game.player
@@ -289,7 +392,56 @@ func progression_tests() -> void:
 	p.aperture.stage=3
 	p.aperture.wall_progress=100
 	game.attempt_breakthrough()
-	expect(p.aperture.rank==5 and not p.aperture.crossing,"no accidental immortal rank")
+	expect(p.aperture.rank==5 and not p.aperture.crossing,"rank five is the final rank")
+	var ceiling:=p.aperture.save_data()
+	p.rank=99
+	p.aperture.crossing=true
+	expect(not p.aperture.advance_crossing(30) and not p.aperture.crossing and p.aperture.save_data()==ceiling,"stale crossing cannot exceed rank five or spend essence")
+	expect("五转巅峰" in p.aperture.breakthrough() and p.aperture.save_data()==ceiling,"direct breakthrough preserves rank five peak")
 	var low:=ApertureState.new()
 	low.load_data({"rank":1,"stage":3,"capacity":20,"essence":20,"wall_progress":100})
 	expect(low.begin_crossing() and low.advance_crossing(30) and low.rank==2,"lowest random aptitude has playable sandbox crossing")
+	for rank in range(2,5):
+		for stage in 4:
+			for cycle in 5:
+				low.recover(610)
+				low.cultivate(35)
+			expect(low.rank==rank and low.stage==stage and low.wall_progress==100,"low aptitude nourishes a complete wall at %d/%d" % [rank,stage])
+			if stage<3: low.breakthrough()
+		low.recover(610)
+		expect(low.begin_crossing(),"low aptitude starts crossing rank "+str(rank))
+		for frame in 1800: low.advance_crossing(1.0/60)
+		expect(low.rank==rank+1 and low.stage==0 and absf(low.essence)<1e-9,"exact payment survives frame rounding at rank "+str(rank))
+	var a:=p.aperture
+	a.wall_progress=0
+	var before:=p.yuan
+	game.toggle_meditation()
+	game._update_meditation(3)
+	game.aperture_ui.refresh()
+	expect(not game.meditating and a.cultivate(5)==0 and a.wall_progress==0 and p.yuan==before,"five-rank peak cannot spend essence on a nonexistent next stage")
+	expect(game.aperture_ui.meditate_button.disabled and game.aperture_ui.breakthrough_button.disabled,"peak disables both progression actions")
+	p.yuan=0
+	expect(not a.spend(1.0/60) and not a.can_spend(6) and not a.spend(-1) and p.yuan==0,"no free high-rank upkeep, activation or negative refunds")
+	p.yuan=a.cost_at_stage(6)*0.99
+	before=p.yuan
+	expect(not a.spend(6) and p.yuan==before,"fractional shortfall cannot partially activate a spell")
+	p.yuan=a.cost_at_stage(6)
+	expect(a.spend(6) and p.yuan==0,"exact high-rank fractional cost is accepted")
+	expect(GameData.essence_cost_text(a.cost_at_stage(6)).to_float()==a.cost_at_stage(6),"tiny costs remain visible at rank five")
+
+func refinement_boundaries() -> void:
+	var p:Player=game.player
+	var legacy:=GuVirtual.from_dict({"id":"old_liquor","template_id":"jiu_chong","location":"body"})
+	expect(legacy.preferred_food=="bamboo_wine" and legacy.location=="aperture","legacy Gu restore canonical diet and valid residence")
+	var old_food:=GuVirtual.from_dict({"id":"old_moon","template_id":"moon_blade","preferred_food":"retired_food","location":"body"})
+	expect(old_food.preferred_food=="moon_petals" and old_food.location=="body","retired food cannot override the template diet")
+	for id in ["moon_blade","jiu_chong"]:
+		setup_rank(1)
+		var completed:int=game.refined
+		p.captured.append({"id":id,"rank":1,"progress":99.875})
+		game.open_refine()
+		game._refine_at(p.captured.size()-1)
+		game._update_refine(1)
+		var fee:=0.25 if id=="jiu_chong" else 0.125
+		expect(not game.refining and game.refined==completed+1 and p.yuan==44-fee,"final frame only charges unfinished refinement "+id)
+		game.close_refine()

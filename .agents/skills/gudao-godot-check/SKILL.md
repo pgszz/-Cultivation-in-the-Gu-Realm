@@ -1,6 +1,6 @@
 ---
 name: gudao-godot-check
-description: 验证《蛊道修仙：青茅山》的 Godot 导入、原著规则、人体、背包、空窍和界面回归，选择隔离自测并判断日志与行为。用于代码改动后的验证、错误复现或性能检查；不把正常退出当成自动通过。
+description: 验证《蛊道修仙》的 Godot 导入、原著规则、人体、背包、空窍和界面回归，选择隔离自测并判断日志与行为。用于代码改动后的验证、错误复现或性能检查；不把正常退出当成自动通过。
 ---
 
 # 蛊道 Godot 回归验证
@@ -9,7 +9,7 @@ description: 验证《蛊道修仙：青茅山》的 Godot 导入、原著规则
 
 ## 隔离与执行
 
-从项目根目录使用已有 `tools/check_game.py`。它复制源码资源，排除缓存，将每项检查的工程名随机隔离并设置 `config/use_custom_user_dir=false`；仅复制目录不能自动隔离 user://。
+从项目根目录使用已有 `tools/check_game.py`。它复制源码资源，排除缓存，保留正式游戏标题，并将副本的 `config/custom_user_dir_name` 改为每项检查独立的随机目录。仅复制工程或修改工程名都无法隔离 `user://`。
 
 ```powershell
 python -X utf8 tools/check_game.py --checks canontest

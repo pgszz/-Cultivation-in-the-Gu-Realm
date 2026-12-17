@@ -39,9 +39,7 @@ static var _textures: Dictionary = {}
 const NAMED := {
 	"aqing":"blue_disciple","clinic":"herbalist","shop":"ochre_keeper","archive":"grey_elder",
 	"bamboo_gatherer":"bamboo_basket","stone_gatherer":"stone_apron",
-	"east_traveler":"plum_traveler","south_traveler":"straw_elder",
-	"caravan_merchant":"plum_merchant","caravan_porter":"blue_porter",
-	"caravan_guard_a":"navy_escort","caravan_guard_b":"jade_guard",
+	"caravan_porter":"blue_porter",
 	"bai_gatekeeper":"ice_patrol","bai_walker":"coral_braid",
 	"xiong_gatekeeper":"brown_guard","xiong_walker":"red_tunic"
 }
@@ -49,28 +47,16 @@ const NAMED := {
 static func choose(id: String, role: String = "", clan: String = "") -> String:
 	if CanonPeople.has(id): return id
 	if NAMED.has(id): return NAMED[id]
-	var index:=int(id.get_slice("_",id.get_slice_count("_")-1))
-	match role:
-		"villager":
-			var offset:=1 if clan=="bai" else (2 if clan=="xiong" else 0)
-			return ["red_tunic","teal_apron","straw_elder","coral_braid"][(index+offset)%4]
-		"guard":
-			var pair:Array={"bai":["ice_patrol","navy_escort"],"xiong":["brown_guard","jade_guard"]}.get(clan,["jade_guard","ice_patrol"])
-			return pair[index%2]
-		"bandit": return ["hood_bandit","red_bandit"][index%2]
-		"escort": return "navy_escort"
-		"merchant": return "wine_merchant"
-		"porter": return "blue_porter"
-		"gatherer": return "bamboo_basket"
-		"traveler": return "plum_traveler"
+	var job:=role if role!="" else SettlementData.service(id)
+	var generated:=CharacterLibrary.generate(id,job,clan)
+	if generated!="": return generated
+	if role=="porter": return "blue_porter"
+	if role=="gatherer": return "bamboo_basket"
 	var other_clan:=id.begins_with("xiong_")
-	match SettlementData.service(id):
-		"clinic": return "plum_traveler" if other_clan else "herbalist"
+	match job:
 		"shop": return "wine_merchant" if other_clan else "plum_merchant"
 		"archive": return "straw_elder" if other_clan else "grey_elder"
 		"workshop": return "stone_apron" if other_clan else "bamboo_basket"
-		"inn": return "teal_apron" if other_clan else "coral_braid"
-		"guard": return "brown_guard" if other_clan else "ice_patrol"
 		"ancestral": return "grey_elder"
 		"home": return ("red_tunic" if other_clan else "teal_apron") if id.ends_with("_a") else ("straw_elder" if other_clan else "coral_braid")
 		"hall": return "brown_guard" if other_clan else "ice_patrol"
@@ -79,13 +65,33 @@ static func choose(id: String, role: String = "", clan: String = "") -> String:
 static func restore(saved: Variant, id: String, role: String = "", clan: String = "") -> String:
 	# A named identity cannot accidentally inherit a generic/other character's saved face.
 	if CanonPeople.has(id): return id
-	return saved if saved is String and STYLES.has(saved) else choose(id,role,clan)
+	return saved if saved is String and valid(saved) else choose(id,role,clan)
+
+static func valid(id: String) -> bool:
+	return STYLES.has(id) or not CharacterLibrary.parts(id).is_empty()
+
+static func description(id: String) -> String:
+	var d:=CharacterLibrary.parts(id)
+	if d.is_empty(): return STYLES.get(id,STYLES.blue_disciple).name
+	var labels:=PackedStringArray([LayeredActor.LABELS.person[d.person],LayeredActor.LABELS.costume[d.costume]])
+	if d.headdress: labels.append(LayeredActor.LABELS.headdress[d.headdress])
+	if d.pendant: labels.append(LayeredActor.LABELS.pendant[d.pendant])
+	return " · ".join(labels)
 
 static func actor_rect(id: String) -> Rect2:
 	var factor:float=CanonPeople.PEOPLE[id].scale if CanonPeople.has(id) else 1.0
 	return Rect2(Vector2(-32,-52)*factor,Vector2(64,64)*factor)
 
+static var _assembled:Dictionary={}
+const CACHE_LIMIT := 40
+
 static func texture(id: String) -> Texture2D:
+	if _assembled.has(id): return _assembled[id]
+	var d:=CharacterLibrary.parts(id)
+	if not d.is_empty():
+		if _assembled.size()>=CACHE_LIMIT: _assembled.erase(_assembled.keys()[0])
+		_assembled[id]=ImageTexture.create_from_image(LayeredActor.sheet(d))
+		return _assembled[id]
 	var style:Dictionary=STYLES.get(id,STYLES.blue_disciple)
 	if style.sheet=="legacy": return PaintedArt.RESIDENTS
 	if _textures.has(style.sheet): return _textures[style.sheet]
@@ -93,7 +99,10 @@ static func texture(id: String) -> Texture2D:
 	_textures[style.sheet]=load(SHEETS[style.sheet])
 	return _textures[style.sheet]
 
-static func region(id: String, frame: int) -> Rect2:
+static func region(id: String, frame: int, facing: int = 0) -> Rect2:
+	if not CharacterLibrary.parts(id).is_empty():
+		var side:=Vector2.ONE*LayeredActor.CELL
+		return Rect2(Vector2(clampi(frame,0,5),clampi(facing,0,3))*side,side)
 	var style:Dictionary=STYLES.get(id,STYLES.blue_disciple)
 	var cell:=texture(id).get_size()/Vector2(6,4)
 	return Rect2(Vector2(clampi(frame,0,5),int(style.row))*cell,cell)

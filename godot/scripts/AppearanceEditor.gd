@@ -32,7 +32,7 @@ func _ready() -> void:
 	var root:=VBoxContainer.new()
 	root.add_theme_constant_override("separation",12)
 	margin.add_child(root)
-	root.add_child(UIStyle.label("衣冠工坊  /  自定义角色",26,UIStyle.GOLD))
+	root.add_child(UIStyle.label("角色工坊  /  自定义角色",26,UIStyle.GOLD))
 	root.add_child(UIStyle.label("设计衣装 · 导入人物与衣服 · 四方向动作预览",15,UIStyle.DIM))
 	var columns:=HBoxContainer.new()
 	columns.size_flags_vertical=SIZE_EXPAND_FILL
@@ -61,6 +61,7 @@ func _ready() -> void:
 	scroll.size_flags_horizontal=SIZE_EXPAND_FILL
 	scroll.size_flags_stretch_ratio=1.5
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus=true
 	columns.add_child(scroll)
 	var right:=VBoxContainer.new()
 	right.size_flags_horizontal=SIZE_EXPAND_FILL
@@ -122,11 +123,13 @@ func _ready() -> void:
 	var actions:=HBoxContainer.new()
 	root.add_child(actions)
 	cancel_button=UIStyle.button("取消 · 保留原外观",cancel)
-	confirm_button=UIStyle.button("确认外观",func(): confirmed.emit(data.duplicate(true),images.duplicate()))
+	confirm_button=UIStyle.button("确认设计",func(): confirmed.emit(data.duplicate(true),images.duplicate()))
 	for button in [cancel_button,confirm_button]:
 		button.custom_minimum_size.y=40
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		actions.add_child(button)
+	UIStyle.primary(confirm_button)
+	UIStyle.focus_loop(directions.get_child(0),confirm_button)
 	file_dialog=FileDialog.new()
 	file_dialog.access=FileDialog.ACCESS_FILESYSTEM
 	file_dialog.filters=PackedStringArray(["*.png ; PNG 动作图集"])

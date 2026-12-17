@@ -51,11 +51,17 @@ static func can_sell(id: String, item: String = "") -> bool:
 	var role:=service(id)
 	return role=="shop" or (role=="workshop" and item in ["","timber","rubble"])
 
+static func supply_count(item: String) -> int:
+	return 10 if item=="moon_petals" else 1
+
 static func stock(id: String) -> Dictionary:
 	match service(id):
 		"clinic": return {"bandage":1}
 		"shop":
 			var result:Dictionary={"bandage":1,"bamboo_wine":2,"jade":4,"pork_ration":12}
+			if id=="shop":
+				result.merge({"moon_petals":1,"light_care":1,"moon_glow_care":2,"moon_raiment_care":2})
+				for gu in GameData.EXPANSION_GU: result[GameData.GU[gu].preferred_food]=1
 			result.merge(GameData.utility_food_stock())
 			return result
 		"inn": return {"bandage":1,"bamboo_wine":2}

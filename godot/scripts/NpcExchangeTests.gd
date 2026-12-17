@@ -239,6 +239,13 @@ func run(main: Node) -> void:
 	await click(ui.theft_button)
 	test.expect(ui.context_label.text.contains("2%"),"UI communicates rare retaliation before stealing")
 	next_roll(true)
+	var original:String=game.character_id
+	var activity:=merchant.activity
+	var target_before:=merchant.target
+	game.character_id="missing_profile"
+	reject_unchanged(merchant,"currency",1,true,"failed save rolls back retaliation and loot")
+	test.expect(merchant.target==target_before and merchant.activity==activity and not merchant.hostile,"failed save clears the retaliatory chase")
+	game.character_id=original
 	await click(ui.item_buttons.currency)
 	test.expect(merchant.hostile and merchant.social.theft_retaliation and merchant.target==game.player,"rare theft roll makes moving civilian hostile with a real player target")
 	test.expect(game.population.can_fight(merchant) and merchant.social.history.back().kind=="retaliation","civilian retaliation enables actual fighting and leaves a cause record")

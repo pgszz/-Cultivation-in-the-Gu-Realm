@@ -45,17 +45,16 @@ func cast_ward_at(target: WorldPerson, zoom: float) -> void:
 	game.camera.force_update_scroll()
 	await game.get_tree().process_frame
 	var viewport:=game.get_viewport()
-	viewport.warp_mouse(viewport.get_canvas_transform()*target.position)
-	await game.get_tree().process_frame
 	var motion:=InputEventMouseMotion.new()
 	motion.position=viewport.get_canvas_transform()*target.position
-	viewport.warp_mouse(motion.position)
 	viewport.push_input(motion,true)
-	# Cast in this input dispatch; a frame wait lets desktop mouse events replace the aim.
-	# Native mouse coordinates are whole screen pixels, including under zoom/stretch.
-	expect(viewport.get_mouse_position().distance_to(motion.position)<=2,"ward input points at recipient at zoom %.2f" % zoom)
+	expect(game.skill_aim().distance_to(target.position)<=2,"ward input points at recipient at zoom %.2f" % zoom)
 	game.player.cast_cds[1]=0
-	game.cast_skill(1)
+	for down in [true,false]:
+		var key:=InputEventKey.new()
+		key.keycode=KEY_2
+		key.pressed=down
+		viewport.push_input(key,true)
 
 func shot(name: String) -> void:
 	game.fx.queue_redraw()
@@ -164,6 +163,8 @@ func run(main: Node) -> void:
 	await shot("recipe")
 	choose_roll(true)
 	await click(ui.action)
+	expect(ui.confirm.visible and p.crystals==money-80 and ui.impact.text.contains("继承本命") and ui.impact.text.contains("清空快捷位 3"),"protected defaults require review and preview exact slot inheritance before charging")
+	await click(ui.confirm)
 	var moon:GuVirtual=gus.active_gu
 	expect(moon.template_id=="moon_glow" and moon.rank==2,"recipe button creates rank two moon glow")
 	expect(p.vital_gu_id==moon.id and p.skill_slots[0]==moon.id and p.skill_slots[1]=="" and p.skill_slots[2]=="","vital and shortcut transfer without duplicate bindings")
@@ -298,5 +299,95 @@ func run(main: Node) -> void:
 	expect(gus.get_gu_by_id(moon.id).location=="bag" and p.vital_gu_id==moon.id,"reload preserves bag location and upgraded vital identity")
 	expect(game.gu_shop_remaining("little_light")==4,"material stock counts persist")
 	expect(p.gu_effects.guard_id=="" and p.gu_effects.ward_id=="","load clears active defense")
+	await _selected_materials()
 	print("GUUPGRADETEST checked=%d failures=%s" % [checked,str(failures)])
 	game.get_tree().quit(0 if failures.is_empty() else 1)
+
+func _selected_materials() -> void:
+	var p:Player=game.player
+	var gus:GuManager=game.get_node("/root/Gus")
+	var hunger:HungerSystem=game.get_node("/root/Hunger")
+	# 构造只有模板列表、没有独立实例和快捷位字段的旧角色。
+	var legacy:Dictionary=game._snapshot().duplicate(true)
+	legacy.version=7
+	legacy.owned=["moon_blade","little_light","little_light","moon_blade","little_light"]
+	for field in ["gus","hunger","skill_slots","vital_gu_id"]: legacy.erase(field)
+	expect(game._load_save(legacy) and gus.owned_gus.size()==5,"template-only legacy save rebuilds five material instances")
+	if gus.owned_gus.size()!=5: return
+	enter("home")
+	p.body.reset_full()
+	p.status.clear()
+	p.crystals=400
+	p.aperture.essence=44
+	var original:=gus.owned_gus.duplicate()
+	var ids:Array[String]=[]
+	for gu in original: ids.append(gu.id)
+	expect(p.skill_slots==ids.slice(0,3) and GuRefinement.materials(game,"moon_glow")==original.slice(0,3),"legacy defaults keep the first three owned instances and independent light IDs")
+	p.vital_gu_id=ids[0]
+	original[3].location="body"
+	hunger.gu_data[ids[0]].current_hunger=9
+	hunger.gu_data[ids[3]].current_hunger=65
+	hunger.gu_data[ids[4]].current_hunger=28
+	var selected:=[ids[3],ids[4],ids[2]]
+	var energy:=p.aperture.essence
+	var seed_before:int=game._rng.state
+	for invalid in [[],[ids[3],ids[2]],[ids[3],ids[2],ids[2]],[ids[3],ids[4],"lost"],[ids[4],ids[3],ids[2]],[ids[3],ids[4],ids[2],ids[1]]]:
+		expect(not GuRefinement.fuse(game,"moon_glow",invalid) and p.crystals==400 and p.aperture.essence==energy and game._rng.state==seed_before and gus.owned_gus==original,"explicit invalid, duplicate or wrong material list never charges: "+str(invalid))
+	original[1].id=ids[4]
+	expect(not GuRefinement.fuse(game,"moon_glow",selected) and p.crystals==400,"ambiguous owned IDs cannot select the wrong identical Gu")
+	original[1].id=ids[1]
+	game.open_journal("aperture")
+	await click(game.journal.tabs.refinement)
+	var ui:RefinementUI=game.journal.pages.refinement
+	expect(ui.selected_ids==ids.slice(0,3) and ui.material_rows[0].text.contains("本命") and ui.material_rows[0].text.contains("快捷位 1"),"automatic selection shows identity and protected slots")
+	await click(ui.action)
+	await shot("review")
+	expect(ui.confirm.visible and ui.impact.text.contains("清空快捷位 2、3"),"review lists both additional bindings that will clear")
+	await click(ui.action)
+	expect(not ui.confirm.visible and p.crystals==400 and gus.owned_gus==original,"cancel review spends nothing")
+	await click(ui.material_rows[0])
+	if not ui.choices.has(ids[3]):
+		expect(false,"second moon blade appears in picker")
+		return
+	await click(ui.choices[ids[3]])
+	await click(ui.material_rows[1])
+	await shot("picker")
+	expect(ui.choices.has(ids[4]) and ui.choices[ids[2]].disabled and ui.choices[ids[1]].disabled,"the other assigned light is visible but cannot be selected twice")
+	if not ui.choices.has(ids[4]): return
+	await click(ui.choices[ids[4]])
+	await shot("selected")
+	expect(ui.selected_ids==selected and ui.material_rows[0].text.contains("#04") and ui.material_rows[0].text.contains("掌心") and ui.material_rows[1].text.contains("28%") and ui.impact.text.contains("快捷位 3") and not ui.impact.text.contains("本命"),"replacement rows and inheritance match the exact three chosen instances")
+	for i in 3:
+		expect(ui.material_rows[i].tooltip_text==selected[i] and ui.get_global_rect().encloses(ui.material_rows[i].get_global_rect()),"visible material identity and bounds "+str(i))
+	await click(ui.action)
+	original[4].location="bag"
+	await click(ui.confirm)
+	expect(ui.action.disabled and p.crystals==400 and p.aperture.essence==energy and gus.owned_gus==original and ui.selected_ids==selected,"a stale selection cannot consume an available substitute")
+	original[4].location="aperture"
+	ui.refresh()
+	var profile:String=game.character_id
+	var old_active:=gus.active_gu
+	var before_food:=hunger.save_data()
+	var before_owned:=p.owned.duplicate()
+	var before_known:=p.discovered.duplicate()
+	var before_cd:=p.cast_cds.duplicate()
+	game.character_id="missing_profile"
+	for success in [false,true]:
+		choose_roll(success)
+		var before:int=game._rng.state
+		expect(not GuRefinement.fuse(game,"moon_glow",selected) and game.last_action_message.contains("保存失败") and p.crystals==400 and p.aperture.essence==energy and game._rng.state==before,"failed write rolls back money, essence and roll "+str(success))
+		expect(gus.owned_gus==original and gus.active_gu==old_active and hunger.save_data()==before_food and p.owned==before_owned and p.discovered==before_known and p.vital_gu_id==ids[0] and p.cast_cds==before_cd and p.skill_slots==ids.slice(0,3),"failed write preserves all identities, slots and hunger "+str(success))
+	game.character_id=profile
+	choose_roll(false)
+	await click(ui.action)
+	await click(ui.confirm)
+	expect(p.crystals==320 and p.aperture.essence==energy-10 and gus.owned_gus==original and ui.selected_ids==selected,"unsuccessful roll charges once and retains the chosen instances for retry")
+	choose_roll(true)
+	await click(ui.action)
+	await click(ui.confirm)
+	var product:=gus.active_gu
+	expect(product.template_id=="moon_glow" and p.crystals==240 and p.aperture.essence==energy-20 and hunger.get_hunger(product.id)==28,"successful retry inherits only selected fullness and costs")
+	expect(p.vital_gu_id==ids[0] and p.skill_slots==[ids[0],ids[1],product.id] and gus.get_gu_by_id(ids[0])==original[0] and gus.get_gu_by_id(ids[1])==original[1],"unselected vital and bound Gu survive while selected slot transfers")
+	for id in selected: expect(gus.get_gu_by_id(id)==null and not hunger.gu_data.has(id),"consumed exactly the displayed instance "+id)
+	game.journal.close()
+	expect(game._load_save() and gus.owned_gus.size()==3 and p.skill_slots==[ids[0],ids[1],product.id] and p.vital_gu_id==ids[0] and hunger.get_hunger(product.id)==28 and p.crystals==240,"legacy character saves and reloads selected fusion without extra fields")

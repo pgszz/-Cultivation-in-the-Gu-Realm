@@ -157,7 +157,7 @@ func select_entry(key: String, focus: bool = true) -> void:
 	local_button.visible=SouthernBorderData.entry(key).has("local")
 	shang_button.visible=site=="shangliang"
 	for child in rows.get_children():
-		if child is Button: child.modulate=UIStyle.GOLD if child.get_meta("entry","")==key else Color.WHITE
+		if child is Button: UIStyle.selected(child,child.get_meta("entry","")==key)
 
 func _meta(value: Variant) -> void:
 	var key:=String(value)

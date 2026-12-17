@@ -1,6 +1,9 @@
 class_name PopulationTests
 extends RefCounted
 
+const ExchangeTests = preload("res://scripts/ExchangeTests.gd")
+const POPULATION_SIZE := 35 # 原有三十人、四名同代人物、南境行商。
+
 var game: Node
 var checked:=0
 var failures:Array[String]=[]
@@ -21,6 +24,9 @@ func key(code: int) -> void:
 
 func click(button: Button) -> void:
 	await game.get_tree().process_frame
+	# 小窗口中交谈选项和物品需要先滚入可见区。
+	for scroll:ScrollContainer in [game.village_ui.action_scroll,game.npc_inspect_ui.item_scroll]:
+		if scroll.is_ancestor_of(button): scroll.ensure_control_visible(button)
 	await RenderingServer.frame_post_draw
 	for pressed in [true,false]:
 		var event:=InputEventMouseButton.new()
@@ -34,9 +40,14 @@ func run(main: Node) -> void:
 	game=main
 	game.set_process(false)
 	game.start_game()
+	var fresh:Dictionary=game._snapshot().duplicate(true)
+	await ExchangeTests.new().run(self)
+	if game.village_ui.visible: game.village_ui.close()
+	if game.npc_inspect_ui.visible: game.npc_inspect_ui.close()
+	expect(game._load_save(fresh),"restore the original character after mortal trading")
 	CanonTests.prepare_cultivator(game)
 	var population:PopulationSystem=game.population
-	expect(population.actors.size()==30+CanonPeople.ORDER.size(),"ordinary population and named canon people are attached to the main game")
+	expect(population.actors.size()==POPULATION_SIZE,"ordinary population and named canon people are attached to the main game")
 	var roles:Dictionary={}
 	var links:Dictionary={}
 	var start_positions:Dictionary={}
@@ -185,32 +196,52 @@ func run(main: Node) -> void:
 	merchant.wait_left=7.0
 	population.stock.bandage=2
 	population.restock_left=271
-	population.day_clock=777
+	# 将纪事推进到 12:57，保存与显示共用的日程时刻。
+	game.timeline.clock=37.125
+	game.timeline.sync_clock()
+	expect(population.day_clock==777 and game.timeline.date_at(game.timeline.clock).ends_with("12:57"),"chronicle and village clock agree")
 	game.save_game()
 	var saved_position:=merchant.position
+	var trader:WorldPerson=population.actors[PopulationSystem.SOUTH_TRADER]
+	var trader_pos:=trader.position
+	var next_camp:=trader.route_index
 	game._load_save()
 	merchant=population.actors.caravan_merchant
+	trader=population.actors[PopulationSystem.SOUTH_TRADER]
+	expect(trader.position.distance_to(trader_pos)<0.01 and trader.route_index==next_camp and trader.wait_left==0 and trader.position.distance_to(trader.home)>200,"southern trader resumes mid-road with the same destination")
 	expect(merchant.position==saved_position and merchant.route_index==2 and is_equal_approx(merchant.wait_left,7),"save restores a caravan in the middle of its route")
 	expect(population.actors.east_bandit_0.dead and population.actors.guyue_patrol_0.hostile,"death and hostility persist through actual reload")
 	expect(population.stock.bandage==2 and population.restock_left==271 and population.day_clock==777,"stock restock delay and schedule persist without offline advancement")
+	for frame in 20: population.tick(0.2)
+	var resumed:=trader.position.distance_to(trader_pos)
+	expect(resumed>32 and resumed<=trader.speed*4.0+0.1 and trader.route_index==next_camp,"rebuilding an uncached path after load resumes walking without jumping")
 	game._load_save()
 	await game.get_tree().process_frame
 	var count:=0
 	for child in game.get_children():
 		if child is WorldPerson: count+=1
-	expect(count==30+CanonPeople.ORDER.size() and population.actors.size()==count,"repeated reload cannot duplicate people")
+	expect(count==POPULATION_SIZE and population.actors.size()==count,"repeated reload cannot duplicate people")
 	game.enter_house(World.HOUSE_DATA[2])
 	game.save_game()
 	game._load_save()
 	expect(game.world.in_interior and not population.actors.caravan_merchant.visible,"loading inside a building keeps outdoor people hidden")
 	game.exit_house(false)
 	var data:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH))
+	# 旧 34 人快照只缺这位散商。原领队货物、伤亡和各人的行程均应保留。
+	var legacy:Dictionary=data.population.duplicate(true)
+	legacy.people.erase(PopulationSystem.SOUTH_TRADER)
+	population.load_data(legacy,true)
+	var restored:=population.save_data()
+	var newcomer:Dictionary=restored.people[PopulationSystem.SOUTH_TRADER]
+	restored.people.erase(PopulationSystem.SOUTH_TRADER)
+	expect(legacy.people.size()==34 and JSON.stringify(restored.people)==JSON.stringify(legacy.people),"adding the local trader leaves all 34 saved residents intact")
+	expect(newcomer.possessions.items.moon_petals==20 and not newcomer.dead and population.stock.bandage==2,"old save adds one living trader with separate supplies")
 	data.erase("population")
 	var file:=FileAccess.open(game.SAVE_PATH,FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
 	game._load_save()
-	expect(population.actors.size()==30+CanonPeople.ORDER.size() and population.stock.bandage==8,"old saves without population data receive one default population")
+	expect(population.actors.size()==POPULATION_SIZE and population.stock.bandage==8,"old saves without population data receive one default population")
 	game.exit_house(false)
 	game.paused=false
 	game.player.position=GameData.BONFIRE
@@ -221,11 +252,37 @@ func run(main: Node) -> void:
 func long_journey(population: PopulationSystem) -> void:
 	population.load_data(null)
 	var merchant:WorldPerson=population.actors.caravan_merchant
+	var trader:WorldPerson=population.actors[PopulationSystem.SOUTH_TRADER]
+	trader.ensure_possessions()
+	trader.carried_items.erase("moon_petals")
+	var goods:=trader.save_possessions()
+	var arrivals:=0
+	var on_road:=true
+	var stalled:=0
+	var longest_stall:=0
+	var longest_step:=0.0
 	var destinations:Dictionary={}
 	var max_step:=0.0
 	for frame in 6000:
 		var previous:=merchant.position
+		var from:=trader.position
+		var goal:=trader.route_index
+		var waiting:=trader.wait_left>0
+		# 主循环已暂停，长途交战仍须让出招冷却随模拟时间推进。
+		game.social_time+=0.2
 		population.tick(0.2)
+		var step:=from.distance_to(trader.position)
+		longest_step=maxf(longest_step,step)
+		stalled=stalled+1 if not waiting and step<0.01 else 0
+		longest_stall=maxi(longest_stall,stalled)
+		var cell:=TerrainLayers.cell_at(trader.position)
+		on_road=on_road and game.world.road_tiles.has(cell.y*GameData.MAP_W+cell.x) and not game.world.collides(trader.position.x,trader.position.y,trader.radius)
+		if goal!=trader.route_index:
+			arrivals+=1
+			var camp:=PopulationSystem.site("southland_ledge" if goal==0 else "southland_hollow")
+			var distance:=trader.position.distance_to(camp)
+			expect(trader.position.distance_to(trader.route[goal])<6 and distance>=80 and distance<110 and trader.wait_left==18,"walked to the roadside without blocking the camp "+str(arrivals))
+			expect(trader.save_possessions()==goods,"no free restock at southern stop "+str(arrivals))
 		max_step=maxf(max_step,previous.distance_to(merchant.position))
 		destinations[merchant.route_index]=true
 		if frame%600==0:
@@ -235,10 +292,14 @@ func long_journey(population: PopulationSystem) -> void:
 					var member:WorldPerson=population.actors[id]
 					print("POPULATION member=%s position=%s goal=%s path=%d/%d blocked=%.2f activity=%s"%[id,str(member.position),str(member.path_goal),member.path_index,member.path.size(),member.blocked_time,member.activity])
 			await game.get_tree().process_frame
+	print("POPULATION southern arrivals=%d max_step=%.3f max_stall=%.1fs road=%s"%[arrivals,longest_step,longest_stall*0.2,on_road])
+	expect(arrivals>=6 and not trader.dead and longest_stall<25,"southern trader completes at least three round trips without stalling")
+	expect(on_road and longest_step<=trader.speed*0.2+0.1,"every step stays on existing roads, respects collisions and never teleports")
 	expect(not merchant.dead and destinations.has(4) and destinations.has(6),"twenty simulated minutes carry the caravan through Bai and Xiong stops")
 	expect(max_step<=merchant.speed*1.45*0.2+0.1,"long caravan travel never teleports between route points")
 	for id in population.caravan_ids:
 		var member:WorldPerson=population.actors[id]
+		print("POPULATION arrival member=%s hp=%.1f distance=%.1f"%[id,member.hp,member.position.distance_to(merchant.position)])
 		expect(not member.dead and not population.outdoor_blocked(member.position) and member.position.distance_to(merchant.position)<400,"caravan member survives and stays with the long journey "+id)
 	var saved:=population.save_data()
 	# Supply must require both a settlement arrival and the elapsed cooldown.

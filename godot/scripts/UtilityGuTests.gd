@@ -45,10 +45,10 @@ func reset() -> void:
 	game.player.cast_cds=[0.0,0.0,0.0]
 	game.projectiles.clear()
 
-func cast(id: String, slot: int = 0) -> void:
+func cast(id: String, slot: int = 0, target: Vector2 = Vector2.INF) -> void:
 	game.equip_gu(instances[id].id,slot)
 	game.player.cast_cds[slot]=0
-	game.cast_skill(slot)
+	game.cast_skill(slot,target)
 
 func render(path: String) -> void:
 	await game.get_tree().process_frame
@@ -297,9 +297,9 @@ func projectile_tests() -> void:
 		game.camera.reset_smoothing()
 		game.camera.force_update_scroll()
 		await game.get_tree().process_frame
-		game.get_viewport().warp_mouse(game.get_viewport().get_canvas_transform()*person.position)
+		# This test checks actual projectile contact, independent of desktop cursor focus.
 		await RenderingServer.frame_post_draw
-		cast(id)
+		cast(id,0,person.position)
 		expect(game.projectiles.size()==1 and game.projectiles[0].gu_id==id,"casts distinct real projectile "+id)
 		game._update_projectiles(0.1)
 		expect(person.hp<100,"projectile hits real person "+id)

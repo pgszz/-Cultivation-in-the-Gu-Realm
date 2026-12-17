@@ -39,6 +39,6 @@ static func use_relic(game: Node, gu: GuVirtual) -> void:
 		game._action_message("保存失败，舍利消耗与升阶已撤回。")
 		return
 	p.utility_gu.cancel(gu.id)
-	p.animation.play("cast",p.dir,0.6)
+	p.animation.cast(gu.template_id,p.dir,0.6)
 	game.fx.ring(p.position.x,p.position.y-18,GameData.GU[gu.template_id].color,8,70,0.8)
 	game._action_message("%s已消耗，达到%s；资质不变。"%[gu.name,a.realm()])

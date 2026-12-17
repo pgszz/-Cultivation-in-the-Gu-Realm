@@ -20,6 +20,19 @@ func shot(label: String) -> void:
 	var err:=game.get_viewport().get_texture().get_image().save_png("res://shot_social_"+label+".png")
 	test.expect(err==OK,"saved screenshot "+label)
 
+func _open_strip() -> void:
+	var sight:NpcSightUI=game.npc_sight_ui
+	if not sight.expanded and sight.visible:
+		await test.click(sight.heading)
+		await frames()
+	test.expect(sight.visible and sight.expanded and sight.row.is_visible_in_tree() and not sight.cards.is_empty(),"manual expansion exposes live portraits")
+
+func _expect_folded(label: String) -> void:
+	var sight:NpcSightUI=game.npc_sight_ui
+	var count:=sight.visible_people().size()
+	test.expect(count>0 and sight.visible and not sight.expanded and sight.cards.is_empty() and sight.page==0 and not sight.row.visible and not sight.next.visible and not sight.previous.visible and sight.heading.text=="附近人物 · %d ▾"%count,label+" shows just the current count")
+	test.expect(sight.size.x<=160 and sight.size.y<=32 and sight.get_global_rect().encloses(sight.heading.get_global_rect()),label+" releases the portrait hit area")
+
 func reveal_card(id: String) -> bool:
 	var sight:NpcSightUI=game.npc_sight_ui
 	await frames()
@@ -28,9 +41,10 @@ func reveal_card(id: String) -> bool:
 	for i in people.size():
 		if people[i].resident_id==id: index=i
 	if index<0: return false
+	await _open_strip()
 	var destination:=index/sight.page_size
-	while sight.page<destination: await test.click(sight.next)
-	while sight.page>destination: await test.click(sight.previous)
+	for i in absi(destination-sight.page):
+		await test.click(sight.next if sight.page<destination else sight.previous)
 	await frames()
 	return sight.cards.has(id)
 
@@ -69,6 +83,8 @@ func run(main: Node) -> void:
 		game.start_screen.select_character(result.fresh_id)
 		await test.click(game.start_btn)
 		test.expect(game.running and game.character_id==result.fresh_id and game.npc.social.history.is_empty() and game.population.actors.caravan_merchant.social.affinity==0,"actual character selection starts an independent social world")
+		await focus(game.npc)
+		_expect_folded("new character after leaving an expanded strip")
 		finish()
 		return
 	await test.start_character()
@@ -76,6 +92,29 @@ func run(main: Node) -> void:
 	var sight:NpcSightUI=game.npc_sight_ui
 	var person:Npc=game.npc
 	await focus(person)
+	_expect_folded("initial view")
+	await shot("folded")
+	game.set_waypoint(person.position+Vector2(600,100),"山路",false)
+	await frames()
+	test.expect(not sight.get_global_rect().intersects(game.hud.waypoint_banner()),"collapsed count clears navigation")
+	await _open_strip()
+	test.expect(not sight.get_global_rect().intersects(game.hud.waypoint_banner()),"open portraits clear navigation")
+	await shot("waypoint")
+	await test.click(sight.heading)
+	await frames()
+	_expect_folded("manual collapse")
+	game.clear_waypoint(false)
+	await frames()
+	var inspect:=NpcInspectionTests.new()
+	inspect.game=game
+	await inspect.pointer(person,true)
+	await inspect.pointer(person,false)
+	await frames()
+	test.expect(game.npc_inspect_ui.visible and game.npc_inspect_ui.person==person and not sight.visible and not game._world_attack_held and not person.hostile,"Alt click still inspects directly with portraits closed")
+	await test.key(KEY_ESCAPE)
+	await frames()
+	_expect_folded("return from Alt inspection")
+	await _open_strip()
 	test.expect(sight.visible and sight.cards.has(person.resident_id),"visible outdoor NPC is in the live portrait strip")
 	test.expect(game.get_viewport_rect().encloses(sight.get_global_rect()) and not sight.get_global_rect().intersects(game.hud.player_panel.get_global_rect()) and sight.get_global_rect().end.x<=game.get_viewport_rect().size.x-164,"strip fits between actual player HUD and minimap")
 	for card:NpcSightCard in sight.cards.values():
@@ -91,23 +130,30 @@ func run(main: Node) -> void:
 	test.expect(game.npc_inspect_ui.details.text.contains("尚无经历"),"viewing a person does not fabricate history")
 	await test.key(KEY_ESCAPE)
 	test.expect(not game.paused and not game._world_attack_held,"closing inspection resumes with no held attack")
+	await frames()
+	_expect_folded("return from portrait inspection")
+	await _open_strip()
 	# Real fog radius: exploration alone, zoom and old visible flags cannot expose NPCs.
 	await focus(person,Vector2(-500,0))
 	game.fog.reveal(person.position,80)
 	person.visible=true
 	sight.refresh()
+	test.expect(not sight.visible_people().has(person),"stale explored person excluded from the count")
 	test.expect(not sight.cards.has(person.resident_id),"explored but outside current sight remains absent despite stale visibility")
 	game.player.utility_gu.active.vision={"left":30.0,"id":"fixture","template":"night_firefly"}
 	await frames()
+	await _open_strip()
 	test.expect(sight.cards.has(person.resident_id),"scouting expands the actual card visibility radius")
 	game.player.utility_gu.active.clear()
 	await focus(person,Vector2(-300,0))
 	var eyes:Dictionary=game.player.body.parts.duplicate(true)
 	game.player.body.parts.eye_l.destroyed=true
 	await frames()
+	test.expect(not sight.visible_people().has(person),"damaged eye removes distant NPC from count")
 	test.expect(not sight.cards.has(person.resident_id),"eye damage contracts card visibility")
 	game.player.body.parts=eyes
 	await focus(person)
+	await _open_strip()
 	for zoom in [0.65,1.75]:
 		game.set_camera_zoom(zoom)
 		await frames()
@@ -115,13 +161,20 @@ func run(main: Node) -> void:
 	game.set_camera_zoom(1)
 	await test.key(KEY_I)
 	test.expect(not sight.visible,"journal hides world cards")
+	test.expect(not sight.expanded and sight.cards.is_empty(),"journal releases portrait targets")
 	game.journal.close()
+	await frames()
+	_expect_folded("journal closed")
 	await test.key(KEY_F1)
 	test.expect(not sight.visible,"minimal HUD hides world cards")
 	await test.key(KEY_F1)
+	await frames()
+	_expect_folded("restored HUD")
 	game.enter_house(World.HOUSE_DATA[1])
 	person=game.residents.shop
 	await focus(person)
+	_expect_folded("entering a room")
+	await _open_strip()
 	test.expect(sight.cards.keys()==["shop"],"indoors lists only the current room occupant")
 	game.exit_house(false)
 	game.change_layer(1,TerrainLayers.ENTRANCES[0].landing,false)
@@ -132,6 +185,8 @@ func run(main: Node) -> void:
 	await focus(person)
 	# First conversation via actual buttons, then repeated action/failed transaction boundaries.
 	game.talk_to_person(person)
+	await frames()
+	test.expect(not sight.visible and sight.cards.is_empty(),"conversation takes precedence over nearby people")
 	var topic:Button=game.village_ui.actions.get_node("Talk_life")
 	await test.click(topic)
 	test.expect(person.social.met and person.social.affinity==2 and person.social.history.size()>=2,"successful first dialogue updates affection and actual history")
@@ -145,11 +200,14 @@ func run(main: Node) -> void:
 	var before:=person.social.save_data(person)
 	NpcConversation.reply(game,person,"care")
 	test.expect(before==person.social.save_data(person),"failed care creates no gratitude or event")
+	test.expect(not person.bandaged,"missing supplies do not dress a wound")
 	inv.add_item("bandage",3)
 	NpcConversation.reply(game,person,"care")
 	test.expect(person.hp==person.max_hp-18 and person.social.affinity==12 and inv.get_item_count("bandage")==2,"bandage consumes an item, heals and records gratitude")
+	test.expect(person.bandaged and person.wound_label()=="已包扎","partial healing leaves a dressing")
 	NpcConversation.reply(game,person,"care")
 	test.expect(person.hp==person.max_hp and person.social.affinity==12,"repeat treatment can heal but cannot farm immediate gratitude")
+	test.expect(not person.bandaged and person.wound_label()=="","full recovery clears all wound marks")
 	before=person.social.save_data(person)
 	NpcConversation.reply(game,person,"care")
 	test.expect(before==person.social.save_data(person) and inv.get_item_count("bandage")==1,"uninjured care consumes nothing and records nothing")
@@ -184,6 +242,8 @@ func run(main: Node) -> void:
 	game.npc_inspect_ui.close()
 	person.take_damage(3,game)
 	test.expect(person.hostile and person.social.affinity<=-60 and person.social.history.back().kind=="hostility","player attack causes hostility and records lasting grievance")
+	await frames()
+	_expect_folded("new hostility")
 	before=person.social.save_data(person)
 	NpcConversation.reply(game,person,"life")
 	test.expect(before==person.social.save_data(person),"hostile conversation never repairs the relationship")
@@ -241,6 +301,16 @@ func run(main: Node) -> void:
 	await focus(game.population.actors.caravan_merchant)
 	await reveal_card("caravan_merchant")
 	test.expect(sight.cards.has("caravan_merchant") and sight.cards.caravan_merchant.person!=old,"reloading replaces stale card instances with new world actors")
+	var old_row:=sight.row.get_global_rect().get_center()
+	await test.click(sight.heading)
+	await frames()
+	_expect_folded("closing a packed page")
+	game.player.atk_cd=0
+	await test.pointer(old_row,MOUSE_BUTTON_LEFT)
+	await frames()
+	test.expect(game.player.atk_cd>0 and not game._world_attack_held and not game.npc_inspect_ui.visible,"ordinary combat click reaches the world under the removed row")
+	_expect_folded("world attack")
+	await _open_strip()
 	var fresh_id:String=game.character_saves.create_character("独立社交角色")
 	Engine.set_meta("social_return_result",{"checked":test.checked,"failures":test.failures.duplicate(),"fresh_id":fresh_id})
 	game.return_to_characters()
@@ -271,11 +341,15 @@ func gallery() -> void:
 	merchant.social.record(merchant,"care","接受你的绷带包扎，伤势得到缓解。","player",8)
 	await focus(merchant,Vector2(40,110))
 	game.get_viewport().warp_mouse(Vector2(2,2))
+	_expect_folded("crowd entering sight")
+	await _open_strip()
 	await shot("cards")
 	var sight:NpcSightUI=game.npc_sight_ui
 	test.expect(not sight.next.disabled,"overflow portraits have a usable next arrow")
 	await test.click(sight.next)
 	test.expect(sight.page>0 and not game._world_attack_held,"navigation changes the visible card page without attacking")
+	await test.click(sight.previous)
+	test.expect(sight.page==0 and not game._world_attack_held,"previous arrow restores the first portrait page")
 	var zoom:float=game.zoom_level
 	var wheel:=InputEventMouseButton.new()
 	wheel.position=sight.get_global_rect().get_center()
@@ -291,6 +365,7 @@ func gallery() -> void:
 	wheel.pressed=false
 	game.get_viewport().push_input(wheel,true)
 	await frames()
+	test.expect(sight.page==1,"mouse wheel advances one portrait page")
 	test.expect(game.zoom_level==zoom and not game._world_attack_held,"scrolling portraits does not zoom or attack the world")
 	sight.page=0
 	await click_card("caravan_merchant")

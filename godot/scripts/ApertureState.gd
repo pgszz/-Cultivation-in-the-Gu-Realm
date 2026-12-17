@@ -24,6 +24,12 @@ const CROSSING_DURATION := 30.0
 func is_open() -> bool:
 	return rank>=1
 
+func at_limit() -> bool:
+	return rank>=5 and stage==3
+
+func crossing_cost() -> float:
+	return minf(30.0,capacity)
+
 func improve_aptitude(amount: float, ceiling: float) -> float:
 	if rank<4 or amount<=0: return 0.0
 	var gain:=maxf(0,minf(amount,minf(20.0-aptitude_gain,minf(99,ceiling)-capacity)))
@@ -85,7 +91,7 @@ func cost_at_stage(base: float) -> float:
 	return base/(pow(2.0,stage)*pow(10.0,maxi(1,rank)-1))
 
 func begin_crossing() -> bool:
-	if rank<1 or rank>=5 or stage!=3 or wall_progress<100 or essence<minf(30,capacity) or crossing: return false
+	if rank<1 or rank>=5 or stage!=3 or wall_progress<100 or essence<crossing_cost() or crossing: return false
 	crossing=true
 	crossing_seconds=0
 	return true
@@ -96,13 +102,16 @@ func cancel_crossing() -> void:
 
 func advance_crossing(delta: float) -> bool:
 	if not crossing or delta<=0: return false
-	var used:=minf(delta,CROSSING_DURATION-crossing_seconds)
-	var expense:=used*minf(30,capacity)/CROSSING_DURATION
-	if essence<expense:
+	if rank<1 or rank>=5 or stage!=3:
 		cancel_crossing()
 		return false
-	# 连续冲击消耗当前青铜真元，不使用战斗经验；时长与费用为模拟。
-	essence-=expense
+	var used:=minf(delta,CROSSING_DURATION-crossing_seconds)
+	var expense:=used*crossing_cost()/CROSSING_DURATION
+	# 刚好够用时，允许逐帧相减累积的浮点尾差。
+	if essence+1e-9<expense:
+		cancel_crossing()
+		return false
+	essence=maxf(0,essence-expense)
 	crossing_seconds+=used
 	if crossing_seconds<CROSSING_DURATION-0.0001: return false
 	rank+=1
@@ -114,8 +123,9 @@ func advance_crossing(delta: float) -> bool:
 	return true
 
 func can_spend(base: float) -> bool:
-	if not is_open(): return false
-	return essence+refined_essence*2.0 >= cost_at_stage(base)-0.0001
+	if not is_open() or base<0: return false
+	# 高转护体每帧耗元可小于 0.0001，固定容差会让空元海也能支付。
+	return essence+refined_essence*2.0 >= cost_at_stage(base)*(1.0-1e-10)
 
 func spend(base: float) -> bool:
 	var need := cost_at_stage(base)
@@ -135,7 +145,7 @@ func refine_essence() -> bool:
 	return true
 
 func cultivate(delta: float) -> float:
-	if not is_open(): return 0.0
+	if not is_open() or at_limit() or delta<=0: return 0.0
 	# 此进度是窍壁温养度，消耗与时长为实时游戏压缩参数。
 	if wall_progress >= 100: return 0.0
 	var amount := 0.6*delta
@@ -150,9 +160,9 @@ func cultivate(delta: float) -> float:
 
 func breakthrough() -> String:
 	if not is_open(): return "尚未开窍，请先到地下溶洞花海引动希望蛊。"
+	if at_limit(): return "已达五转巅峰，修为已满。"
 	if wall_progress < 100: return "窍壁温养不足。"
-	# 跨转突破涉及持续冲击、反震和资质瓶颈，未验收前不能直接经验升级。
-	if stage == 3: return "已达到五转上限；升仙尚未开放。" if rank>=5 else "需在空窍页开始持续冲窍。"
+	if stage == 3: return "需在空窍页开始持续冲窍。"
 	stage += 1
 	wall_progress = 0
 	essence = minf(capacity,essence/2.0+refined_essence)

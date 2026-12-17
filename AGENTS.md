@@ -1,11 +1,11 @@
-# 《蛊道修仙：青茅山》项目协作说明
+# 《蛊道修仙》项目协作说明
 
 ## 项目与工作方式
 
 - 默认用中文沟通；保留现有英文代码标识符与中文玩法术语。
 - 工作区根目录放设计文档，实际游戏工程在 `godot/`。执行引擎命令时指定该工程目录。
 - 当前基线是 Godot 4.3、GDScript、2D、GL Compatibility 渲染器，以 `godot/project.godot` 为准。
-- 用户要求原著世界/蛊虫规则结合自由探索，不强制按小说剧情推进。当前为青茅山前期的自由探索、供养、炼化、温养与战斗试玩；杀怪不是升级条件。新增探索地点和资源安排可作为明确标注的游戏设计，不以未实现原著剧情为探索门槛。先读 `godot/CANON.md` 的正文依据、模拟参数和未开放项。
+- 用户要求原著世界/蛊虫规则结合自由探索，不强制按小说剧情推进。当前为青茅山前期的自由探索、供养、炼化、温养与战斗试玩；杀怪不是升级条件。新增探索地点和资源安排可作为明确标注的游戏设计，不以未实现原著剧情为探索门槛。用户明确只开发凡人开局和一至五转，最高五转巅峰。未经用户亲自明确要求，不做升仙及其演练、后续境界与系统。玩家有独立身份、修为与机缘。按地理意象设计自由通行的主地图，不以按站传送或按章解锁替代探索。先读 `godot/CANON.md` 的正文依据、模拟参数和未开放项。
 - 项目已在 2026-11-18 初始化 Git，主分支 `main`。操作前检查实际状态和远程；源码发布排除本地备份、测试副本、玩家存档与缓存。
 
 ## 开始任务时
@@ -21,23 +21,26 @@
 | --- | --- |
 | `godot/main.tscn` → `godot/scripts/Main.gd` | 运行入口；动态构建场景、战斗、AI、捕获、炼化、存档、菜单及自测入口 |
 | `godot/scripts/GameData.gd` | 蛊虫与世界数据；`GU`、`GU_ORDER` 是当前正式蛊；旧 60 蛊表在归档，不参与主循环 |
-| `godot/scripts/World.gd` | 480×360 格地图、按视野加载地面（常规视口缓存 24 块）、碰撞、25 处建筑入口（白家、熊家各九处）与三十二个自由探索点；保留旧 320×240 生成尺寸，白家/熊家寨迁至远山/山脚，边界与道路局部调整。并非 TileMapLayer |
-| `godot/scripts/TerrainLayers.gd`、`TerrainTests.gd` | 程序生成分层山体、两层 128×96 洞网、每格每高度独立 HP、逐块破坏/开路；World 层碰撞、FogOfWar 分层迷雾和 AtlasMap 查看，专项 terraintest，地图版本 7 |
+| `godot/scripts/World.gd` | 480×480 格地图、按视野加载地面（常规视口缓存 24 块）、碰撞、25 处建筑入口（白家、熊家各九处）与四十四个自由探索点；保留旧 320×240 生成尺寸，白家/熊家寨迁至远山/山脚，边界与道路局部调整。并非 TileMapLayer |
+| `godot/scripts/TerrainLayers.gd`、`TerrainTests.gd` | 程序生成分层山体、两层 128×96 洞网、每格每高度独立 HP、逐块破坏/开路；World 层碰撞、FogOfWar 分层迷雾和 AtlasMap 查看，专项 terraintest，地图版本 8 |
+| `godot/scripts/SouthWilds.gd`、`SouthWildsArt.gd`、`SouthWildsTests.gd` | 连续地表南境、黄龙江三处渡路、白骨山与三叉山，专项 southwildstest |
+| `godot/scripts/PilgrimageUI.gd`、`PilgrimageMap.gd`、`PilgrimageRecords.gd` | P 三域见闻，仅查阅，专项 pilgrimagetest |
 | `godot/scripts/EnvironmentInteractions.gd`、`AdventureTests.gd` | 有限水火霜反应、玩家水体通行、蛊术落点开凿与整合专项 `adventuretest`；version 8 可选 `environment` |
 | `godot/scripts/ApertureState.gd`、`GuVirtual.gd`、`CultivationGu.gd`、`HundredGuTests.gd` | 一至五转空窍、四/五转原创资质增长、同转舍利消费事务；独立实例/居处/本命/快捷位，专项 hundredgutest |
 | `godot/scripts/AwakeningUI.gd`、`AwakeningView.gd`、`AwakeningTests.gd` | 凡人开局、创建时固定随机丁至甲等资质、花海希望蛊开窍、插画/动画与事务保存；专项 awakeningtest |
 | `godot/scripts/GuEffects.gd`、`BoarCultivation.gd` | 互斥皮蛊、临时蛮力/耐力、碰撞腾跃、体力与拉伤负担；豕蛊永久养力分开结算 |
 | `godot/scripts/GuArt.gd`、`godot/assets/gu/painted/` | 正式蛊的统一透明插画与生成来源记录；旧 SVG 仅保留历史署名 |
-| `godot/scripts/CommissionLedger.gd`、`VillageUI.gd`、`MiniMapUI.gd` | 可选委托状态/结算、商铺学堂与营地菜单、地图游历记录 |
+| `godot/scripts/CommissionLedger.gd`、`VillageUI.gd`、`SouthOrderTests.gd`、`SouthCampDirectionsTests.gd` | 八项可选委托、商铺学堂与营地菜单。南境三份独立踏查委托用 southordertest，三营问路用 southcamptest |
+| `godot/scripts/MiniMapUI.gd`、`MapPins.gd`、`AtlasMap.gd` | 地图游历记录、步行导航与已探索地表个人图钉，version 8 可选 `map_pins`，每角色最多 24 枚，专项 maptest |
 | `godot/scripts/SouthernBorderData.gd`、`SouthernBorderMap.gd`、`SouthernBorderUI.gd`、`SouthernBorderTests.gd` | 南疆 29 处山川、23 家族的地理志；事实/读者推演/时代与来源分开，缩放检索；随 maptest 验证；地理志本身不可行走，商家城条目另接独立商区 |
 | `godot/scripts/ShangCity.gd`、`ShangCityUI.gd`、`ShangCityTests.gd` | 独立商区、演武/赌石/订单/往返与事务保存；version 8 可选 `shang_city`，专项 shangtest |
 | `godot/scripts/CanonPeople.gd`、`CanonPeopleTests.gd` | 四位原著人物、独立形象、资料/台词/路线，专项 canonpeopletest；不是完整人物持蛊战斗 |
 | `godot/scripts/SettlementData.gd`、`SettlementTests.gd` | 白家与熊家各九处建筑、街区范围/住民/商品/服务、逐屋交互与独立存档回归；专项入口 villagetest |
-| `godot/scripts/PopulationSystem.gd`、`WorldPerson.gd`、`PopulationTests.gd` | 34 名移动人员（30 普通人员与四位原著人物）、日程/道路寻路、商队/强盗/护卫交战与交易，版本 7 可选 population 字段；专项入口 populationtest |
+| `godot/scripts/PopulationSystem.gd`、`WorldPerson.gd`、`PopulationTests.gd` | 35 名移动人员（31 名普通人员与四位原著人物）、日程/道路寻路、商队/强盗/护卫交战与交易、南境散商柳禾独立行程，版本 7 可选 population 字段，专项 populationtest |
 | `godot/scripts/Player.gd`、`Enemy.gd`、`BodyComponent.gd` | 实体状态、绘制与人体部位伤害 |
 | `godot/scripts/Fx.gd`、`GuVfx.gd`、`TopLayer.gd`、`HUD.gd`、各 `*UI.gd` | 蛊虫月牙弹道/护体/辅助表现、HUD 与界面；GuVfx 只读实际状态，不结算数值；专项入口 guvfxtest |
 | `godot/scripts/HungerSystem.gd`、`FoodSystem.gd`、`Inventory.gd`、`GuManager.gd`、`GuVirtual.gd` | 饥饿、喂食、物品与蛊虫实例 |
-| `godot/scripts/WildlifeSystem.gd`、`WildlifeArt.gd` | 主游戏十三处栖息地、七种动物/两种独立妖兽、视野外刷新、成长/修炼、持久化与插画；由 Main 持有，不是 Autoload |
+| `godot/scripts/WildlifeSystem.gd`、`WildlifeArt.gd`、`WildlifeTracks.gd` | 主游戏十六处栖息地、七种动物/两种独立妖兽、视野外刷新、南境三处兽迹、成长/修炼、持久化与插画。由 Main 持有，专项 wildlifetest |
 | `godot/scripts/WildlifeAnimation.gd`、`assets/wildlife/wildlife_motion.gdshader` | 九种生灵的网格步态、攻击/受伤/倒伏；由 WildlifeSystem 的游戏时钟推进，命中由 Main 的伤害入口结算 |
 | `godot/scripts/PlantSystem.gd`、`AnimalSystem.gd`、`MonsterSystem.gd` | 生态数据与旧独立接口；主游戏读取 AnimalSystem.ANIMALS / MonsterSystem.WILDLIFE，其他旧接口不等于已接入 |
 | `godot/test_hunger.tscn`、`godot/scripts/TestHungerScene.gd`、`godot/scripts/GameManager.gd` | 生态系统的独立测试场景与其保存/加载逻辑 |

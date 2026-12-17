@@ -104,6 +104,7 @@ func consume(game: Node, gu: GuVirtual) -> void:
 		game._action_message("保存失败，身体变化、真元与蛊虫消耗已全部撤回。")
 		return
 	p.body.state_changed.emit()
+	p.animation.cast(gu.template_id,p.dir,0.5)
 	game.fx.burst(p.position.x,p.position.y-20,GameData.GU[gu.template_id].color,18,55,0.8)
 	game._action_message(gu.name+"已消耗；"+GameData.GU[gu.template_id].hint)
 
@@ -253,7 +254,7 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 	active[String(sk.group)]=state
 	cooldowns[gu.template_id]=float(sk.cd)
 	p.cast_cds[slot]=float(sk.cd)
-	p.animation.play("cast",p.dir,0.45)
+	p.animation.cast(gu.template_id,p.dir,0.45)
 	game.fx.ring(p.position.x,p.position.y-18,GameData.GU[gu.template_id].color,8,45,0.65)
 	game._action_message(gu.name+" · "+GameData.GU[gu.template_id].hint)
 	return true

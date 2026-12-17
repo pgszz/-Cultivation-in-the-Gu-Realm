@@ -4,9 +4,11 @@ extends RefCounted
 const TOPICS := {"life":"近来在忙什么？","road":"附近怎么走？","terrain":"山里有什么要留心的？","cultivation":"请教修行与真元"}
 
 static func greeting(game: Node, person: Npc) -> String:
+	if person is WorldPerson and person.ice_trapped(): return "隔着厚冰，听不见回应。"
 	if CanonPeople.has(person.resident_id): return CanonPeople.greeting(person)
 	if person.hp<person.max_hp*0.5: return "先容我歇口气……这伤还没好。你是来问路，还是有事找我？"
 	person.social.ensure(person)
+	if game.timeline.orders.has(person.resident_id): return game.timeline.orders[person.resident_id].speech
 	if person.social.affinity>=30: return "是你来了，快来歇歇脚。承蒙一路照应，有什么事尽管说。"
 	if person.social.affinity<0: return "先把话说清楚。先前的事我还记着，没那么容易放下戒心。"
 	if game.player.swimming: return "水里走得慢，先上岸再慢慢说。"
@@ -25,7 +27,10 @@ static func reply(game: Node, person: Npc, topic: String) -> String:
 	if not TOPICS.has(topic) and topic!="care": return ""
 	var repeated:=person.conversation.has(topic)
 	var result:=""
-	if CanonPeople.has(person.resident_id) and topic!="care":
+	if topic=="life" and game.timeline.orders.has(person.resident_id):
+		var order:Dictionary=game.timeline.orders[person.resident_id]
+		result="%s\n眼下%s，去处是%s。"%[order.speech,order.act,order.place]
+	elif CanonPeople.has(person.resident_id) and topic!="care":
 		result=CanonPeople.reply(game,person,topic)
 	else:
 		match topic:
@@ -55,15 +60,13 @@ static func reply(game: Node, person: Npc, topic: String) -> String:
 				var inv:Inventory=game.get_node("/root/Inv")
 				if not inv.has_item("bandage",1): return "你身上也没有绷带，别勉强。去药堂或商铺补一些吧。"
 				inv.remove_item("bandage",1)
-				person.hp=minf(person.max_hp,person.hp+18.0)
-				game.fx.text(person.position.x,person.position.y-30,"包扎 +18",UIStyle.JADE)
+				var healed:=person.dress_wound()
+				game.fx.text(person.position.x,person.position.y-30,"包扎 +%.0f"%healed,UIStyle.JADE)
 				result="这绷带来得及时，多谢了。我记着你这份心意。"
 	if topic=="care" and CanonPeople.has(person.resident_id): result=CanonPeople.PEOPLE[person.resident_id].care
 	person.social.conversation_event(person,topic)
 	person.conversation[topic]=true
 	person.facing=(game.player.position-person.position).angle()
-	person.speech="多谢照应。" if topic=="care" else "路上多留心。"
-	if CanonPeople.has(person.resident_id): person.speech=CanonPeople.PEOPLE[person.resident_id].bubble
-	person.speech_left=3.0
+	game.bubbles.reply(game,person,topic)
 	game.save_game()
 	return ("上回也说起过这事。\n" if repeated and topic!="care" else "")+result

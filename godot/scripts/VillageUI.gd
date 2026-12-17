@@ -32,7 +32,7 @@ func _ready()->void:
 	add_child(center)
 	panel=PanelContainer.new()
 	panel.custom_minimum_size=Vector2(590,530)
-	panel.add_theme_stylebox_override("panel",UIStyle.box())
+	panel.add_theme_stylebox_override("panel",UIStyle.surface())
 	center.add_child(panel)
 	var layout:=VBoxContainer.new()
 	layout.add_theme_constant_override("separation",10)
@@ -49,6 +49,7 @@ func _ready()->void:
 	layout.add_child(shop_filter)
 	shop_filter.hide()
 	action_scroll=ScrollContainer.new()
+	action_scroll.follow_focus=true
 	action_scroll.size_flags_vertical=SIZE_EXPAND_FILL
 	action_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	action_scroll.custom_minimum_size.y=270
@@ -108,12 +109,9 @@ func show_service(kind:String)->void:
 			shop_filter.show()
 			title.text="古月商铺 · 补给"
 			description.text="蛊虫与专属供养。购得的蛊放进行囊，需 R 炼化、Q 绑定。库存与三寨上架属于游戏设计；原创蛊有明确标记。"
-			actions.add_child(_item_button("月兰花瓣 ×10 · 1 元石","moon_petals",func():
-				if game.buy_supply("moon_petals",1):
-					game.get_node("/root/Inv").add_item("moon_petals",9)
-					game.save_game()
-				message.text=game.last_action_message
-			))
+			var petals:=_item_button("月兰花瓣 ×%d · 1 元石"%SettlementData.supply_count("moon_petals"),"moon_petals",_buy.bind("moon_petals",1))
+			supply_buttons["moon_petals"]=petals
+			actions.add_child(petals)
 			actions.add_child(_item_button("青竹酒 ×1坛 · 2 元石","bamboo_wine",_buy.bind("bamboo_wine",2)))
 			actions.add_child(_item_button("玉石 ×2两 · 4 元石","jade",_buy.bind("jade",4)))
 			actions.add_child(_item_button("绷带 ×1 · 1 元石","bandage",_buy.bind("bandage",1)))
@@ -143,6 +141,32 @@ func show_service(kind:String)->void:
 			actions.add_child(UIStyle.button("出售猎获与材料 →",func():
 				close()
 				game.open_journal("inventory")
+			))
+		"home":
+			title.text="竹楼居所 · 修行札记"
+			description.text="床榻可休息，木箱可整理行囊。按 L 查阅山闻与《人祖传》。"
+			var tide:WolfTide=game.timeline.tide
+			if tide.fort_active():
+				title.text="临时堡垒 · 守寨竹楼"
+				description.text="东门的工料暂存于此。每批狼群来袭时可领木料、碎石各一份，错过的批次不补发。靠近东门按 F 修缮。"
+				var claim:=UIStyle.button("领用第 %d 批工料"%maxi(1,tide.wave))
+				claim.name="FortKit"
+				claim.tooltip_text=tide.kit_blocker()
+				claim.disabled=claim.tooltip_text!=""
+				if claim.disabled: message.text=claim.tooltip_text
+				claim.pressed.connect(func():
+					message.text=tide.claim_kit()
+					claim.tooltip_text=tide.kit_blocker()
+					claim.disabled=claim.tooltip_text!=""
+				)
+				actions.add_child(claim)
+				actions.add_child(UIStyle.button("标记古月东门 · 耐久 %d / 120"%game.world.walls.hp,func():
+					if game.set_waypoint(WolfTide.GATE,"古月东门"): close()
+					else: message.text=game.last_action_message
+				))
+			actions.add_child(UIStyle.button("查阅青茅纪事",func():
+				close()
+				game.open_journal("journey")
 			))
 		"ancestral":
 			title.text="古月宗族祠堂"
@@ -216,8 +240,9 @@ func _add_directions(clan: String) -> void:
 	for house in SettlementData.HALLS+SettlementData.HOUSES:
 		if house.clan!=clan: continue
 		var button:=UIStyle.button("标记 · "+house.name,func():
-			game.set_waypoint(house.pos+Vector2(0,40),house.name)
-			message.text="已标记「"+house.name+"」，沿街前往。"
+			if game.set_waypoint(house.pos+Vector2(0,40),house.name):
+				message.text="已标记「"+house.name+"」，沿街前往。"
+			else: message.text=game.last_action_message
 		)
 		direction_buttons[house.id]=button
 		actions.add_child(button)
@@ -259,12 +284,20 @@ func show_conversation(person: Npc, response: String = "") -> void:
 	title.text="%s · %s · 好感 %+d" % [person.npc_name,person.social.label(person),person.social.affinity]
 	var profile:Dictionary=person.inspection_data()
 	description.text="%s · %s\n\n「%s」" % [profile.role,profile.activity,NpcConversation.greeting(game,person) if response=="" else response]
+	var invitation:String=game.timeline.intervention(person)
+	if invitation!="":
+		var intervene:=UIStyle.button(invitation,func(): show_conversation(person,game.timeline.intervene(person)))
+		intervene.name="Talk_timeline"
+		UIStyle.primary(intervene)
+		actions.add_child(intervene)
 	for topic in NpcConversation.TOPICS:
 		var button:=UIStyle.button(NpcConversation.TOPICS[topic],_conversation_reply.bind(person,topic))
 		button.name="Talk_"+topic
 		actions.add_child(button)
 	if person.hp<person.max_hp:
-		actions.add_child(UIStyle.button("帮忙包扎 · 绷带 ×1 · 恢复 18 气血",_conversation_reply.bind(person,"care")))
+		var care:=UIStyle.button("帮忙包扎 · 绷带 ×1 · 恢复 %.0f 气血"%minf(18,person.max_hp-person.hp),_conversation_reply.bind(person,"care"))
+		care.name="Talk_care"
+		actions.add_child(care)
 	var service_button:Button
 	if person is WorldPerson:
 		service_button=UIStyle.button("看看随身物品与行程",func(): show_traveler(person))
@@ -303,8 +336,9 @@ func show_traveler(person: WorldPerson) -> void:
 		var target:Vector2=person.route[person.route_index]
 		var destination:String=person.route_names[person.route_index]
 		actions.add_child(UIStyle.button("标记下一站 · "+destination,func():
-			game.set_waypoint(target,destination)
-			message.text="已在地图标记目的地，需自行沿山路前往。"
+			if game.set_waypoint(target,destination):
+				message.text="已在地图标记目的地，需自行沿山路前往。"
+			else: message.text=game.last_action_message
 		))
 
 func _caravan_buy(person: WorldPerson, item: String) -> void:
@@ -318,6 +352,58 @@ func _filter_shop() -> void:
 	for action in actions.get_children():
 		action.visible=shop_filter.selected==0 or int(action.get_meta("shop_group",3))==shop_filter.selected
 	action_scroll.scroll_vertical=0
+
+# 南境行路口述。地名取自地表，方向按 SouthWilds.ROUTES 的岔路和桥位描述。
+const SOUTH_CAMP_ROADS := {
+	"southland_ferry":{
+		"intro":"渡口在东岸。上游、江心洲和下游都有桥，过江不用涉水。",
+		"roads":{
+			"southland_willow":["向西过江","出营往西直走，过上游木桥就到西岸。柳树根边常挂着枯枝。"],
+			"southland_isle":["沿岸南下，再往西","东岸路口往西过第一座短桥到洲头，第二座桥通西岸。往东偏南到山脚岔口，东北是旧驿路。折向西南上枯松径，南行转东到枯松坳。"],
+			"southland_shoal":["沿东岸往南","到江心洲岔口继续往南，河湾里有圆石。往西过下游木桥，出桥向北上沙洲，绕过水湾往西接回西岸旧路。"],
+		},
+	},
+	"southland_ledge":{
+		"intro":"崖下营夹在两重石峡之间。北边出峡，西南下坡，去东石门可穿山隘，也可绕山。",
+		"roads":{
+			"southland_scree":["先北后西","沿峡道往北，顺着石壁向西拐。两壁之间散着浅色碎石，再往北能回山脚望溪台。"],
+			"southland_drift":["西南下坡，再往西","下坡到岔口往西，见风折的老松便到了。再往西通黄龙江下滩。出坳往西北走枯松径，到岔口往西偏北回江心洲东岸，往东北上旧驿路。"],
+			"southland_gate":["东南有近路","沿石板路往东南穿过山隘，直抵两座石峰间的石门。旧路先往东偏北，再转东南，折回西南也能到。出石门往东通三叉山。"],
+		},
+	},
+	"southland_hollow":{
+		"intro":"三条山脊围着谷底。西北是杉林，东边是石崖，南坡上能回望整座山谷。",
+		"roads":{
+			"southland_fir":["往西北出谷","顺谷道往西北上坡，路一直穿进杉林。林边向西南下山，能绕到白骨山东石门。"],
+			"southland_talus":["往东到岔口","走直路稍偏东南，崖脚有碎石。也可在岔口往东北走花径，穿林接上外圈路，往南到东崖，往西回杉林。"],
+			"southland_overlook":["往南上坡","南路先往西南弯，再转向东南登台。沿台边的路往东绕，能从南面抵达东崖。"],
+		},
+	},
+}
+
+func _show_camp_roads(site: Dictionary) -> void:
+	var guide:Dictionary=SOUTH_CAMP_ROADS[site.id]
+	_prepare("camp_roads")
+	title.text=site.name+" · 问路"
+	description.text=guide.intro
+	var names:Dictionary={}
+	for place in World.SouthWilds.SITES: names[place.id]=place.name
+	for id in guide.roads:
+		var road:Array=guide.roads[id]
+		var card:=UIStyle.card(actions)
+		card.add_theme_constant_override("separation",4)
+		var heading:=HBoxContainer.new()
+		card.add_child(heading)
+		var destination:=UIStyle.label(names[id],17,UIStyle.GOLD)
+		destination.size_flags_horizontal=SIZE_EXPAND_FILL
+		heading.add_child(destination)
+		heading.add_child(UIStyle.label(road[0],15,UIStyle.JADE))
+		var detail:=UIStyle.label(road[1],15)
+		detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(detail)
+	var back:=UIStyle.button("返回营地",show_camp.bind(site))
+	back.name="CampRoadsBack"
+	actions.add_child(back)
 
 func show_camp(site: Dictionary) -> void:
 	_prepare("camp")
@@ -348,10 +434,20 @@ func show_camp(site: Dictionary) -> void:
 	))
 	actions.add_child(UIStyle.button("查看身体与伤势",_open_page.bind("body")))
 	actions.add_child(UIStyle.button("整理行囊",_open_page.bind("inventory")))
-	actions.add_child(UIStyle.button("查看游历记录",func():
+	var notes:=UIStyle.button("查看游历记录",func():
 		_open_page("map")
 		game.minimap_ui.set_mode("notes")
-	))
+	)
+	if not SOUTH_CAMP_ROADS.has(site.id):
+		actions.add_child(notes)
+		return
+	var row:=HBoxContainer.new()
+	actions.add_child(row)
+	var ask:=UIStyle.button("问路 · 附近怎么走",_show_camp_roads.bind(site))
+	ask.name="CampRoads"
+	for button in [ask,notes]:
+		button.size_flags_horizontal=SIZE_EXPAND_FILL
+		row.add_child(button)
 
 func _open_page(page: String) -> void:
 	close()
@@ -362,9 +458,12 @@ func show_block(block: Dictionary) -> void:
 	title.text="方块 · 独立耐久"
 	var amount:float=game.player.melee_attack()/float(block.hardness)
 	if amount<float(block.hardness): amount=0
-	description.text="%s · 格 (%d, %d) · 高度 %d\n%s\n血量 %.1f / %.0f · 硬度 %.0f\n当前普攻每次伤害 %.1f"%[block.name,block.cell.x,block.cell.y,block.height,TerrainLayers.NAMES[block.layer],block.hp,block.max_hp,block.hardness,amount]
+	var area:String=TerrainLayers.NAMES[block.layer]
+	if block.layer==0:
+		area="地表 · "+game.world.zone_name(game.world.zone_at(TerrainLayers.center(block.cell)))
+	description.text="%s · 格 (%d, %d) · 高度 %d\n%s\n血量 %.1f / %.0f · 硬度 %.0f\n当前普攻每次伤害 %.1f"%[block.name,block.cell.x,block.cell.y,block.height,area,block.hp,block.max_hp,block.hardness,amount]
 	actions.add_child(UIStyle.meter(block.hp,block.max_hp,UIStyle.JADE))
-	var note:=UIStyle.label("朝方块按住左键，或瞄准后催动攻击蛊开凿。每一格、每一高度分别承受伤害；山岩逐层剥落，地下岩壁击碎后可通行。山坡可直接走上去，上坡时会减速。",15,UIStyle.INK)
+	var note:=UIStyle.label("站在山脚，朝岩壁按住左键或催蛊，击穿底层便能进洞。沿洞继续凿可打通山体。登上山坡可从顶部逐层挖。\n开岩诀窍：先用溪流浸湿，再用霜针冻裂，最后用焰星崩岩。也可先加热再浇水。",15,UIStyle.INK)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	actions.add_child(note)
 
@@ -384,8 +483,13 @@ func show_destruction(selected: String = "") -> void:
 	var moon:=destruct.damage_amount(selected,float(GameData.GU.moon_blade.skill.dmg)*(2.0 if supported else 1.0),game.destruction_power())
 	description.text="%s · %s\n耐久 %.1f / %.0f · 硬度 %.1f\n每次命中：普攻 %.1f / %s %.1f"%[destruct.object_name(selected),destruct.state_text(selected),obj.hp,obj.max_hp,obj.hardness,physical,"辅光月刃" if supported else "月刃",moon]
 	actions.add_child(UIStyle.meter(float(obj.hp),float(obj.max_hp),UIStyle.RED if float(obj.hp)<float(obj.max_hp)*0.3 else UIStyle.JADE))
+	if obj.has("structure"):
+		actions.add_child(UIStyle.label(obj.structure.summary(),15,UIStyle.GOLD))
+		if obj.structure.breached() and obj.hp>0:
+			actions.add_child(UIStyle.label("缺口可通行，修缮前请先让开。",14,UIStyle.DIM))
 	var loot:=destruct.salvage_yield(selected)
 	var salvage_note:=UIStyle.label("首次拆解："+game.materials_text(loot) if not loot.is_empty() else "回收材料已取尽，修好再拆也不会重复产出。",14,UIStyle.DIM)
+	if obj.kind=="plank": salvage_note.text="地板破裂会减速，修缮需木料 ×1，拆除不产料。"
 	salvage_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	actions.add_child(salvage_note)
 	if physical<=0:
@@ -424,40 +528,93 @@ func show_destruction(selected: String = "") -> void:
 func show_commissions() -> void:
 	_prepare("commissions")
 	title.text="山寨委托 · 自由接取"
-	var available:bool=game.commissions.at_counter(game)
-	description.text="材料、踏查均可赚取供养所需。游历记录随时计入，没有完成期限。\n"+("交付处：古月商铺 / 学堂 · 元石 %d"%game.player.crystals if available else "当前仅查看；到古月商铺或学堂接取、交付。")
+	var ledger:CommissionLedger=game.commissions
+	var available:=ledger.at_counter(game)
+	var counter:=ledger.next_counter(game)
+	if available:
+		description.text="%s柜台 · 可接取和交付 · 持有 %d 元石"%[game.current_house_name,game.player.crystals]
+	elif counter.is_empty():
+		description.text="仅查看 · 古月商铺和学堂均无法受理委托。"
+	elif game.service_available("shop") and game.service_available("archive"):
+		description.text="仅查看 · 可到古月商铺或学堂接取和交付。"
+	else:
+		description.text="仅查看 · 请到%s柜台接取或交付。"%counter.name
+	description.text+="\n委托不限时。到地点按 E 采集或踏查，之前的踏查也计入。"
 	var inv:Inventory=game.get_node("/root/Inv")
+	var deliverable:=0
+	var can_accept:=false
+	var has_counter_route:=false
 	for id in CommissionLedger.ORDERS:
 		var d:Dictionary=CommissionLedger.ORDERS[id]
-		var s:Dictionary=game.commissions.state(id)
+		var s:=ledger.state(id)
+		var finished:bool=s.completed>0 and d.cooldown==0
+		var locked:bool=finished or s.remaining>0
+		var blocker:="" if locked else ledger.reward_blocker(id,game)
 		var card:=UIStyle.card(actions)
 		card.size_flags_vertical=SIZE_SHRINK_BEGIN
-		card.add_child(UIStyle.label(d.name,18,UIStyle.GOLD))
-		var summary:=UIStyle.label(d.desc+"\n"+game.commissions.progress(id,game),14)
-		summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		card.add_child(summary)
+		card.add_theme_constant_override("separation",5)
+		var heading:=HBoxContainer.new()
+		card.add_child(heading)
+		heading.add_child(UIStyle.label(d.name,18,UIStyle.GOLD))
+		var frequency:=UIStyle.label("  一次性" if d.cooldown==0 else "  可重复",13,UIStyle.DIM)
+		frequency.size_flags_horizontal=SIZE_EXPAND_FILL
+		heading.add_child(frequency)
 		var rewards:Array[String]=["元石 %d"%d.stones]
 		for item in d.reward: rewards.append("%s ×%d"%[inv.get_item_name(item),d.reward[item]])
-		card.add_child(UIStyle.label("报酬："+" · ".join(rewards),13,UIStyle.JADE))
+		heading.add_child(UIStyle.label("报酬  "+" · ".join(rewards),14,UIStyle.JADE))
+		if not locked:
+			var summary:=UIStyle.label(ledger.progress(id,game),15)
+			summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+			card.add_child(summary)
+		if not blocker.is_empty(): card.add_child(UIStyle.label("交付前需整理背包 · "+blocker,14,UIStyle.RED))
 		var row:=HBoxContainer.new()
 		card.add_child(row)
-		var button:=UIStyle.button("接取委托",_commission_action.bind(id))
+		var button:=UIStyle.button("接取委托" if available else "到柜台接取",_commission_action.bind(id))
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
-		button.disabled=not available
-		if s.accepted:
-			button.text="交付委托" if game.commissions.ready(id,game) else "进行中 · 条件未满足"
-			button.disabled=not available or not game.commissions.ready(id,game)
-		elif s.remaining>0:
-			button.text="%d 秒游玩后可再接"%ceili(s.remaining)
-			button.disabled=true
-		elif s.completed>0 and d.cooldown==0:
-			button.text="已完成 · 报酬已领取"
-			button.disabled=true
-		if not available: button.tooltip_text="需到商铺或学堂，且服务人物存活、未敌对。"
+		button.tooltip_text=d.desc
+		button.disabled=not available or locked
 		row.add_child(button)
 		order_buttons[id]=button
-		var next:Dictionary=game.commissions.next_site(id,game)
-		if not next.is_empty(): row.add_child(UIStyle.button("标记下一处",_mark_order.bind(next)))
+		if locked:
+			button.text="已完成 · 报酬已领取" if finished else "再游玩 %d 秒后可接取"%ceili(s.remaining)
+			continue
+		if not s.accepted: can_accept=true
+		var met:=ledger.requirements_met(id,game)
+		if s.accepted:
+			button.disabled=not available or not met or not blocker.is_empty()
+			if met and blocker.is_empty() and not counter.is_empty(): deliverable+=1
+			if not met:
+				button.text="已接取 · 待踏查" if d.has("sites") else "已接取 · 待备料"
+			elif counter.is_empty(): button.text="条件已齐 · 柜台停办"
+			elif not blocker.is_empty(): button.text="条件已齐 · 奖励空间不足"
+			elif not available: button.text="条件已齐 · 回柜台交付"
+			else:
+				button.text="交付委托"
+				UIStyle.primary(button)
+		elif counter.is_empty(): button.text="未接取 · 柜台停办"
+		elif met:
+			button.text="条件已齐 · 接取委托" if available else "条件已齐 · 到柜台接取"
+		var marker:Button
+		if not met:
+			var next:=ledger.next_site(id,game)
+			if next.is_empty(): continue
+			var verb:="踏查" if d.has("sites") else "采集"
+			var wait:=0 if d.has("sites") else ceili(game.poi_cd.get(next.id,0))
+			var suffix:=" · %d 秒后可采"%wait if wait>0 else ""
+			marker=UIStyle.button("标记%s · %s%s"%[verb,next.name,suffix],_mark_order.bind(next,verb))
+		elif not available and not counter.is_empty():
+			has_counter_route=true
+			marker=UIStyle.button("标记柜台 · "+counter.name,_mark_order.bind(counter,"交付" if s.accepted else "接取"))
+		if marker!=null:
+			marker.name="OrderRoute_"+id
+			row.add_child(marker)
+	if deliverable>0:
+		title.text="山寨委托 · %d 份可交付"%deliverable if available else "山寨委托 · %d 份待回柜台交付"%deliverable
+	if not available and can_accept and not counter.is_empty() and not has_counter_route:
+		var route:=UIStyle.button("标记接取处 · "+counter.name,_mark_order.bind(counter,"接取"))
+		route.name="OrderRoute_counter"
+		actions.add_child(route)
+		actions.move_child(route,0)
 
 func _commission_action(id: String) -> void:
 	if game.commissions.state(id).accepted: game.commissions.submit(id,game)
@@ -468,9 +625,19 @@ func _commission_action(id: String) -> void:
 	action_scroll.set_deferred("scroll_vertical",scroll)
 	message.text=result
 
-func _mark_order(site: Dictionary) -> void:
-	game.set_waypoint(Vector2(site.pos)*World.TILE+Vector2(16,16),site.name)
-	message.text="已标记「"+site.name+"」，离开菜单后可跟随方向前往。"
+func _mark_order(site: Dictionary, verb: String = "踏查") -> void:
+	if site.is_empty(): return
+	var counter:bool=site.kind=="counter"
+	if counter and not game.service_available(site.id):
+		show_commissions()
+		message.text="该柜台已停办，已更新委托信息。"
+		return
+	var marked:bool=game.mark_commission_counter(site.id) if counter else game.set_waypoint(MountainJourney.surface_point(site),site.name)
+	if not marked:
+		message.text=game.last_action_message
+		return
+	var hint:="按 E 进屋，M → 山寨委托 → "+verb if counter else "抵达后按 E "+verb
+	message.text="已标记「%s」。按 Esc 返回，%s。"%[site.name,hint]
 
 func _item_button(text: String, id: String, callback: Callable) -> Button:
 	var button:=UIStyle.button(text,callback)

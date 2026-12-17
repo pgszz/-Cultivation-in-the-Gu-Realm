@@ -24,12 +24,14 @@ func run(main: Node) -> void:
 	for person:Npc in people:
 		var appearance:=person.get_appearance()
 		seen[appearance]=true
-		test.expect(NpcAppearance.STYLES.has(appearance),"registered person has artwork: "+person.resident_id)
+		test.expect(NpcAppearance.valid(appearance),"registered person has artwork: "+person.resident_id)
 		var saved:=person.save_data()
 		person.appearance_id=""
 		person.load_data(saved)
 		test.expect(person.get_appearance()==appearance,"appearance survives person load: "+person.resident_id)
-	test.expect(seen.size()==NpcAppearance.STYLES.size(),"all registered appearances are assigned to real people")
+	test.expect(seen.size()>NpcAppearance.STYLES.size(),"assembled and authored NPCs expand the fixed roster")
+	for fixed in ["blue_porter","bamboo_basket","stone_apron"]:
+		test.expect(seen.has(fixed),"workers retain their occupational gear: "+fixed)
 	for clan in ["guyue","bai","xiong"]:
 		var local:Dictionary={}
 		for i in 4: local[game.population.actors[clan+"_civil_"+str(i)].get_appearance()]=true
@@ -103,6 +105,7 @@ func check_atlases() -> void:
 		for frame in 6:
 			var region:=Rect2i(NpcAppearance.region(id,frame))
 			var cell:=source.get_region(region)
+			check_marks(id,cell,0,frame)
 			test.expect(Rect2i(Vector2i.ZERO,source.get_size()).encloses(region) and cell.get_used_rect().get_area()>500,"complete nonempty action cell: %s/%d"%[id,frame])
 			hashes[hash(cell.get_data())]=true
 			if NpcAppearance.STYLES[id].sheet!="legacy":
@@ -111,6 +114,18 @@ func check_atlases() -> void:
 					clear=clear and cell.get_pixelv(corner).a<0.05
 				test.expect(clear,"new sprite has transparent cell corners: %s/%d"%[id,frame])
 		test.expect(hashes.size()==6,"six separate action drawings: "+id)
+	for suit in LayeredActor.OUTFITS.size():
+		var id:=CharacterLibrary.encode({"person":0,"costume":suit,"headdress":0,"pendant":0,"manner":0})
+		var source:=NpcAppearance.texture(id).get_image()
+		for row in 4:
+			for frame in 6:
+				check_marks(id,source.get_region(Rect2i(NpcAppearance.region(id,frame,row))),row,frame)
+
+func check_marks(id: String, cell: Image, row: int, frame: int) -> void:
+	var points:=NpcInjuries.anchors(id,row,frame)
+	for point in [Vector2(points.x,points.y),Vector2(points.z,points.w)]:
+		var pixel:=Vector2i(point*Vector2(cell.get_size()))
+		test.expect(cell.get_pixelv(pixel).a>0.6,"wound within clothing %s row %d frame %d at %s"%[id,row,frame,pixel])
 
 func gallery() -> void:
 	# Review fixture renders the same Npc and ActorAnimation used by the world.

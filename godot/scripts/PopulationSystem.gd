@@ -4,6 +4,7 @@ extends RefCounted
 ## Routes, schedules and trade values are sandbox parameters. CanonPeople holds sourced identities.
 const ROLE_NAMES := {"villager":"寨民","guard":"巡寨守卫","gatherer":"采集山民","traveler":"行脚人","merchant":"行商","porter":"挑夫","escort":"护商镖师","bandit":"山路强盗","cultivator":"寨中修行人"}
 const GOODS := {"bandage":{"name":"绷带","price":2,"cap":8},"bamboo_wine":{"name":"青竹酒","price":3,"cap":6},"timber":{"name":"木料","price":2,"cap":10},"rubble":{"name":"碎石","price":2,"cap":8}}
+const SOUTH_TRADER := "southland_peddler"
 var game: Node
 var actors: Dictionary = {}
 var navigation := AStarGrid2D.new()
@@ -52,11 +53,17 @@ func definitions() -> Array[Dictionary]:
 		for i in 2:
 			result.append({"id":camp.id+"_bandit_"+str(i),"name":("东路" if camp.id=="east" else "南路")+"强盗"+("甲" if i==0 else "乙"),"role":"bandit","faction":"山路劫匪","route":[camp.pos+Vector2(i*64,0),camp.pos+Vector2(-96,64),camp.pos+Vector2(96,128)],"wait":3.0+i})
 	result.append_array(CanonPeople.definitions())
+	# 原创散商沿驿路独行。停在营地路口，给帐篷中心留出 E 交互距离。
+	# 使用行脚人的随身买卖入口，商队专用的快捷货架只属于原领队。
+	var roadside:=Vector2.RIGHT*3*GameData.TILE
+	result.append({"id":SOUTH_TRADER,"name":"行商柳禾","role":"traveler","faction":"南境散商",
+		"route":[site("southland_ledge")+roadside,site("southland_hollow")-roadside],
+		"stops":["白骨山崖下营","三叉山谷底营"],"wait":18.0})
 	return result
 
-func initialize() -> void:
+func initialize(navigation_ready:bool=false) -> void:
 	if initialized: return
-	rebuild_navigation()
+	if not navigation_ready: rebuild_navigation()
 	for config in definitions():
 		var person:=WorldPerson.new()
 		person.configure(config,game)
@@ -64,7 +71,7 @@ func initialize() -> void:
 		person.home=person.route[0]
 		person.position=person.route[person.route_index]
 		person.route_index=(person.route_index+1)%person.route.size()
-		person.activity="停驻交易" if person.caravan else "驻足歇息"
+		person.activity="停驻交易" if person.caravan or person.resident_id==SOUTH_TRADER else "驻足歇息"
 		# Establish initial separation without moving existing people later.
 		for attempt in 16:
 			var occupied:=false
@@ -85,28 +92,50 @@ func clear() -> void:
 	initialized=false
 
 func rebuild_navigation() -> void:
+	_begin_navigation()
+	for y in GameData.MAP_H: _navigation_row(y)
+	_finish_navigation()
+
+func prepare_navigation() -> void:
+	# 角色进场前分帧预备寻路。全图完成前不生成居民，也不推进日程。
+	_begin_navigation()
+	var until:=Time.get_ticks_usec()+10000
+	for y in GameData.MAP_H:
+		_navigation_row(y)
+		if Time.get_ticks_usec()>=until:
+			await game.get_tree().process_frame
+			until=Time.get_ticks_usec()+10000
+	_finish_navigation()
+
+func _begin_navigation() -> void:
 	navigation.region=Rect2i(0,0,GameData.MAP_W,GameData.MAP_H)
 	navigation.cell_size=Vector2(32,32)
 	navigation.offset=Vector2(16,16)
 	navigation.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER
 	navigation.update()
-	for y in GameData.MAP_H:
-		for x in GameData.MAP_W:
-			var point:=Vector2i(x,y)
-			var index:=y*GameData.MAP_W+x
-			navigation.set_point_solid(point,game.world.is_solid_tile(game.world.map[index]))
-			navigation.set_point_weight_scale(point,1.0 if game.world.road_tiles.has(index) else 2.8)
+
+func _navigation_row(y:int) -> void:
+	for x in GameData.MAP_W:
+		var point:=Vector2i(x,y)
+		var index:=y*GameData.MAP_W+x
+		navigation.set_point_solid(point,game.world.is_solid_tile(game.world.map[index]))
+		navigation.set_point_weight_scale(point,1.0 if game.world.road_tiles.has(index) else 2.8)
+
+func _finish_navigation() -> void:
+	for cell:Vector2i in game.world.walls.cells: navigation.set_point_solid(cell,true)
 	for h in World.HOUSE_DATA: refresh_navigation(Rect2(h.pos-Vector2(70,56),Vector2(140,88)))
 	for mountain in World.MOUNTAINS: refresh_navigation(World.mountain_footprint(mountain).grow(16))
 	refresh_navigation(Rect2(GameData.BONFIRE-Vector2(32,32),Vector2(64,64)))
 	refresh_navigation(Rect2(GameData.FURNACE-Vector2(32,32),Vector2(64,64)))
 
 func outdoor_blocked(pos: Vector2, radius: float = 12.0) -> bool:
+	if game.world.walls.blocks(pos,radius): return true
 	for offset in [Vector2(-radius,-radius),Vector2(radius,-radius),Vector2(-radius,radius),Vector2(radius,radius),Vector2.ZERO]:
 		var p:Vector2=pos+offset
-		if game.world.is_solid_tile(game.world.tile_at(floori(p.x/32),floori(p.y/32))): return true
+		var tile:=Vector2i(floori(p.x/32),floori(p.y/32))
+		if not game.world._in_map(tile.x,tile.y) or game.world.is_solid_tile(game.world.map[tile.y*GameData.MAP_W+tile.x]): return true
 	for house in World.HOUSE_DATA:
-		if not game.world.destruction.broken("house:"+house.id) and Rect2(house.pos+Vector2(-54,-40),Vector2(108,40)).grow(radius).has_point(pos): return true
+		if game.world.destruction.structure_blocks("house:"+house.id,Rect2(house.pos+Vector2(-54,-40),Vector2(108,40)),pos,radius): return true
 	for i in World.MOUNTAINS.size():
 		if not game.world.destruction.broken("mountain:"+str(i)) and World.mountain_footprint(World.MOUNTAINS[i]).grow(radius).has_point(pos): return true
 	if not game.world.destruction.broken("bonfire") and pos.distance_to(GameData.BONFIRE)<14+radius: return true
@@ -133,23 +162,48 @@ func set_visible(value: bool) -> void:
 	for person in actors.values(): person.visible=value and game.fog.can_see(person.position)
 
 func tick(delta: float) -> void:
-	if not initialized or not game.running or game.paused or game.player.dead or not game.world.on_surface(): return
+	if not initialized or not game.running or game.paused or game.player.dead: return
+	if not game.world.on_surface():
+		# 地表以外只推进纪事人物，沿缓存的地表寻路网格走，不借用室内或地下碰撞。
+		path_budget=3
+		for id in game.timeline.orders:
+			var walker:WorldPerson=actors.get(id)
+			if walker==null or walker.dead: continue
+			game.player.utility_gu.tick_distant_movement(id,delta)
+			if walker.ice_trapped():
+				walker.hold_in_ice()
+				continue
+			if walker.impact.active: continue
+			walker.hurt_timer=maxf(0,walker.hurt_timer-delta)
+			walker.strike_left=maxf(0,walker.strike_left-delta)
+			walker.replan_left=maxf(0,walker.replan_left-delta)
+			if game.timeline.tide.guard_busy(walker): continue
+			_follow_order(walker,delta)
+		return
 	day_clock=fmod(day_clock+delta,1440.0)
 	restock_left=maxf(0,restock_left-delta)
 	path_budget=3
 	for person:WorldPerson in actors.values():
 		person.player_pos=game.player.position
+		if person.ice_trapped():
+			person.hold_in_ice()
+			continue
 		var previous:=person.position
 		person.replan_left=maxf(0,person.replan_left-delta)
 		person.attack_timer=maxf(0,person.attack_timer-delta)
 		person.flee_left=maxf(0,person.flee_left-delta)
 		person.scan_left-=delta
-		if not person.dead:
+		if person.impact.active:
+			person.impact.advance(person,game,delta)
+			person.activity="受击后退" if person.impact.height<3 else "被击飞"
+		elif not person.dead:
 			if person.scan_left<=0:
 				person.scan_left=0.5
 				find_target(person)
 			update_person(person,delta)
-		person.animation.advance(delta,person.position.distance_squared_to(previous)>0.01,person.facing)
+		var distance:=person.position.distance_to(previous)
+		if person.visible: person.advance_wounds(delta,distance)
+		person.animation.advance(delta,not person.impact.active and distance>0.001,person.facing,distance)
 		person.hurt_timer=maxf(0,person.hurt_timer-delta)
 		if person.caravan:
 			# Fixed distance samples keep queue spacing independent of frame duration.
@@ -168,6 +222,7 @@ func clear_line(from: Vector2, to: Vector2) -> bool:
 
 func valid_target(person: WorldPerson, candidate: Node2D) -> bool:
 	if not is_instance_valid(candidate) or candidate.dead: return false
+	if person.ice_trapped() or (candidate is WorldPerson and candidate.ice_trapped()): return false
 	if person.role=="bandit" and (peaceful_area(candidate.position) or person.home.distance_to(candidate.position)>540): return false
 	return person.position.distance_to(candidate.position)<360
 
@@ -179,6 +234,16 @@ func find_target(person: WorldPerson) -> void:
 		return
 	# Named people defend themselves; do not make Fang Yuan or Bai Ning Bing volunteer escorts.
 	if person.role=="cultivator": return
+	# 商队相邻成员可以互相示警。镖师不能因敌人刚越过自己的巡查距离，就抛下正在交战的同伴。
+	if person.caravan and person.role=="escort":
+		for id in caravan_ids:
+			var ally:WorldPerson=actors.get(id)
+			if ally==null or ally==person or ally.dead or not ally.target is WorldPerson: continue
+			var threat:WorldPerson=ally.target
+			if threat.role!="bandit" or not valid_target(ally,threat) or not valid_target(person,threat): continue
+			if person.position.distance_to(ally.position)>=230 or not clear_line(person.position,ally.position): continue
+			person.target=threat
+			return
 	var best:=230.0
 	for other:WorldPerson in actors.values():
 		if other==person or other.dead: continue
@@ -190,9 +255,13 @@ func find_target(person: WorldPerson) -> void:
 			best=distance
 
 func can_fight(person: WorldPerson) -> bool:
+	if person.ice_trapped(): return false
 	return person.role in ["guard","escort","bandit","cultivator"] or (person.hostile and person.social.theft_retaliation)
 
 func update_person(person: WorldPerson, delta: float) -> void:
+	if person.ice_trapped():
+		person.hold_in_ice()
+		return
 	if float(game.player.utility_gu.person_status.get(person.resident_id,{}).get("frozen",0))>0:
 		person.activity="冻结中"
 		person.strike_left=0
@@ -222,12 +291,16 @@ func update_person(person: WorldPerson, delta: float) -> void:
 				person.attack_timer=1.3
 				person.attack_target=person.target
 				person.attack_direction=offset.normalized()
-				person.animation.play("strike",person.facing,0.55)
+				person.play_strike(0.55)
 		return
 	person.target=null
 	if person.flee_left>0 and not can_fight(person):
 		person.activity="避险逃离"
 		flee(person,delta)
+		return
+	if game.timeline.tide.guard_busy(person): return
+	if game.timeline.orders.has(person.resident_id):
+		_follow_order(person,delta)
 		return
 	if person.caravan:
 		var leader:=caravan_leader()
@@ -248,23 +321,41 @@ func update_person(person: WorldPerson, delta: float) -> void:
 		person.activity="归家歇息"
 		navigate(person,person.home,delta)
 		return
+	var trading_stop:=person.caravan or person.resident_id==SOUTH_TRADER
 	if person.wait_left>0:
 		person.wait_left=maxf(0,person.wait_left-delta)
-		person.activity="停驻交易" if person.caravan else ("采集歇脚" if person.role=="gatherer" else ("驻足思量" if person.role=="cultivator" else "驻足歇息"))
+		person.activity="停驻交易" if trading_stop else ("采集歇脚" if person.role=="gatherer" else ("驻足思量" if person.role=="cultivator" else "驻足歇息"))
 		return
 	person.activity="巡寨" if person.role=="guard" else ("结队赶路" if person.caravan else ("路边游荡" if person.role=="bandit" else "日常行走"))
+	if person.resident_id==SOUTH_TRADER: person.activity="沿驿路行商"
 	if navigate(person,person.route[person.route_index],delta):
 		if not person.route_names.is_empty(): person.social.record(person,"journey","抵达%s。" % person.route_names[person.route_index])
 		if person.caravan and person.route_index in [0,3,5] and restock_left<=0 and not actors.caravan_merchant.dead:
 			for item in GOODS: stock[item]=maxi(int(stock.get(item,0)),int(GOODS[item].cap))
 			restock_left=600
 		person.route_index=(person.route_index+1)%person.route.size()
-		person.wait_left=18.0 if person.caravan else (12.0 if person.role=="cultivator" else (10.0 if person.role=="gatherer" else (2.0 if person.role in ["guard","bandit"] else 6.0)))
+		person.wait_left=18.0 if trading_stop else (12.0 if person.role=="cultivator" else (10.0 if person.role=="gatherer" else (2.0 if person.role in ["guard","bandit"] else 6.0)))
 		person.path_goal=Vector2.INF
+
+func _follow_order(person:WorldPerson,delta:float) -> void:
+	var order:Dictionary=game.timeline.orders[person.resident_id]
+	person.activity=order.act
+	if person.position.distance_to(order.point)>=6:
+		navigate(person,order.point,delta,1.2)
+	elif person.resident_id==MountainJourney.SHU and game.timeline.stage==4 and game.timeline.alive(MountainJourney.BAI):
+		person.facing=(actors[MountainJourney.BAI].position-person.position).angle()
 
 func flee(person: WorldPerson, delta: float) -> void:
 	var away:Vector2=(person.position-person.attacker_position).normalized()
 	if away==Vector2.ZERO: away=Vector2.RIGHT
+	# 挑夫若能沿安全方向退回行商身边，就跟随领队撤离，避免沿另一条岔路独自冲进匪巢。
+	if person.caravan and person.role=="porter":
+		var leader:=caravan_leader()
+		if leader!=null and leader!=person:
+			var retreat:=leader.position-person.position
+			if retreat.length()>40 and retreat.normalized().dot(away)>=0:
+				navigate(person,leader.position,delta,1.45)
+				return
 	for turn in [0.0,0.7,-0.7,1.4,-1.4]:
 		var destination:=person.position+away.rotated(turn)*96
 		if not outdoor_blocked(destination):
@@ -272,6 +363,7 @@ func flee(person: WorldPerson, delta: float) -> void:
 			return
 
 func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplier: float = 1.0) -> bool:
+	if person.ice_trapped(): return false
 	var goal:=walkable_position(destination)
 	if person.position.distance_to(goal)<6: return true
 	if (person.path.is_empty() or person.path_goal.distance_to(goal)>40) and person.replan_left<=0 and path_budget>0:
@@ -286,6 +378,7 @@ func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplie
 		person.activity="等候通路"
 		return false
 	var remaining:float=minf(delta,0.25)*person.speed*multiplier*game.player.utility_gu.person_speed(person)
+	if game.timeline.outcome=="ice": remaining*=game.timeline.ice_speed(person.position)
 	while remaining>0 and person.path_index<person.path.size():
 		var offset:Vector2=person.path[person.path_index]-person.position
 		if offset.length()<2:
@@ -294,7 +387,10 @@ func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplie
 		person.facing=offset.angle()
 		var step:=offset.normalized()*minf(remaining,minf(offset.length(),6))
 		var before:=person.position
-		game.world.move_body(person,step.x,step.y,person.radius)
+		if game.world.on_surface():
+			game.world.move_body(person,step.x,step.y,person.radius)
+		else:
+			person.position+=step
 		remaining-=step.length()
 		if before.distance_squared_to(person.position)<0.01:
 			person.blocked_time+=delta
@@ -310,11 +406,13 @@ func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplie
 
 func resolve_strike(person: WorldPerson) -> void:
 	var victim:=person.attack_target
+	if person.dead or game.paused or not can_fight(person): return
 	if not valid_target(person,victim) or not game.world.on_surface() or not game.world.attack_clear(person.position,victim.position): return
 	var offset:Vector2=victim.position-person.position
 	if offset.length()>55 or (offset.length()>1 and offset.normalized().dot(person.attack_direction)<0.4) or not clear_line(person.position,victim.position): return
-	if victim==game.player: game.damage_player(person.damage,"none")
-	elif victim is WorldPerson: victim.receive_hit(person.damage,person)
+	var hit:=person.gu_arts.strike(person,person.damage,victim.position)
+	if victim==game.player: game.damage_player(hit.damage,hit.element,offset)
+	elif victim is WorldPerson: victim.receive_hit(hit.damage,person)
 
 func alert_assault(victim: WorldPerson) -> void:
 	if victim.role=="bandit": return
@@ -330,7 +428,8 @@ func caravan_leader() -> WorldPerson:
 		if actors.has(id) and not actors[id].dead: return actors[id]
 	return null
 
-func person_died(person: WorldPerson) -> void:
+func person_died(person: WorldPerson,source:Node2D=null) -> void:
+	game.timeline.record_loss(person.resident_id,"player" if source==game.player else "other")
 	if not person.caravan: return
 	# The next surviving member keeps the journey's destination, not its old start.
 	for id in caravan_ids:
@@ -348,7 +447,7 @@ func nearest_speaker() -> WorldPerson:
 	var nearest:WorldPerson=null
 	var distance:=80.0
 	for person:WorldPerson in actors.values():
-		if person.dead or person.hostile: continue
+		if person.dead or person.hostile or person.ice_trapped(): continue
 		var d:float=game.player.position.distance_to(person.position)
 		if d<distance:
 			distance=d
@@ -356,6 +455,13 @@ func nearest_speaker() -> WorldPerson:
 	return nearest
 
 func description(person: WorldPerson) -> String:
+	if person.resident_id==SOUTH_TRADER:
+		if person.dead: return "柳禾生前独自往返白骨山与三叉山。余下的货物都在行囊里。"
+		return "独自往返白骨山崖下营和三叉山谷底营，随身买卖月兰花瓣、绷带和青竹酒。货物有限，沿途不补货。\n当前："+person.activity+"\n下一站："+person.route_names[person.route_index]
+	if person.ice_trapped(): return "寒冰封住了四周，只能隔着冰层看见人影。此处无法交谈、交易或接触随身物品。"
+	if not person.dead and game.timeline.orders.has(person.resident_id):
+		var order:Dictionary=game.timeline.orders[person.resident_id]
+		return "%s · %s\n%s"%[person.activity,order.place,order.speech]
 	if CanonPeople.has(person.resident_id):
 		return CanonPeople.PEOPLE[person.resident_id].summary+"\n当前："+person.activity+"\n下一站："+person.route_names[person.route_index]
 	var text:String={"villager":"白日在住处与寨中街巷之间走动，夜间回到住处附近歇息。","guard":"沿寨中道路巡逻，遇到强盗会迎敌，附近有人遭你袭击也会出手。","gatherer":"在住处、采集地与歇脚棚之间往返，夜间回程。采集是日常活动表现，不会替玩家领取材料。","traveler":"沿山道在几个落脚点之间步行游历。","merchant":"带着挑夫和镖师往返三寨，途中停驻可交易。货物有限，到达寨中且距上次补货至少十分钟才补满。","porter":"沿队伍走过的路线挑担随行，遇袭时避险。","escort":"跟随商队护送，遇到强盗会迎击。","bandit":"在寨外固定路段游荡，袭击附近行人；不会进入山寨或营地追杀。"}.get(person.role,"")
@@ -364,24 +470,24 @@ func description(person: WorldPerson) -> String:
 	return text
 
 func can_trade(person: WorldPerson) -> bool:
-	return is_instance_valid(person) and person.role=="merchant" and PersonExchange.blocker(game,person)==""
+	return is_instance_valid(person) and (person.role=="merchant" or person.resident_id==SOUTH_TRADER) and PersonExchange.blocker(game,person)==""
 
 func buy(person: WorldPerson, item: String) -> bool:
-	if not can_trade(person) or not GOODS.has(item):
+	if not can_trade(person) or (person.resident_id!=SOUTH_TRADER and not GOODS.has(item)):
 		game.last_action_message="行商不在近处，或正处于危险中，无法交易。"
 		return false
-	return PersonExchange.trade(game,person,item,1,true)
+	return PersonExchange.trade(game,person,item,SettlementData.supply_count(item),true)
 
 func save_data() -> Dictionary:
 	var people:Dictionary={}
 	for id in actors: people[id]=actors[id].save_data()
 	return {"clock":day_clock,"restock":restock_left,"people":people}
 
-func load_data(raw: Variant) -> void:
+func load_data(raw: Variant,navigation_ready:bool=false) -> void:
 	clear()
 	day_clock=480
 	restock_left=600
-	initialize()
+	initialize(navigation_ready)
 	if not raw is Dictionary: return
 	day_clock=fposmod(float(raw.get("clock",480)),1440)
 	restock_left=clampf(float(raw.get("restock",600)),0,600)

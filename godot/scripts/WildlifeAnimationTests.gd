@@ -181,6 +181,8 @@ func run(main: Node) -> void:
 	game.kill_enemy(wolf)
 	expect(wolf.dead and wolf not in game.enemies and wolf.wildlife_animation.action=="death","death immediately removes targeting but retains a falling illustration")
 	game.kill_enemy(wolf)
+	game.player.position=wolf.position
+	expect(inv.get_item_count("wolf_meat")==drops and game.ground_drops.pick_up(),"falling illustration leaves a collectable pile")
 	expect(inv.get_item_count("wolf_meat")==drops+1,"death animation cannot duplicate loot")
 	game.save_game()
 	var data:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH))

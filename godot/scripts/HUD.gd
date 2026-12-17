@@ -5,6 +5,23 @@ var game: Node
 var quickbar: HBoxContainer
 var minimal := false
 var player_panel: PlayerHUD
+var map_hitbox: Control
+const SouthArt := preload("res://scripts/SouthWildsArt.gd")
+var _post_cursor:=Vector2.INF
+var post_rect:=Rect2()
+var post_foot:=SouthArt.NO_FOOT
+# 旧行路观察器读取此范围。地块详情只在主动检查时由 VillageUI 显示。
+var block_rect:Rect2:
+	get: return Rect2()
+
+func _input(event:InputEvent) -> void:
+	if event is InputEventMouse: _post_cursor=event.position
+
+func _notification(what:int) -> void:
+	if what==NOTIFICATION_WM_MOUSE_EXIT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT or what==NOTIFICATION_VISIBILITY_CHANGED:
+		_post_cursor=Vector2.INF
+		post_rect=Rect2()
+		post_foot=SouthArt.NO_FOOT
 
 func _ready() -> void:
 	UIStyle.fill(self)
@@ -15,14 +32,38 @@ func _ready() -> void:
 	player_panel.hud=self
 	add_child(player_panel)
 	quickbar=player_panel.quickbar
+	map_hitbox=Control.new()
+	add_child(map_hitbox)
+	map_hitbox.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	map_hitbox.offset_left=-156
+	map_hitbox.offset_right=-12
+	map_hitbox.offset_top=12
+	map_hitbox.offset_bottom=120
+	map_hitbox.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	map_hitbox.mouse_force_pass_scroll_events=false
+	map_hitbox.tooltip_text="点击查看所在位置 · M 山志"
+	map_hitbox.gui_input.connect(_map_input)
 
 func unobstructed() -> bool:
 	return game!=null and game.running and not game.paused and not game.journal.visible and not game.village_ui.visible
 
+func _show_world_ui() -> bool:
+	if game==null or not game.running or game.player==null or game.player.dead: return false
+	return not (game.journal.visible or game.village_ui.visible or game.pause_layer.visible
+		or game.refine_layer.visible or game.dialogue_layer.visible or game.compendium_ui.visible
+		or game.settings_ui.visible or game.awakening_ui.visible or game.npc_inspect_ui.visible
+		or (game.shang_city!=null and game.shang_city.ui.visible))
+
 func _process(_delta: float) -> void:
-	# Paused screenshot fixtures keep the same HUD as normal play.
-	player_panel.visible=game!=null and game.running and not game.player.dead and not game.journal.visible and not game.village_ui.visible and not game.pause_layer.visible and not game.refine_layer.visible and not game.compendium_ui.visible and not game.settings_ui.visible and not (game.shang_city!=null and game.shang_city.ui.visible)
+	player_panel.visible=_show_world_ui()
+	map_hitbox.visible=player_panel.visible and not minimal and not game.shang_city.active
 	queue_redraw()
+
+func _map_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game._can_act():
+		map_hitbox.accept_event()
+		game.open_journal("map")
+		game.minimap_ui.focus_player()
 
 func _text(pos: Vector2,text: String,font_size: int=13,color: Color=UIStyle.INK,width: float=-1,align: int=HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	draw_string(ThemeDB.fallback_font,pos,text,align,int(width),font_size,color)
@@ -35,36 +76,26 @@ func _bar(pos: Vector2,width: float,ratio: float,color: Color) -> void:
 	draw_rect(Rect2(pos,Vector2(width*clampf(ratio,0,1),5)),color)
 
 func _draw() -> void:
-	if game==null or not game.running or game.player==null: return
-	if (game.shang_city!=null and game.shang_city.ui.visible) or game.journal.visible or game.village_ui.visible or game.pause_layer.visible or game.refine_layer.visible or game.compendium_ui.visible or game.settings_ui.visible: return
+	post_rect=Rect2()
+	post_foot=SouthArt.NO_FOOT
+	if not _show_world_ui(): return
 	var p:Player=game.player
 	var vp:=get_viewport_rect().size
 	if not minimal:
 		var location:String="商家城 · 演武进行中" if game.shang_city.active and game.shang_city.bout else ("商家城 · 商街" if game.shang_city.active else (game.current_house_name if game.world.in_interior else game.world.zone_name(game.world.zone_at(p.position))))
-		_text(Vector2(0,30),location,15,UIStyle.GOLD,vp.x,HORIZONTAL_ALIGNMENT_CENTER)
-		var map_rect:=Rect2(vp.x-156,12,144,108)
-		_panel(map_rect.grow(2))
+		if game.waypoint==Vector2.ZERO or game.shang_city.active:
+			var extent:=maxf(120,ThemeDB.fallback_font.get_string_size(location,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+32)
+			_panel(Rect2((vp.x-extent)*0.5,7,extent,29))
+			_text(Vector2(0,27),location,15,UIStyle.GOLD,vp.x,HORIZONTAL_ALIGNMENT_CENTER)
+		var map_rect:=map_hitbox.get_rect()
+		_panel(Rect2(map_rect.position-Vector2(3,3),map_rect.size+Vector2(6,27)))
 		if game.shang_city.active:
 			game.shang_city.draw_map(self,map_rect)
 			_text(Vector2(vp.x-158,136),"M 商家城指南",11,UIStyle.DIM)
 		else:
-			draw_texture_rect(game.world.map_texture(game.world.layer),map_rect,false)
-			draw_texture_rect(game.fog.overlay,map_rect,false)
-			var extent:=TerrainLayers.extent(game.world.layer)
-			var player_pos:Vector2=game.outdoor_return if game.world.in_interior else p.position
-			for house in (World.HOUSE_DATA if game.world.layer==0 else []):
-				if house.id in ["flower_cave","spring_cave"] and not game.fog.discovered(house.pos): continue
-				draw_circle(map_rect.position+house.pos/extent*map_rect.size,1.8,UIStyle.GOLD)
-			for portal in game.world.blocks.portals(game.world.layer):
-				draw_rect(Rect2(map_rect.position+portal.pos/extent*map_rect.size-Vector2(2,2),Vector2(4,4)),UIStyle.GOLD)
-			draw_circle(map_rect.position+player_pos/extent*map_rect.size,2.5,Color.WHITE)
-			_text(Vector2(vp.x-158,136),"M 山志 · 缩放 %.0f%%"%(game.zoom_level*100),11,UIStyle.DIM)
-			if game.waypoint!=Vector2.ZERO:
-				var point:Vector2=map_rect.position+Vector2(game.waypoint_guidance().target if not game.world.in_interior else game.waypoint)/extent*map_rect.size
-				draw_line(map_rect.position+player_pos/extent*map_rect.size,point,Color(UIStyle.GOLD,0.65),1,true)
-				draw_arc(point,4,0,TAU,16,UIStyle.GOLD,1.5,true)
+			_draw_nearby(map_rect)
 		var start:=Vector2(vp.x-174,vp.y-64)
-		for i in 3:
+		for i in (3 if p.aperture.is_open() else 0):
 			var rect:=Rect2(start+Vector2(i*54,0),Vector2(48,48))
 			_panel(rect)
 			var gu:GuVirtual=game.equipped_gu(i)
@@ -76,14 +107,20 @@ func _draw() -> void:
 				_text(rect.position+Vector2(23,43),"%d转"%gu.rank,10,UIStyle.INK)
 			else: _text(rect.position+Vector2(3,29),"空",12,UIStyle.DIM,42,HORIZONTAL_ALIGNMENT_CENTER)
 			_text(rect.position+Vector2(4,12),str(i+1),11,UIStyle.GOLD)
-		_text(Vector2(vp.x-174,vp.y-70),"催蛊 · Q 管理",11,UIStyle.DIM)
-		_text(Vector2(vp.x*0.5-180,vp.y-19),"E 交互 · F 检查修缮 · R 炼化 · J 打坐",11,UIStyle.DIM,360,HORIZONTAL_ALIGNMENT_CENTER)
-		var line:=0
-		for i in mini(2,game.logs.size()):
-			var entry:Dictionary=game.logs[game.logs.size()-1-i]
-			if Time.get_ticks_msec()-int(entry.get("time",0))>6500: continue
-			_text(Vector2(14,vp.y-57-line*17),String(entry.text).left(44),12,UIStyle.INK,540)
-			line+=1
+		_draw_logs(vp)
+	if not minimal and not game.meditating and game.timeline.stage>=7 and game.timeline.stage<=8 and game.timeline.alive(MountainJourney.BAI):
+		var left:int=ceili(game.timeline.due(9)-game.timeline.clock)
+		var where:String=game.timeline.ice_place()
+		var alert_y:float=waypoint_banner().end.y+6 if game.waypoint!=Vector2.ZERO else 42.0
+		_panel(Rect2(vp.x*0.5-144,alert_y,288,28))
+		_text(Vector2(vp.x*0.5-144,alert_y+19),"寒潮将至  ·  %s  ·  %d 秒  ·  L"%[where,left],14,Color("a1eaff"),288,HORIZONTAL_ALIGNMENT_CENTER)
+	elif not minimal and not game.meditating and wolf_alert():
+		var w:WolfTide=game.timeline.tide
+		var alert_y:float=waypoint_banner().end.y+6 if game.waypoint!=Vector2.ZERO else 42.0
+		var line:="东南山口  ·  第 %d 批  ·  余 %d 匹  ·  L 战报"%[w.wave,w.actors.size()]
+		if w.actors.is_empty(): line="山口警哨  ·  下一批还有 %d 秒  ·  L 战报"%ceili(w.next_in())
+		_panel(Rect2(vp.x*0.5-144,alert_y,288,28))
+		_text(Vector2(vp.x*0.5-144,alert_y+19),line,14,Color("ffc688"),288,HORIZONTAL_ALIGNMENT_CENTER)
 	if game.meditating:
 		var rect:=Rect2(vp.x*0.5-167,42,334,43)
 		_panel(rect)
@@ -91,6 +128,9 @@ func _draw() -> void:
 		_text(rect.position+Vector2(10,18),("冲窍 %.1f/30秒 · 真元 %s · J 中断"%[p.aperture.crossing_seconds,p.aperture.amount_text()]) if crossing else "打坐温养 %.1f%% · 真元 %s · J 收功"%[p.xiuwei,p.aperture.amount_text()],13,UIStyle.JADE)
 		_bar(rect.position+Vector2(10,28),314,p.aperture.crossing_seconds/30.0 if crossing else p.xiuwei/p.xp_next,UIStyle.GOLD)
 	var hint:String=game.world.interaction_prompt(p.position)
+	if game.world.on_surface() and game.timeline.tide.fort_active() and game.world.house_at(p.position).get("id")=="home":
+		hint="E  进入守寨竹楼 · 到案桌查看工料"
+	if game.timeline.tide.at_post(): hint="E  查阅战功榜 · 交验狼眼 / 兑换物资"
 	if hint=="" and game.world.on_surface() and not game.npc.dead and not game.npc.hostile and p.position.distance_to(game.npc.position)<80: hint="E  与寨中蛊师交谈"
 	if hint!="":
 		var rect:=Rect2(vp.x*0.5-196,vp.y-103,392,30)
@@ -104,18 +144,168 @@ func _draw() -> void:
 		if target.is_creature(): title=("妖兽 · " if target.is_monster else "动物 · ")+title
 		_text(rect.position+Vector2(8,17),title,13,UIStyle.RED if target.is_monster else UIStyle.GOLD)
 		if not target.wildlife_slot.is_empty(): _text(rect.position+Vector2(8,34),target.life_description(),12,UIStyle.INK)
-		_bar(rect.position+Vector2(8,43),344,target.hp/target.max_hp,UIStyle.RED)
+		var ratio:=target.hp/target.max_hp
+		_text(rect.position+Vector2(8,17),"气血 "+VitalBar.amount(target.hp,target.max_hp),13,VitalBar.tint(ratio),344,HORIZONTAL_ALIGNMENT_RIGHT)
+		VitalBar.draw_meter(self,Rect2(rect.position+Vector2(8,43),Vector2(344,6)),ratio,target.flash/0.12)
+	var pickup:String=game.ground_drops.hint()
+	if not minimal and hint.is_empty() and pickup.is_empty() and game.target_hint==null and not game.meditating:
+		var controls:="E 交互   ·   F 检查   ·   Q 开窍指引"
+		if p.aperture.is_open(): controls="F 检查   ·   Q 空窍   ·   R 炼化   ·   J 打坐"
+		var span:=ThemeDB.fallback_font.get_string_size(controls,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+28
+		_panel(Rect2((vp.x-span)*0.5,vp.y-43,span,29))
+		_text(Vector2(0,vp.y-24),controls,13,UIStyle.INK,vp.x,HORIZONTAL_ALIGNMENT_CENTER)
+	if not pickup.is_empty():
+		var width:=clampf(ThemeDB.fallback_font.get_string_size(pickup,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+36,212,vp.x-28)
+		var rect:=Rect2((vp.x-width)*0.5,vp.y-166 if hint!="" or game.target_hint!=null else vp.y-104,width,32)
+		_panel(rect)
+		_text(rect.position+Vector2(8,21),pickup,14,UIStyle.JADE,width-16,HORIZONTAL_ALIGNMENT_CENTER)
 	if minimal: _text(Vector2(12,vp.y-16),"F1 显示界面",11,UIStyle.DIM)
-	for i in game.reaction_events.size():
-		_text(Vector2(vp.x*0.5-140,105+i*18),game.reaction_events[i].title,13,UIStyle.GOLD,280,HORIZONTAL_ALIGNMENT_CENTER)
-	_draw_block()
+	if not game.reaction_events.is_empty():
+		var top:=maxf(164,game.npc_sight_ui.get_global_rect().end.y+6) if game.npc_sight_ui.visible else 164.0
+		_panel(Rect2(vp.x*0.5-150,top,300,10+game.reaction_events.size()*20))
+		for i in game.reaction_events.size():
+			_text(Vector2(vp.x*0.5-140,top+18+i*20),game.reaction_events[i].title,13,UIStyle.GOLD,280,HORIZONTAL_ALIGNMENT_CENTER)
+	var post:=_near_post()
+	if not post.is_empty(): _draw_post(post,vp)
 	_draw_waypoint()
+
+func _near_post() -> Dictionary:
+	if minimal or not game._can_act() or game.meditating or not is_visible_in_tree(): return {}
+	if game.player.position.y<SouthArt.SOUTH.START_Y*GameData.TILE: return {}
+	var cursor:=Vector2.INF
+	if get_viewport_rect().has_point(_post_cursor) and get_viewport().gui_get_hovered_control()==null and not is_instance_valid(game.vitals.hovered):
+		cursor=get_viewport().get_canvas_transform().affine_inverse()*_post_cursor
+	return SouthArt.readable_post(game,cursor)
+
+func _post_space(foot:Vector2,size:Vector2,vp:Vector2) -> Rect2:
+	var zoom:float=game.camera.zoom.x
+	var face:=foot-Vector2(0,44*zoom)
+	var limit:=Rect2(Vector2(12,176),vp-Vector2(24,354))
+	if game.npc_sight_ui.visible:
+		var extra:=maxf(0,game.npc_sight_ui.get_global_rect().end.y+6-limit.position.y)
+		limit.position.y+=extra
+		limit.size.y-=extra
+	if not game.reaction_events.is_empty():
+		var extra:int=16+game.reaction_events.size()*20
+		limit.position.y+=extra
+		limit.size.y-=extra
+	if size.x>limit.size.x or size.y>limit.size.y: return Rect2()
+	var sign:=Rect2(foot-Vector2(39,91)*zoom,Vector2(78,97)*zoom)
+	var flag:=Rect2()
+	if game.waypoint!=Vector2.ZERO:
+		var guide:=waypoint_indicator()
+		if not guide.is_empty(): flag=Rect2(guide.screen-Vector2(66,22),Vector2(132,62))
+	var side:=1 if face.x>vp.x*0.5 else -1
+	var gap:=size.x*0.5+39*zoom+12
+	var centers:=[face+Vector2(side*gap,0),face-Vector2(side*gap,0),
+		Vector2(face.x,sign.position.y-size.y*0.5-10),Vector2(face.x,sign.end.y+size.y*0.5+10)]
+	# 导航箭头可能恰在牌柱旁。在同一高度向外寻找下一处空隙。
+	for offset in [48,112,184]:
+		for sign_x:int in [side,-side]:
+			centers.append(face+Vector2(sign_x*(gap+offset),0))
+	for point:Vector2 in centers:
+		var rect:=Rect2((point-size*0.5).clamp(limit.position,limit.end-size).round(),size)
+		var margin:=rect.grow(5)
+		if margin.intersects(sign) or game.vitals.overlaps(margin): continue
+		if flag.has_area() and margin.intersects(flag): continue
+		return rect
+	return Rect2()
+
+func _draw_post(post:Dictionary,vp:Vector2) -> void:
+	var foot:Vector2=get_viewport().get_canvas_transform()*TerrainLayers.center(post.foot)
+	var rect:=_post_space(foot,Vector2(176,38+post.arms.size()*24),vp)
+	if not rect.has_area(): return
+	post_rect=rect
+	post_foot=post.foot
+	var x:int=post.junction.x
+	var dye:=Color("71d7c3") if x<160 else (Color("eed7ad") if x<320 else Color("ff9670"))
+	var wood:=Color("172e29f5") if x<160 else (Color("332e25f5") if x<320 else Color("36231df5"))
+	draw_style_box(UIStyle.box(wood,dye.darkened(0.34),5),rect)
+	var title:=SouthArt.SOUTH.zone_name(SouthArt.SOUTH.zone_at(x,post.junction.y))+" · 路牌"
+	_text(rect.position+Vector2(0,21),title,14,dye,rect.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+	for dx in [11,rect.size.x-11]:
+		draw_circle(rect.position+Vector2(dx,16),2,dye)
+	draw_line(rect.position+Vector2(11,28),rect.position+Vector2(rect.size.x-11,28),Color(dye,0.4))
+	for i in post.arms.size():
+		var arm:Dictionary=post.arms[i]
+		var origin:=rect.position+Vector2(19,44+i*24)
+		var u:Vector2=arm.axis
+		var a:=u.orthogonal()
+		draw_line(origin-u*7,origin+u*4,dye,2,true)
+		draw_colored_polygon(PackedVector2Array([origin+u*9,origin+u-a*4,origin+u+a*4]),dye)
+		_text(origin+Vector2(18,5),arm.direction,14,dye)
+		_text(origin+Vector2(60,5),arm.place,15,UIStyle.INK)
+
+func _draw_logs(vp: Vector2) -> void:
+	var width:=minf(510,vp.x*0.5-228)
+	var bottom:=vp.y-14
+	for i in mini(2,game.logs.size()):
+		var entry:Dictionary=game.logs[game.logs.size()-1-i]
+		if Time.get_ticks_msec()-int(entry.get("time",0))>6500: continue
+		var font:=ThemeDB.fallback_font
+		var height:=font.get_multiline_string_size(entry.text,HORIZONTAL_ALIGNMENT_LEFT,width,13,2).y
+		bottom-=height+10
+		_panel(Rect2(12,bottom,width+16,height+8))
+		draw_multiline_string(font,Vector2(20,bottom+4+font.get_ascent(13)),entry.text,HORIZONTAL_ALIGNMENT_LEFT,width,13,2,entry.get("color",UIStyle.INK))
+
+func _draw_nearby(rect: Rect2) -> void:
+	var layer:int=game.world.layer
+	var pos:=MapPlaces.origin(game)/GameData.TILE
+	# 地图和迷雾纹理都是每格一像素，边界处移动取景框而不拉伸地图。
+	var span:=Vector2(48,36)
+	var start:=(pos-span*0.5).clamp(Vector2.ZERO,Vector2(TerrainLayers.size_for(layer))-span)
+	var region:=Rect2(start,span)
+	var scale_factor:=rect.size/span
+	draw_texture_rect_region(game.world.map_texture(layer),rect,region)
+	if layer==0: game.world.walls.draw_gate_marks(self,game.fog,rect,region)
+	draw_texture_rect_region(game.fog.overlay,rect,region)
+	var inner:=rect.grow(-4)
+	if layer==0:
+		for house in World.HOUSE_DATA:
+			var door:Vector2=house.pos+Vector2(0,40)
+			var point:Vector2=rect.position+(door/GameData.TILE-start)*scale_factor
+			if not inner.has_point(point): continue
+			if house.id in ["flower_cave","spring_cave"] and not game.fog.discovered(house.pos): continue
+			draw_rect(Rect2(point-Vector2.ONE*3,Vector2.ONE*6),AtlasMap.DARK)
+			draw_rect(Rect2(point-Vector2.ONE*2,Vector2.ONE*4),UIStyle.GOLD)
+	for portal in game.world.blocks.portals(layer):
+		var point:Vector2=rect.position+(portal.pos/GameData.TILE-start)*scale_factor
+		if inner.has_point(point):
+			draw_circle(point,4,AtlasMap.DARK)
+			draw_circle(point,3,Color("91d7f2"))
+	var player:=rect.position+(pos-start)*scale_factor
+	var target:=MapPlaces.next_target(game)
+	if target!=Vector2.ZERO:
+		var delta:=(target/GameData.TILE-pos)*scale_factor
+		var point:=player+delta
+		var safe:=rect.grow(-6)
+		if not safe.has_point(point):
+			var direction:=delta.normalized()
+			var side:=direction.orthogonal()
+			var origin:=player.clamp(safe.position,safe.end)
+			var limit:=1.0
+			for axis in 2:
+				if delta[axis]!=0:
+					var edge:=safe.end[axis] if delta[axis]>0 else safe.position[axis]
+					limit=minf(limit,(edge-origin[axis])/delta[axis])
+			point=origin+delta*limit
+			draw_colored_polygon(PackedVector2Array([point+direction*5,point-direction*4+side*4,point-direction*4-side*4]),AtlasMap.FLAG)
+		else:
+			draw_arc(point,4,0,TAU,16,AtlasMap.FLAG,2,true)
+		draw_line(player,point,Color(AtlasMap.FLAG,0.8),1.5,true)
+	draw_circle(player,5,AtlasMap.DARK)
+	draw_circle(player,3.5,Color.WHITE)
+	_text(rect.position+Vector2(0,125),"M 山志   ·   %s (%d, %d)"%["地表" if layer==0 else "地下%d层"%layer,int(pos.x),int(pos.y)],12,UIStyle.INK)
+
+func wolf_alert() -> bool:
+	var w:WolfTide=game.timeline.tide
+	return game.world.on_surface() and w.running() and (not w.actors.is_empty() or w.next_in()<=10)
 
 func waypoint_indicator() -> Dictionary:
 	var guide:Dictionary=game.waypoint_guidance()
 	if guide.is_empty(): return {}
 	var viewport_size:=get_viewport_rect().size
-	var safe:=Rect2(Vector2(40,190),viewport_size-Vector2(80,322))
+	var safe:=Rect2(Vector2(40,228),viewport_size-Vector2(80,376))
 	var transform:=get_viewport().get_canvas_transform()
 	var target:Vector2=transform*Vector2(guide.target)
 	var origin:Vector2=(transform*game.player.position).clamp(safe.position+Vector2.ONE,safe.end-Vector2.ONE)
@@ -129,20 +319,44 @@ func waypoint_indicator() -> Dictionary:
 	guide["offscreen"]=not safe.has_point(target)
 	return guide
 
+func waypoint_banner() -> Rect2:
+	return Rect2(get_viewport_rect().size.x*0.5-205,94 if game.meditating else 10,410,56)
+
+func _covers_readable_post(point:Vector2) -> bool:
+	if post_foot==SouthArt.NO_FOOT: return false
+	var transform:=get_viewport().get_canvas_transform()
+	var sign:=transform*Rect2(TerrainLayers.center(post_foot)-Vector2(39,91),Vector2(78,97))
+	var label:=Vector2(point.x-62,point.y+34).clamp(Vector2(8,160),get_viewport_rect().size-Vector2(132,106))
+	return sign.intersects(Rect2(point-Vector2(20,20),Vector2(40,40))) or sign.intersects(Rect2(label-Vector2(0,14),Vector2(124,18)))
+
 func _draw_waypoint() -> void:
 	var guide:=waypoint_indicator()
 	if guide.is_empty(): return
 	var vp:=get_viewport_rect().size
-	var banner:=Rect2(vp.x*0.5-205,94 if game.meditating else 43,410,56)
+	var banner:=waypoint_banner()
 	_panel(banner)
 	_text(banner.position+Vector2(12,21),"⚑ "+game.waypoint_name,15,UIStyle.GOLD,386,HORIZONTAL_ALIGNMENT_CENTER)
 	var detail:="已到达附近 · M 查看 / 取消"
-	if guide.indoors: detail="先到出口 · %s · %.0f 步 · E 离开"%[guide.direction,guide.steps]
+	if guide.indoor_label!="": detail=guide.indoor_label+(" · E 交互" if guide.arrived else " · %s · %.0f 步"%[guide.direction,guide.steps])
+	elif guide.indoors: detail="先到出口 · %s · %.0f 步 · E 离开"%[guide.direction,guide.steps]
 	elif guide.transition!="": detail="先到%s · %.0f 步 · E"%[guide.transition,guide.steps]
 	elif not guide.arrived: detail="%s · %.0f 步 · 沿道路前往 · M 取消"%[guide.direction,guide.steps]
 	_text(banner.position+Vector2(12,43),detail,12,UIStyle.INK,386,HORIZONTAL_ALIGNMENT_CENTER)
+	# 案桌和洞窟的交互点就在角色脸旁，到达后只保留上方按键提示。
+	if guide.arrived and guide.indoor_label!="": return
 	var point:Vector2=guide.screen
+	# 读牌时优先露出木牌箭头，方向仍在顶部和随行图上。保留画面内的实际目标。
+	if guide.offscreen and _covers_readable_post(point): return
 	var tint:=UIStyle.JADE if guide.arrived else UIStyle.GOLD
+	if not guide.offscreen and not guide.indoors and guide.transition=="":
+		# 防线在地面已有警戒圈，人物则用脚下两侧的金色短线，避免旗标遮脸。
+		if game.waypoint_name==WolfTide.FRONT and game.wolf_signs.visible: return
+		if game.waypoint_name.ends_with(" · 行踪") or game.waypoint_name.ends_with(" · 遗体"):
+			for side in [-1,1]:
+				var start:=point+Vector2(side*16,4)
+				draw_line(start,start+Vector2(side*12,0),Color("102325"),5,true)
+				draw_line(start,start+Vector2(side*12,0),tint,2,true)
+			return
 	draw_circle(point,19,Color(0.03,0.09,0.08,0.9))
 	if guide.offscreen:
 		var direction:Vector2=Vector2(guide.delta).normalized()
@@ -154,23 +368,4 @@ func _draw_waypoint() -> void:
 		draw_colored_polygon(PackedVector2Array([point+Vector2(0,-16),point+Vector2(12,-11),point+Vector2(0,-6)]),tint)
 	if guide.offscreen:
 		var label_pos:Vector2=Vector2(point.x-62,point.y+34).clamp(Vector2(8,160),vp-Vector2(132,106))
-		_text(label_pos,"出口" if guide.indoors else "%.0f 步"%guide.steps,12,tint,124,HORIZONTAL_ALIGNMENT_CENTER)
-
-func _draw_block() -> void:
-	if game.world.in_interior: return
-	var mouse:Vector2=game.get_global_mouse_position()
-	var block:Dictionary=game.world.aimed_block(game.player.position,mouse,640)
-	if game.player.position.distance_to(mouse)>640: return
-	if block.is_empty(): return
-	var transform:=get_viewport().get_canvas_transform()
-	var top:Vector2=transform*(Vector2(block.cell)*32)
-	var side:Vector2=Vector2.ONE*32*game.camera.zoom.x
-	draw_rect(Rect2(top,side),Color(UIStyle.GOLD,0.9),false,2)
-	var vp:=get_viewport_rect().size
-	var origin:Vector2=(top+Vector2(side.x+8,-16)).clamp(Vector2(12,196),vp-Vector2(224,155))
-	_panel(Rect2(origin,Vector2(224,79)))
-	_text(origin+Vector2(8,18),"%s · 高 %d"%[block.name,block.height],12,UIStyle.GOLD)
-	_text(origin+Vector2(8,36),"血量 %.0f / %.0f · %s"%[block.hp,block.max_hp,"左键 / 蛊术" if game.player.position.distance_to(block.pos)<=80 else "蛊术瞄准"],12,UIStyle.INK)
-	_bar(origin+Vector2(8,47),208,block.hp/block.max_hp,UIStyle.JADE)
-	var state:String=game.world.environment.label(block.cell,game.world.layer)
-	_text(origin+Vector2(8,67),state if state!="" else "瞄准落点开凿 · 近处 F 查看",11,UIStyle.DIM)
+		_text(label_pos,"出口" if guide.indoors and guide.indoor_label=="" else "%.0f 步"%guide.steps,12,tint,124,HORIZONTAL_ALIGNMENT_CENTER)
