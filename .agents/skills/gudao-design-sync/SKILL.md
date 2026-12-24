@@ -5,24 +5,24 @@ description: 对齐《蛊道修仙》的玩法设计文档与 Godot 实现，定
 
 # 蛊道设计与实现同步
 
-项目根目录是包含 `AGENTS.md` 和 `godot/` 的目录。设计文档放在根目录，运行代码放在 `godot/`。
+项目根目录是包含 `AGENTS.md` 和 `godot/` 的目录。玩法专题在 `docs/design/`，开发说明在 `docs/development/`，正式代码在 `godot/scripts/`，检查入口在 `godot/tests/`。
 
 ## 按问题选择依据
 
-先读取根 `README.md`、`godot/README.md`、`godot/CANON.md` 与相关代码，再按主题定位设计文档；使用标题或关键词搜索，避免每次读完所有长文档。活动文档范围与修订规则见 [文档维护说明](../../../文档维护说明.md)。
+先读取根 `README.md`、`godot/README.md`、`godot/CANON.md` 与相关代码，再按主题定位设计文档；使用标题或关键词搜索，避免每次读完所有长文档。活动文档范围与修订规则见 [文档维护说明](../../../docs/development/文档维护说明.md)。
 
 | 主题 | 设计文档 | 主要实现入口 |
 | --- | --- | --- |
 | 核心玩法、实时战斗、养成 | `核心设定对比.md`、`技术方案.md` | `Main.gd`、`Player.gd`、`Enemy.gd`、`GameData.gd` |
 | 蛊虫种类、转数、技能 | `蛊虫图鉴.md` | `GameData.GU` / `GU_ORDER`、`Main.cast_skill`、`CompendiumUI.gd` |
 | 饥饿、食性、断粮死亡 | `蛊虫饥饿度系统设计.md` | `HungerSystem.gd`、`FoodSystem.gd`、`GuManager.gd`、`GuVirtual.gd`、`Inventory.gd` |
-| 植物、动物、妖兽、宿主 | `植物系统设计.md`、`动物系统设计.md`、`妖兽系统设计.md` | 对应 `*System.gd`，以及 `Main.gd` 的宿主生成、催蛊、捕获与掉落 |
+| 植物、动物、妖兽、宿主 | `植物系统设计.md`、`动物系统设计.md`、`妖兽系统设计.md` | `WildlifeData.gd`、`WildlifeSystem.gd`、`World.gd`、`Main.gd` 的采集、捕获与掉落 |
 | 人体伤害 | `人体结构系统设计.md` | `BodyComponent.gd`、`Main.gd`、`BodyUI.gd` |
 | 移动人员、商队与强盗 | `人员活动系统设计.md` | `PopulationSystem.gd`、`WorldPerson.gd`、`Main.gd`、`VillageUI.gd` |
 | 地图、五域、世界维度 | `地图设计.md`、`世界维度系统设计.md` | `World.gd`、`GameData.gd`、`Main.gd`、`SouthernBorder*`、`ShangCity*` |
-| 元素与可破坏环境 | `元素碰撞反应.md`、`环境破坏系统设计.md` | `Main.gd`、`TerrainLayers`、`DestructionSystem`、`EnvironmentInteractions`；旧 `ElementSystem/DestructibleTerrain` 不等于正式入口 |
+| 元素与可破坏环境 | `元素碰撞反应.md`、`环境破坏系统设计.md` | `Main.gd`、`TerrainLayers`、`DestructionSystem`、`EnvironmentInteractions` |
 | 联机与部署 | `多人联机详细设计.md`、`服务器部署指南.md`、`技术方案.md` | 当前是未实现目标；未来修改先搜索真实网络调用及运行入口 |
-| 上手、进度与资源 | `快速上手指南.md`、`开发检查清单.md`、`godot/CREDITS.md`、`资源获取实操指南.md` | `godot/README.md`、实际文件与验证结果 |
+| 上手、进度与资源 | `快速上手指南.md`、`开发检查清单.md`、`docs/development/CREDITS.md`、`资源获取实操指南.md` | `godot/README.md`、实际文件与验证结果 |
 
 ## 区分事实与目标
 

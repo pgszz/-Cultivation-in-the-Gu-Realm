@@ -1,9 +1,10 @@
 # 验证记录
 
-以下按功能保存带日期的原始验证记录。旧人数、旧地图尺寸、旧开局和当次失败均属于历史快照，不能直接代表当前版本；当前规则见 [游戏指南](README.md)，执行方式见 [检查清单](../开发检查清单.md)。
+以下按功能保存带日期的原始验证记录。旧人数、旧地图尺寸、旧开局和当次失败均属于历史快照，不能直接代表当前版本；当前规则见 [游戏指南](README.md)，执行方式见 [检查清单](../docs/development/开发检查清单.md)。
 
 ## 记录索引
 
+- [工程分层与地表性能 · 2026-12-24](#工程分层与地表性能--2026-12-24)
 - [白骨山枯松径与南行指路 · 2026-12-14](#白骨山枯松径与南行指路--2026-12-14)
 - [蛊虫居处与快捷位保存 · 2026-12-14](#蛊虫居处与快捷位保存--2026-12-14)
 - [黄龙江沙洲与山志地标 · 2026-12-14](#黄龙江沙洲与山志地标--2026-12-14)
@@ -74,6 +75,34 @@
 - [角色选择、独立存档与永久死亡 — 2026-11-18](#角色选择独立存档与永久死亡--2026-11-18)
 - [十三种用途蛊与二十九蛊整合 — 2026-11-18](#十三种用途蛊与二十九蛊整合--2026-11-18)
 - [六十蛊扩充与三十一种原创蛊 — 2026-11-19](#六十蛊扩充与三十一种原创蛊--2026-11-19)
+
+## 工程分层与地表性能 · 2026-12-24
+
+基线 `bd1f80aa`。Windows x64，i5-12490F、GTX 1050 Ti，Godot 4.3 stable，GL Compatibility，1280×720 窗口、完整画质、VSync 1、max_fps 0。每场预热 3 秒，再采样约 5 秒。门槛为平均至少 55 FPS 且 P95 不超过 22 ms。[逐场读数、测试计数与构建摘要](../docs/validation/cleanup-20261224.json)保留基线、优化后及最终复测三组结果。
+
+| 同机采样 | 基线 | 优化后 | 最终复测 |
+| --- | ---: | ---: | ---: |
+| 开局平均 FPS | 53.97 | 60.02 | 60.01 |
+| 开局 P95（ms） | 17.84 | 17.50 | 17.66 |
+| 开局采样期最长帧（ms） | 541.46 | 27.82 | 18.90 |
+| 开局预热期最长帧（ms） | 3315.14 | 1484.17 | 1528.25 |
+| 达标场景 | 7/8 | 8/8 | 8/8 |
+| 5000 次移动碰撞合计（ms） | 89.13 | 26.77 | 35.22 |
+| 5000 次弹道遮挡合计（ms） | 161.70 | 24.60 | 36.56 |
+| 25 次附近修缮查询合计（ms） | 328.96 | 2.21 | 5.12 |
+
+`101122-1037fe` 使用原版工程，规则 1449 项通过，开局平均帧率低于门槛。`101435-68e9db` 仅加入固定路线计时。三轮查询的命中数均为 2880、2460、30，初始小地图像素校验值均为 4281773869。新增的 [worldquerytest](tests/WorldQueryTests.gd) 另对照完整扫描，检查半径和边界、相切物件、顺序、屋内、破墙与恢复，并将变化后的地图与完整重绘逐像素比较。计时有波动，专项按结果一致性判定。
+
+| 批次 | 检查范围与结果 |
+| --- | --- |
+| 101709-c30d1d、101957-4ce0d6 | 继承测试场景时，生态与菜单退出发现两个 CanvasItem 泄漏。将掉落与狼迹节点的创建移入 `_ready` 后消失。开局仍仅 54.26 FPS |
+| 102327-b44a3d、102526-3abb80 | 临时计时发现首帧为远处人员合成图集。改为入树前按视野显示。修正空广场样本误要求有物件，以及静态截图函数误调用实例断言导致的导入失败 |
+| 102712-9fcd1f | 导入、地表查询 4763、渲染 21、人口 287、地形 128、探索 150、生态 336、规则 1449、角色 143 项通过，重启后角色累计 148 项。菜单与山寨截图通过。生态专项初次建图后重复烘焙小地图耗时 19–35 ms，101709 批次同段为 941–977 ms |
+| 103514-181cc9 | 再移除九个运行文件中的无调用函数后，最终脚本通过导入、地表查询 4763、供养保存 63、规则 1449、人物外观 1253、山志 479、背包元石 50、蛊虫居处 31 项。八场 P95 为 17.48–18.21 ms |
+| 104035-b12261 | 960×540 窗口导入与布局 151 项通过，截图检查要求生成新的 PNG。查看两档菜单、山寨及小窗口背包 |
+| 103341-2f17fe | Win64 源清单 `27f585bc` 的 512 个文件与最终运行工程逐一核对。包内 648 个条目，不含测试和文档。ZIP 解压后用独立角色和外部输入脚本检查首启 17 项、重启 8 项，覆盖行走、背包、地图和恢复角色。复核交付件哈希与恢复截图 |
+
+行为专项计数包含部分截图断言，各轮存在重复覆盖。所有游戏检查均使用隔离目录。预热最长帧包含进入场景时的停顿，与整个启动时长分开计量。首次载入仍有可感知的停顿。短时窗口采样和脚本输入未覆盖长时间战斗、其他硬件及平台。
 
 ## 白骨山枯松径与南行指路 · 2026-12-14
 
@@ -196,7 +225,7 @@ Windows、Godot 4.3、GL Compatibility、GTX 1050 Ti。下列批次使用隔离�
 
 ## 青茅历与守寨双榜 · 2026-12-14
 
-Godot 4.3 stable，Windows，GL Compatibility，GeForce GTX 1050 Ti。以下为独立工程与隔离角色目录的窗口输入测试，路径均位于本机 .test-runs/20261214- 对应编号。见[窗口截图](screenshots/README.md#青茅历与守寨双榜--2026-12-14)。
+Godot 4.3 stable，Windows，GL Compatibility，GeForce GTX 1050 Ti。以下为独立工程与隔离角色目录的窗口输入测试，路径均位于本机 .test-runs/20261214- 对应编号。见[窗口截图](../docs/screenshots/README.md#青茅历与守寨双榜--2026-12-14)。
 
 | 编号 | 分辨率与结论 |
 | --- | --- |
@@ -231,7 +260,7 @@ Godot 4.3 stable、GL Compatibility、GeForce GTX 1050 Ti。运行器使用隔�
 | `140643-d9ed3c` · 1280×720 | 导入、纪事 115、原著规则 1334、界面 151、地图 315 通过。原著规则输出三条预期的饥饿死亡警告 |
 | `141221-391e95` · 960×540 | 导入、纪事 115、角色 117、重启累计 122、人员 197、生态 198、交易 114 通过。两组最终快照各 170 份 GDScript 与工作区逐字节一致，预警和人物栏在两种窗口分辨率下均可同时看清 |
 
-`journeytest` 用窗口输入打开战报，标记防线和巡卫，验证有无玩家参战、伤员包扎返岗、两人撤离时寨民改道、地穴期间毒伤猎获仍留在地表、读档保留伤势且不补刷过去的狼。冰爆后检查受困者原地停留、拒绝交谈、交易和普通伤害。旁观与改道两线均保留自由探索。见[窗口截图](screenshots/README.md#东南山口与冰隙--2026-12-14)。
+`journeytest` 用窗口输入打开战报，标记防线和巡卫，验证有无玩家参战、伤员包扎返岗、两人撤离时寨民改道、地穴期间毒伤猎获仍留在地表、读档保留伤势且不补刷过去的狼。冰爆后检查受困者原地停留、拒绝交谈、交易和普通伤害。旁观与改道两线均保留自由探索。见[窗口截图](../docs/screenshots/README.md#东南山口与冰隙--2026-12-14)。
 
 另在隔离副本 `135052-5e7714` 同步脚本后，以无头探针分步模拟近身扑咬、闪避和命中。以 1/60 秒步长推进三次交战，旁观时巡卫击退八匹狼，剩余气血 90 和 40，读档保留战果。共 8 项检查通过，包含合成狼嚎的采样率和时长。未人工听音或测量渲染帧率。
 
@@ -246,7 +275,7 @@ Godot 4.3 stable、GL Compatibility、GeForce GTX 1050 Ti。运行器使用隔�
 | `125706-53419b` · 960×540 | 纪事 79、原著规则 1334 通过。标题页初始快照缺第一条纪事，导致角色专项 9 条失败。在场景初始化时写入首条纪事，随后接入木魅与血幕绘制 |
 | `130129-564fd0` · 1280×720 | 导入通过。纪事 82、角色 102、角色重启后累计 107、界面 151、关键人物 68、人口 197、社交 80，均无失败、脚本错误或引擎错误。对比 168 份 GDScript 与工作区一致 |
 
-[窗口截图](screenshots/README.md#青茅纪事与冰爆--2026-12-14)覆盖木魅、血幕、冰场、改道、阅读和回放。纪事测试用独立凡人角色，按四分之一秒分步推进地表人物与纪事时间，用窗口输入打开 L、选篇、标人和现场按 E 介入。检查无人介入、夺先与示警、疏散、南麓改道、提前死亡、存档失败撤销、晚取酒虫、冰场读档与室内隔离。检查数包含截图保存。测试定点移动，未用桌面手动步行整条路线。原著规则大套件取自前一快照，最终快照复验了上表列出的相关专项。
+[窗口截图](../docs/screenshots/README.md#青茅纪事与冰爆--2026-12-14)覆盖木魅、血幕、冰场、改道、阅读和回放。纪事测试用独立凡人角色，按四分之一秒分步推进地表人物与纪事时间，用窗口输入打开 L、选篇、标人和现场按 E 介入。检查无人介入、夺先与示警、疏散、南麓改道、提前死亡、存档失败撤销、晚取酒虫、冰场读档与室内隔离。检查数包含截图保存。测试定点移动，未用桌面手动步行整条路线。原著规则大套件取自前一快照，最终快照复验了上表列出的相关专项。
 
 ## 青茅行迹与存档交易回归 · 2026-12-14
 
@@ -263,11 +292,11 @@ Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti。通过 `tools/chec
 | `122616-76ef60` | 960×540 的 guupgradetest 75、journeytest 41、uilayouttest 151、adventuretest 150 通过。同帧催蛊读取窗口最近收到的坐标，护持检查实际投递移动和数字键 2，覆盖 0.65、1.75 和 1.0 倍缩放 |
 | `122835-3a3040` | 1280×720 重新导入，guupgradetest 75、canontest 1334 通过。结束后按文件散列核对，当前工程脚本与此副本一致 |
 
-[行迹窗口截图](screenshots/README.md#青茅行迹--2026-12-14)已核对初始页与结尾的可读性。行迹专项从凡人创建开始，定点移动并手动推进仪式、炼化与温养时间，实际触发开窍、首次炼化、酒虫、三处地表和两层地下踏查、冲关与留卷。诊断时复现了东麓竹坳交谈抢占 E，现对已标记且未踏查的地点优先处理。还覆盖塌方存档、缺酒时的营地标记、两次故意写入失败、未达条件拒绝、旧档缺字段和重载防重领。未逐步步行整条路线。
+[行迹窗口截图](../docs/screenshots/README.md#青茅行迹--2026-12-14)已核对初始页与结尾的可读性。行迹专项从凡人创建开始，定点移动并手动推进仪式、炼化与温养时间，实际触发开窍、首次炼化、酒虫、三处地表和两层地下踏查、冲关与留卷。诊断时复现了东麓竹坳交谈抢占 E，现对已标记且未踏查的地点优先处理。还覆盖塌方存档、缺酒时的营地标记、两次故意写入失败、未达条件拒绝、旧档缺字段和重载防重领。未逐步步行整条路线。
 
 ## NPC 伤势与包扎 · 2026-12-14
 
-Windows，Godot 4.3 stable，GL Compatibility，GTX 1050 Ti。以下为隔离工程和存档的窗口自测，使用程序投递的鼠标事件，已检查[实机截图](screenshots/README.md#npc-伤势与包扎--2026-12-14)，未做长时间手动试玩。
+Windows，Godot 4.3 stable，GL Compatibility，GTX 1050 Ti。以下为隔离工程和存档的窗口自测，使用程序投递的鼠标事件，已检查[实机截图](../docs/screenshots/README.md#npc-伤势与包扎--2026-12-14)，未做长时间手动试玩。
 
 | 隔离批次 | 通过项目与断言数 |
 | --- | --- |
@@ -279,7 +308,7 @@ Windows，Godot 4.3 stable，GL Compatibility，GTX 1050 Ti。以下为隔离工
 
 ## 人物击飞与碰撞 · 2026-12-14
 
-Godot 4.3 stable，Windows GL Compatibility，GTX 1050 Ti，1280×720。隔离工程和角色目录运行。[击飞专项](scripts/ActorImpactTests.gd)接入 `arttest`，涵盖两侧碰撞、击碎家具、树木倒伏、护盾和无敌、玩家中弹、旁人受推、单次产料、薄墙大步长、暂停、离室和读档。[窗口演示](screenshots/README.md#人物击飞与碰撞--2026-12-14)来自固定步长采样。检查数含存图断言。未进行长时间人工试玩。
+Godot 4.3 stable，Windows GL Compatibility，GTX 1050 Ti，1280×720。隔离工程和角色目录运行。[击飞专项](tests/ActorImpactTests.gd)接入 `arttest`，涵盖两侧碰撞、击碎家具、树木倒伏、护盾和无敌、玩家中弹、旁人受推、单次产料、薄墙大步长、暂停、离室和读档。[窗口演示](../docs/screenshots/README.md#人物击飞与碰撞--2026-12-14)来自固定步长采样。检查数含存图断言。未进行长时间人工试玩。
 
 - `20261214-120531-17d8ef` 和 `20261214-120622-36582c` 导入失败。分别补全碰撞点的 Vector2 类型，并将委托回滚中 Godot 4.3 缺少的 Dictionary.assign 换为 clear 和 merge。
 - `20261214-120730-8b2753` 导入、`populationtest` 197 项、`shangtest` 87 项、`wildlifeanimtest` 125 项通过。
@@ -291,11 +320,11 @@ Godot 4.3 stable，Windows GL Compatibility，GTX 1050 Ti，1280×720。隔离�
 
 Godot 4.3 stable、Windows GL Compatibility、GTX 1050 Ti，1280×720。隔离快照 `20261214-115545-ce58fc` 通过导入、`guvfxtest` 835 项、`librarytest` 66883 项、`arttest` 901 项、`controltest` 73 项、`customizetest` 85 项、重启复测 96 项和 `utilitygutest` 535 项。各专项均为 `failures=[]`，最终日志无渲染错误。后续将人员命中夹具改用显式世界坐标，以免其他窗口移动鼠标影响命中。隔离快照 `20261214-115721-812473` 复测 `utilitygutest` 535 项和 `controltest` 73 项通过。
 
-核对默认角色新增 24 格、起步和收步、三种巡卫的六式招序、断连复位和九组不同的催动姿势序列。普通和低画质分别催动 23 种投射蛊，检查发射数量、轨迹长度、命中位置和过期移除，另检查穿透命中与地面特效分离。中间快照出现过多边形绘制错误和鼠标焦点干扰，最终复测未再出现。[窗口演示](screenshots/README.md#六式连招与蛊术弹道--2026-12-14)按固定步长录制，含额外的录制帧检查。未逐个手动游玩所有外观和蛊术组合。
+核对默认角色新增 24 格、起步和收步、三种巡卫的六式招序、断连复位和九组不同的催动姿势序列。普通和低画质分别催动 23 种投射蛊，检查发射数量、轨迹长度、命中位置和过期移除，另检查穿透命中与地面特效分离。中间快照出现过多边形绘制错误和鼠标焦点干扰，最终复测未再出现。[窗口演示](../docs/screenshots/README.md#六式连招与蛊术弹道--2026-12-14)按固定步长录制，含额外的录制帧检查。未逐个手动游玩所有外观和蛊术组合。
 
 ## 气血与建筑耐久名牌 · 2026-12-14
 
-Godot 4.3，Windows GL Compatibility。`Main` 在迷雾下接入 [WorldVitals](scripts/WorldVitals.gd)，[VitalBar](scripts/VitalBar.gd) 为名牌、头像卡和目标栏绘制气血及耐久。[两种分辨率截图](screenshots/README.md#气血与建筑耐久名牌--2026-12-14)使用隔离夹具。未改伤害结算或存档字段。
+Godot 4.3，Windows GL Compatibility。`Main` 在迷雾下接入 [WorldVitals](scripts/ui/WorldVitals.gd)，[VitalBar](scripts/ui/VitalBar.gd) 为名牌、头像卡和目标栏绘制气血及耐久。[两种分辨率截图](../docs/screenshots/README.md#气血与建筑耐久名牌--2026-12-14)使用隔离夹具。未改伤害结算或存档字段。
 
 - `20261214-115236-72fed9`，1280×720。导入、`inspecttest` 114 项、`populationtest` 197 项、`wildlifetest` 198 项、`shangtest` 87 项均通过，`vitals` 和 `vitalswide` 截图保存成功。人员和生态专项检查模拟行为，商区专项含截图保存断言。
 - `20261214-115637-eeae46`，960×540。导入和 `inspecttest` 118 项通过。新增四项在 65% 和 175% 镜头下投递窗口鼠标移动与离窗通知，检查健康住民命中、气血不变及退出悬停。复看 `vitals` 的三档血量、分段破口与目标栏。
@@ -309,11 +338,11 @@ Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti，1280×720。通过
 - `20261214-112805-42b203` 使用 `20261214-112355-bc0ac3` 的源码副本复测，导入和 `arttest` 188 项通过。含保存截图断言。覆盖连片浅坑、地下分层、树竹受力和焦痕、视野卸载与恢复、普攻击板、弹道击板与家具遮挡、室内墙局部通行和连续开口、读档、占位与材料扣除。查看了窗口截图和四格演示动图 `materials.gif`，按固定模拟时间采样后裁切拼接，未做桌面人工试玩。
 - 前两组综合回归的东墙腾跃用例都读到了角色左侧的窗口鼠标坐标，导致体力读档断言也失败。改为复用 `Main.cast_skill` 采集的世界坐标，测试给定目标点，保留原碰撞与资源断言。`20261214-113202-fd326d` 通过导入、`canontest` 1334 项（含 `GUEXPANSIONTEST` 108 项）和 `arttest` 188 项。两组均为 `failures=[]`，无脚本和引擎错误，预期的饥饿死亡警告保留。
 
-早期 `20261214-111124-b6beaa` 发现断板多边形交叉、JSON 方向值类型和测试连击状态互相影响，已修复。该次人体点选接口也报错。`20261214-112355-bc0ac3` 窗口在采样过程中停滞，手动结束了该隔离进程。`20261214-112700-76b778` 复制到人物动作调用和定义正在变动的中间版本，导入失败。以上失败均未计入通过项。玩法参数见[环境破坏](../环境破坏系统设计.md#地面室内与树木)。
+早期 `20261214-111124-b6beaa` 发现断板多边形交叉、JSON 方向值类型和测试连击状态互相影响，已修复。该次人体点选接口也报错。`20261214-112355-bc0ac3` 窗口在采样过程中停滞，手动结束了该隔离进程。`20261214-112700-76b778` 复制到人物动作调用和定义正在变动的中间版本，导入失败。以上失败均未计入通过项。玩法参数见[环境破坏](../docs/design/环境破坏系统设计.md#地面室内与树木)。
 
 ## 伤痕、破衣与出血 · 2026-12-14
 
-Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti，使用隔离工程和存档。已检查[受伤、治疗与恢复画面](screenshots/README.md#身体检查与伤势定位--2026-12-14)。
+Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti，使用隔离工程和存档。已检查[受伤、治疗与恢复画面](../docs/screenshots/README.md#身体检查与伤势定位--2026-12-14)。
 
 - 初次窗口测试增加胸腹伤后，原来的已选部位进入伤处轮巡。改从完好部位验证首次定位，并在绘制完成后检查动画。导入时还发现部分外观与状态脚本的类型推断问题，后续隔离导入通过。
 - `20261214-114455-1df45c` 在 1280×720 通过 `uilayouttest` 148 项、`arttest` 901 项、`bodygutest` 469 项、`canontest` 1334 项。外观含重启累计 96 项，角色存档含重启累计 94 项。
@@ -322,7 +351,7 @@ Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti，使用隔离工程
 
 ## 身体检查与伤势定位 · 2026-12-14
 
-在 Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti 上使用隔离工程和角色存档。查看了[健康和受伤实机图](screenshots/README.md#身体检查与伤势定位--2026-12-14)及肉身蛊长说明的窗口截图。
+在 Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti 上使用隔离工程和角色存档。查看了[健康和受伤实机图](../docs/screenshots/README.md#身体检查与伤势定位--2026-12-14)及肉身蛊长说明的窗口截图。
 
 - 初次导入发现包扎条件和室内地板磨损变量需要明确类型。另一次窗口试跑在选角后未完成，未计入通过。`20261214-111443-45fb34` 暴露出纹理透明度接口不可用，改为从原画透明通道创建点击掩码。
 - `20261214-111611-865b60`（960×540）和 `20261214-111659-c8a5df`（1280×720）均通过导入、`uilayouttest` 139 项，每组含 22 项截图保存断言。覆盖 15 个人像落点和 15 个部位按钮、左右朝向、选中出血伤口、单处包扎扣除绷带、颈部急救按 H 止血、毁损不能恢复和无绷带禁用。
@@ -330,7 +359,7 @@ Windows、Godot 4.3 stable、GL Compatibility、GTX 1050 Ti，使用隔离工程
 
 ## 首页与界面交互 · 2026-12-14
 
-在 Windows 上使用 Godot 4.3 stable、GL Compatibility、GTX 1050 Ti 和隔离存档。窗口专项通过键鼠事件操作控件，核对[首页截图](screenshots/README.md#游戏首页与角色选择--2026-12-14)、菜单边界、焦点和关闭后的游戏状态。未穷举所有显示器尺寸和存档组合。
+在 Windows 上使用 Godot 4.3 stable、GL Compatibility、GTX 1050 Ti 和隔离存档。窗口专项通过键鼠事件操作控件，核对[首页截图](../docs/screenshots/README.md#游戏首页与角色选择--2026-12-14)、菜单边界、焦点和关闭后的游戏状态。未穷举所有显示器尺寸和存档组合。
 
 - 初次检查复现点击图鉴关闭后仍暂停。`20261214-102628-9c9888` 另发现普通修行录尺寸超出原上限，`canontest` 在 150 秒超时。精简模式的状态标签断言失败，角色工坊刷新后出现滚动目标已移除的引擎错误。
 - 修正后 `20261214-103848-c8f90c` 通过 `statustest` 76、`customizetest` 85（重启累计 96）、`charactertest` 89（重启累计 94）和 `controltest` 73。`20261214-104438-b5f041` 延长超时后 `canontest` 1334 通过。
@@ -346,23 +375,23 @@ Godot 4.3 stable、GL Compatibility、GTX 1050 Ti，1280×720 窗口。通过 `t
 - `20261214-102828-f602db` 导入、`arttest` 97、`adventuretest` 150、`shangtest` 87。商家城实际弹道打开赌石坊左墙，服务仍可用，整栋倒塌后关停，读档后可重建。
 - `20261214-102450-7213b3` 村寨 437、移动人员 197 通过。该快照在最后的余火约束与动画取景调整之前。综合回归曾报告面板尺寸与腾跃方向和体力两项连带失败，腾跃日志记录到鼠标指向左下。后续独立窗口复测以上失败均未复现。更早的 `20261214-101712-c3a71e` 复制到图鉴信号与主界面尚未同步的中间版本，出现初始化错误，未计作通过。
 
-已打开检查房屋裂纹、破口、F 面板和坍塌帧。`house-damage.gif` 取自最后一次 `arttest` 的视口截图，局部坍塌和整栋倒塌分别按固定模拟时间取样，裁切后串联并延长阶段停留，未进行桌面人工试玩。规则见[环境破坏](../环境破坏系统设计.md#检查拆解与修缮)。
+已打开检查房屋裂纹、破口、F 面板和坍塌帧。`house-damage.gif` 取自最后一次 `arttest` 的视口截图，局部坍塌和整栋倒塌分别按固定模拟时间取样，裁切后串联并延长阶段停留，未进行桌面人工试玩。规则见[环境破坏](../docs/design/环境破坏系统设计.md#检查拆解与修缮)。
 
 ## NPC 分层外观与动作 · 2026-12-14
 
 **衣装、头部与饰物扩充**　Godot 4.3 stable，Windows GL Compatibility，GTX 1050 Ti，1280×720 隔离窗口。快照 `20261214-114611-0fb4aa` 通过导入、`librarytest` 66882 项、`appearancetest` 483 项、`inspecttest` 114 项和 `populationtest` 197 项。扩宽近景图取景后，`20261214-114851-d4ecbb` 再次通过导入和 `librarytest` 66882 项。各专项均为 `failures=[]`，日志无引擎或脚本错误。
 
-27 名移动人员的可见搭配各不相同，覆盖 12 组面貌、10 套衣装、20 件头饰和 13 件腰饰。检查 1008 种头部与佩戴方向组合、2880 个面貌与领口组合、60480 个画格的头部边界，以及新衣分格、旧编号和新部件的存读。初次导入有类型推断错误，试拼中有发扣悬空、金蓑领口空隙和侧脸高度问题，修正后复测通过。已查看[合影、步态、头饰与近景](screenshots/README.md#npc-分层外观与动作--2026-12-14)，未逐人手动游玩。
+27 名移动人员的可见搭配各不相同，覆盖 12 组面貌、10 套衣装、20 件头饰和 13 件腰饰。检查 1008 种头部与佩戴方向组合、2880 个面貌与领口组合、60480 个画格的头部边界，以及新衣分格、旧编号和新部件的存读。初次导入有类型推断错误，试拼中有发扣悬空、金蓑领口空隙和侧脸高度问题，修正后复测通过。已查看[合影、步态、头饰与近景](../docs/screenshots/README.md#npc-分层外观与动作--2026-12-14)，未逐人手动游玩。
 
 **头肩与头饰复测**　Godot 4.3 stable、Windows GL Compatibility、GTX 1050 Ti，1280×720。隔离快照 `20261214-110826-8dc4e0` 通过导入、`librarytest` 17572 项、`appearancetest` 483 项、`inspecttest` 114 项和 `socialtest` 77 项，均为 `failures=[]`，日志无错误。此前两份中间快照分别遇到地图物件字段缺失和人体界面变量类型解析错误，未计入通过。
 
-逐像素检查 6 组面貌 × 15 种佩戴状态 × 4 个朝向，核对头饰与头发接触、正侧面眼部和左右镜像。7 套衣装共 1008 个面貌与领口组合检查颈部连续性，另测站立和迈步的侧身肩线。将头部可见像素边界按实际朝向和倒地旋转放入 15120 个画格，检查是否裁切。腰饰与头部定位独立。人工复核 [合影、头肩特写和动作图](screenshots/README.md#npc-分层外观与动作--2026-12-14) 及人物查看截图，未逐一手动游玩所有组合。
+逐像素检查 6 组面貌 × 15 种佩戴状态 × 4 个朝向，核对头饰与头发接触、正侧面眼部和左右镜像。7 套衣装共 1008 个面貌与领口组合检查颈部连续性，另测站立和迈步的侧身肩线。将头部可见像素边界按实际朝向和倒地旋转放入 15120 个画格，检查是否裁切。腰饰与头部定位独立。人工复核 [合影、头肩特写和动作图](../docs/screenshots/README.md#npc-分层外观与动作--2026-12-14) 及人物查看截图，未逐一手动游玩所有组合。
 
 **初版外观与动作验证**
 
 Godot 4.3 stable，Windows GL Compatibility，GTX 1050 Ti。通过 `tools/check_game.py` 分批隔离导入和窗口运行。1280×720 和 960×540 的 `librarytest` 各 349 项、`appearancetest` 各 483 项、`inspecttest` 各 114 项，复测均为 `failures=[]`。另在 1280×720 通过 `populationtest` 197、`socialtest` 77、`arttest` 78、`guvfxtest` 135、`canonpeopletest` 68，玩家 `customizetest` 85 项及重启累计 96 项。各批次结果分别核对窗口和日志，未使用玩家存档。
 
-27 名普通移动人员得到 27 个不同的可见配方，实际覆盖全部 6 组面貌、7 套衣装、14 件头饰和 7 件腰饰。逐一检查 24 格、旧档和非法编号回退、冷解码、原著身份、三种巡卫起手及 120 种蛊的表现映射。兰裙专查左右肩、颈部连续与宽袖侧面遮挡，另人工查看 [原尺寸拼装、合影和动作](screenshots/README.md#npc-分层外观与动作--2026-12-14)。该专项不证明 NPC 已有完整持蛊战斗。
+27 名普通移动人员得到 27 个不同的可见配方，实际覆盖全部 6 组面貌、7 套衣装、14 件头饰和 7 件腰饰。逐一检查 24 格、旧档和非法编号回退、冷解码、原著身份、三种巡卫起手及 120 种蛊的表现映射。兰裙专查左右肩、颈部连续与宽袖侧面遮挡，另人工查看 [原尺寸拼装、合影和动作](../docs/screenshots/README.md#npc-分层外观与动作--2026-12-14)。该专项不证明 NPC 已有完整持蛊战斗。
 
 初测曾遇到工程快照中的建筑脚本不同步、角色列表延迟滚动指向已移除控件、960×540 查看测试读取桌面光标。重新取完整快照，滚动时再查找选中控件。查看专项直接核对点击事件产生的出手角度和实际伤害，去掉手动补发的第二击。最后两次查看回归分别为 `20261214-103327-963845` 和 `20261214-103431-3614e0`。
 
@@ -431,7 +460,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 基线隔离运行 `20261120-141450-552ee7` 复现开局问题：五次 FPS 为 15 / 31 / 30 / 33 / 32，绘制约 745 次，节点 11,458。诊断记录中地物容器有 9,299 个子节点；逐项关闭绘制/更新后，树石的全图常驻节点与山体每帧绘图是主要开销。基线日志中的旧 `PASS perftest` 只表示测试执行成功，不作为性能通过。该副本在基线结束后曾修改为诊断入口，原始采样日志单独保留。
 
-本轮实现树石视觉按镜头加载、保留全图碰撞/耐久，山体与洞层 GPU 图像缓存及局部失效，邻近地面分帧预加载；同时跳过不可见动物的外观重绘/姿态上传和未变化家具的重绘。没有减小地图、删减人口/生灵或停止视野外的活动模拟。缓存结构和上限见 [技术方案](../技术方案.md#地图与性能边界)。
+本轮实现树石视觉按镜头加载、保留全图碰撞/耐久，山体与洞层 GPU 图像缓存及局部失效，邻近地面分帧预加载；同时跳过不可见动物的外观重绘/姿态上传和未变化家具的重绘。没有减小地图、删减人口/生灵或停止视野外的活动模拟。缓存结构和上限见 [技术方案](../docs/development/技术方案.md#地图与性能边界)。
 
 最终 1280×720 快照 `20261120-150111-9db2d6`，Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 560.94，垂直同步开启、Engine.max_fps=0、完整画质。各场景预热 3 秒后用实际墙钟帧间隔测量至少 5 秒；目标 60 FPS，窗口容差为平均 ≥55 FPS 且 P95 ≤22 ms。程序保持正常 AI/自动保存，测试期间不自动降低画质。
 
@@ -453,7 +482,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 运行器现在同时保存 `execution_passed` 与 `budget_passed`，没有完整 `PERF_SUMMARY`、任一场景缺失、均帧率/P95 不达标或低画质都会失败；Python 的 3 项门槛测试包含用户提供的 17/29/29/29/27 FPS 旧输出，确认不会误报性能通过。
 
-渲染专项检查真实纹理在山体/洞层损坏后变化、静止复用、跨块局部失效、缓存淘汰、预加载中途破坏、离屏破坏、保存/加载后废墟和唯一掉落。最终 1280 快照导入、CANONTEST 1311、MAPTEST 292、RENDERTEST 21 均通过；固定相同源码的 960×540 快照 `20261120-151409-40e536` 导入与 RENDERTEST 21 通过，两种尺寸截图均已打开检查，无脚本错误。最终各项结果、命令、源码指纹及截图见 [性能报告](../docs/validation/performance-20261120-results.json)；[基线日志](../docs/validation/performance-20261120-before.txt)、[开局日志](../docs/validation/performance-20261120-perftest.txt)、[八场景日志](../docs/validation/performance-20261120-perfscenes.txt)、[窗口截图](screenshots/README.md#性能优化后的地图--2026-11-20)。导入与各轮回归在报告中逐项记录，不将不同快照的检查合并成一次全量验收。
+渲染专项检查真实纹理在山体/洞层损坏后变化、静止复用、跨块局部失效、缓存淘汰、预加载中途破坏、离屏破坏、保存/加载后废墟和唯一掉落。最终 1280 快照导入、CANONTEST 1311、MAPTEST 292、RENDERTEST 21 均通过；固定相同源码的 960×540 快照 `20261120-151409-40e536` 导入与 RENDERTEST 21 通过，两种尺寸截图均已打开检查，无脚本错误。最终各项结果、命令、源码指纹及截图见 [性能报告](../docs/validation/performance-20261120-results.json)；[基线日志](../docs/validation/performance-20261120-before.txt)、[开局日志](../docs/validation/performance-20261120-perftest.txt)、[八场景日志](../docs/validation/performance-20261120-perfscenes.txt)、[窗口截图](../docs/screenshots/README.md#性能优化后的地图--2026-11-20)。导入与各轮回归在报告中逐项记录，不将不同快照的检查合并成一次全量验收。
 
 中间轮次：`20261120-141949-94a47b` 首次缓存改动后旧采样达到 56/60/60/60 FPS；`20261120-142251-56b07c` 性能测量脚本因 Godot 4.3 不支持的 API 与未显式标注 bool 类型解析失败，修正后重跑；`20261120-142356-9ebc55` 七个短时场景为 56.65–60 FPS；加入预加载的 `20261120-144021-37da53` 八场景约 60 FPS。行为轮次 `20261120-142650-594022` 的 RENDERTEST 19、MAPTEST 292、TERRAINTEST 128、ARTTEST 59、POPULATIONTEST 197、WILDLIFEANIMTEST 124、ADVENTURETEST 102 均 failures=[]；该轮在最后预加载调整前，最终另复跑地图、渲染与主规则，结果见报告。
 
@@ -478,7 +507,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 ## 商家城与八种地面 · 2026-11-19
 
-商家城的缩尺商区、演武、赌石、补给、客栈、订单和可破坏建筑已接入主循环。新增八张原创地面分别用于青石街、黄土路、庭院、演武坪、草甸、竹林、湿苔与溪岸碎石；世界材料按区域铺设，黄土强度区分道路与零散土斑，边缘和角部羽化。具体入口、数值与原著改编范围见 [商家城与演武赌石](../商家城与演武赌石.md)。
+商家城的缩尺商区、演武、赌石、补给、客栈、订单和可破坏建筑已接入主循环。新增八张原创地面分别用于青石街、黄土路、庭院、演武坪、草甸、竹林、湿苔与溪岸碎石；世界材料按区域铺设，黄土强度区分道路与零散土斑，边缘和角部羽化。具体入口、数值与原著改编范围见 [商家城与演武赌石](../docs/design/商家城与演武赌石.md)。
 
 | 隔离快照 | 范围与实际结果 |
 | --- | --- |
@@ -497,11 +526,11 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 全部运行由 `tools/check_game.py` 隔离工程与 `user://`。环境为 Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 驱动 560.94。此处是程序投递真实窗口输入与截图检查，未执行长时人工试玩或性能测量。收尾的 19 个相关脚本与最终 1280 快照一致；较早规则和地形结果按各自快照记录，不外推为最终完整回归。
 
-证据：[命令、各轮日志及脚本摘要](../docs/validation/shang-results.json)、[最终商区](../docs/validation/shang-20261119-174120-e3ae99-shangtest.txt)、[最终地图](../docs/validation/shang-20261119-174120-e3ae99-maptest.txt)、[小窗口商区](../docs/validation/shang-20261119-174445-bca056-shangtest.txt)、[截图与动图](screenshots/README.md#商家城与八种地面--2026-11-19)、[素材与完整提示词](assets/shang_city/SOURCE.json)、[文档检查](../docs/validation/shang-docs.json)。
+证据：[命令、各轮日志及脚本摘要](../docs/validation/shang-results.json)、[最终商区](../docs/validation/shang-20261119-174120-e3ae99-shangtest.txt)、[最终地图](../docs/validation/shang-20261119-174120-e3ae99-maptest.txt)、[小窗口商区](../docs/validation/shang-20261119-174445-bca056-shangtest.txt)、[截图与动图](../docs/screenshots/README.md#商家城与八种地面--2026-11-19)、[素材与完整提示词](assets/shang_city/SOURCE.json)、[文档检查](../docs/validation/shang-docs.json)。
 
 ## 肉身二十蛊与一百二十蛊整合 · 2026-11-19
 
-新增20种身体状态蛊，正式名录从100增至120：铁骨、玉骨、生机叶、自力更生为原著名称与核心用途改编，其余16种标明原创。三寨购买、炼化、独立供养、寄居与快捷绑定、真实身体变化、20张透明插画和人物/身体/图鉴显示均已接入。具体公式、成本、互斥和未模拟的原著部分见 [肉身状态蛊](../肉身状态蛊.md)。
+新增20种身体状态蛊，正式名录从100增至120：铁骨、玉骨、生机叶、自力更生为原著名称与核心用途改编，其余16种标明原创。三寨购买、炼化、独立供养、寄居与快捷绑定、真实身体变化、20张透明插画和人物/身体/图鉴显示均已接入。具体公式、成本、互斥和未模拟的原著部分见 [肉身状态蛊](../docs/design/肉身状态蛊.md)。
 
 | 快照 | 范围 | 实际结果 |
 | --- | --- | --- |
@@ -519,11 +548,11 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 所有检查由tools/check_game.py隔离工程及user://。环境为Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 驱动560.94。未进行长时人工试玩或性能测量。收尾时本批17个相关GDScript与最终1280快照字节一致；较早百蛊、六十蛊和状态回归按各自快照记录，不外推未验证的其他并行功能。
 
-证据：[实际命令、各轮日志索引、脚本与插画SHA-256](../docs/validation/bodygu-results.json)、[最终身体专项](../docs/validation/bodygu-20261119-171122-160728-bodygutest.txt)、[最终规则回归](../docs/validation/bodygu-20261119-171122-160728-canontest.txt)、[小窗口专项](../docs/validation/bodygu-20261119-171554-ecb3a9-bodygutest.txt)、[窗口截图](screenshots/README.md#肉身二十蛊--2026-11-19)、[文档检查](../docs/validation/bodygu-docs.json)。
+证据：[实际命令、各轮日志索引、脚本与插画SHA-256](../docs/validation/bodygu-results.json)、[最终身体专项](../docs/validation/bodygu-20261119-171122-160728-bodygutest.txt)、[最终规则回归](../docs/validation/bodygu-20261119-171122-160728-canontest.txt)、[小窗口专项](../docs/validation/bodygu-20261119-171554-ecb3a9-bodygutest.txt)、[窗口截图](../docs/screenshots/README.md#肉身二十蛊--2026-11-19)、[文档检查](../docs/validation/bodygu-docs.json)。
 
 ## 青茅山原著关键人物 · 2026-11-19
 
-新增方源、方正、白凝冰、青书的四套独立六格动作形象、头像、资料、交谈、路线与固定身份；地图人物志可标记常去区域。外貌依据、游戏补充与未还原的完整持蛊战斗见 [人物专题](../青茅山关键人物.md)。原有人员保留，移动人口合计 34 名，外观合计 24 套。
+新增方源、方正、白凝冰、青书的四套独立六格动作形象、头像、资料、交谈、路线与固定身份；地图人物志可标记常去区域。外貌依据、游戏补充与未还原的完整持蛊战斗见 [人物专题](../docs/design/青茅山关键人物.md)。原有人员保留，移动人口合计 34 名，外观合计 24 套。
 
 | 隔离快照 | 结果 |
 | --- | --- |
@@ -539,7 +568,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 环境为 Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 560.94。使用隔离工程及独立 user://、窗口 Viewport 输入和截图；没有使用玩家真实存档，也没有宣称桌面人工完整试玩或长时性能测试。
 
-证据：[关键人物 1280](../docs/validation/canon-people-1280-canonpeopletest.txt)、[关键人物 960](../docs/validation/canon-people-960-canonpeopletest.txt)、[外观](../docs/validation/canon-people-1280-appearancetest.txt)、[人口](../docs/validation/canon-people-1280-populationtest.txt)、[查看](../docs/validation/canon-people-1280-inspecttest.txt)、[地图](../docs/validation/canon-people-1280-maptest.txt)、[社交最终通过](../docs/validation/canon-people-960-socialtest.txt)、[社交旧分页失败记录](../docs/validation/canon-people-1280-socialtest.txt)、[命令与源码指纹](../docs/validation/canon-people-results.json)、[截图索引](screenshots/README.md#青茅关键人物--2026-11-19)。
+证据：[关键人物 1280](../docs/validation/canon-people-1280-canonpeopletest.txt)、[关键人物 960](../docs/validation/canon-people-960-canonpeopletest.txt)、[外观](../docs/validation/canon-people-1280-appearancetest.txt)、[人口](../docs/validation/canon-people-1280-populationtest.txt)、[查看](../docs/validation/canon-people-1280-inspecttest.txt)、[地图](../docs/validation/canon-people-1280-maptest.txt)、[社交最终通过](../docs/validation/canon-people-960-socialtest.txt)、[社交旧分页失败记录](../docs/validation/canon-people-1280-socialtest.txt)、[命令与源码指纹](../docs/validation/canon-people-results.json)、[截图索引](../docs/screenshots/README.md#青茅关键人物--2026-11-19)。
 
 复现：`python -X utf8 tools/check_game.py --checks canonpeopletest appearancetest populationtest inspecttest socialtest maptest --resolution 1280x720 --timeout 240`。小窗口可用 `--checks canonpeopletest socialtest --resolution 960x540`。
 
@@ -547,7 +576,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 ## 百蛊、资质与原著转数舍利 · 2026-11-19
 
-正式名录从 60 增至 100（52 种一转、23 种二转、10 种三转、9 种四转、6 种五转）；希望蛊仪式不计入。新增 40 张独立透明插画及全部获取、炼化、供养、施法数据。四种原创资质蛊集中四/五转；五色舍利按原著转数，同转一次性提升小阶。人物可通过沙盒温养/冲窍到五转。详细边界见 [百蛊扩充](../百蛊扩充.md)。
+正式名录从 60 增至 100（52 种一转、23 种二转、10 种三转、9 种四转、6 种五转）；希望蛊仪式不计入。新增 40 张独立透明插画及全部获取、炼化、供养、施法数据。四种原创资质蛊集中四/五转；五色舍利按原著转数，同转一次性提升小阶。人物可通过沙盒温养/冲窍到五转。详细边界见 [百蛊扩充](../docs/design/百蛊扩充.md)。
 
 | 隔离快照 | 分辨率与结果 |
 | --- | --- |
@@ -562,13 +591,13 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 40 张新图检查尺寸、真实 alpha、独立 SHA-256，并查看完整联系表。两种分辨率的资质筛选、舍利转数和空窍容量共六张截图均已打开检查，正文与蛊列表可滚动，无越界；截图夹具全解锁并预置修为/资金，不代表正常凡人开局。仅使用窗口 Viewport 输入，不是桌面人工完整试玩。最终全部 GDScript 与最终快照一致；全程隔离工程和 user://，没有使用真实玩家存档。
 
-环境：Godot 4.3.stable.official.77dcf97d8，Windows，OpenGL 3.3 Compatibility，NVIDIA GTX 1050 Ti / 560.94；本轮没有测量长时性能。证据：[百蛊 1280](../docs/validation/hundred-integration-hundredgutest.txt)、[百蛊 960](../docs/validation/hundred-960-hundredgutest.txt)、[主玩法](../docs/validation/hundred-canon-canontest.txt)、[开窍](../docs/validation/hundred-integration-awakeningtest.txt)、[升炼](../docs/validation/hundred-integration-guupgradetest.txt)、[前批回归](../docs/validation/hundred-integration-sixtygutest.txt)、[状态](../docs/validation/hundred-integration-statustest.txt)、[命令/失败/源码指纹](../docs/validation/hundred-results.json)、[文档检查](../docs/validation/hundred-docs.json)、[截图](screenshots/README.md#百蛊资质与舍利--2026-11-19)。
+环境：Godot 4.3.stable.official.77dcf97d8，Windows，OpenGL 3.3 Compatibility，NVIDIA GTX 1050 Ti / 560.94；本轮没有测量长时性能。证据：[百蛊 1280](../docs/validation/hundred-integration-hundredgutest.txt)、[百蛊 960](../docs/validation/hundred-960-hundredgutest.txt)、[主玩法](../docs/validation/hundred-canon-canontest.txt)、[开窍](../docs/validation/hundred-integration-awakeningtest.txt)、[升炼](../docs/validation/hundred-integration-guupgradetest.txt)、[前批回归](../docs/validation/hundred-integration-sixtygutest.txt)、[状态](../docs/validation/hundred-integration-statustest.txt)、[命令/失败/源码指纹](../docs/validation/hundred-results.json)、[文档检查](../docs/validation/hundred-docs.json)、[截图](../docs/screenshots/README.md#百蛊资质与舍利--2026-11-19)。
 
 复现：`python -X utf8 tools/check_game.py --checks hundredgutest awakeningtest guupgradetest sixtygutest statustest canontest --timeout 240`。小窗口：`--checks hundredgutest --resolution 960x540`。
 
 ## 南疆地理志与家族目录 · 2026-11-19
 
-新增 29 个山川节点、23 家族条目及 16 个来源索引；M 页“南疆地图”和五域图南疆区域接入相同目录。三江、家族关联地点和注明为推演的商路支持 100%–500% 缩放、拖动、点选、分类、搜索、来源查看与返回本地地图。正文记载、读者推演、时代变化分别说明；无据驻山不设假点，百家未来迁居不当作开局白骨山归属，羊家鬼手山注明为资源地。远方场景没有开放行走；不改本地世界、地层、角色位置、导航标记或存档格式。考据边界见 [南疆地图与家族](../南疆地图与家族.md)。
+新增 29 个山川节点、23 家族条目及 16 个来源索引；M 页“南疆地图”和五域图南疆区域接入相同目录。三江、家族关联地点和注明为推演的商路支持 100%–500% 缩放、拖动、点选、分类、搜索、来源查看与返回本地地图。正文记载、读者推演、时代变化分别说明；无据驻山不设假点，百家未来迁居不当作开局白骨山归属，羊家鬼手山注明为资源地。远方场景没有开放行走；不改本地世界、地层、角色位置、导航标记或存档格式。考据边界见 [南疆地图与家族](../docs/design/南疆地图与家族.md)。
 
 | 隔离快照 | 分辨率 | 结果 |
 | --- | --- | --- |
@@ -585,11 +614,11 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 文档检查中途发现共享工作区另一项蛊虫扩充的 15 张 PNG 尚未落盘；该任务随后补齐素材，最终检查 40 份活动文档、0 错误。收尾当前完整工作区再次导入通过，见 [完整工程导入](../docs/validation/southern-border-current-import-20261119.txt)。本轮没有制造占位图掩盖缺失。
 
-证据：[命令、结果与源码指纹](../docs/validation/southern-border-results-20261119.json)、[960 导入](../docs/validation/southern-border-960-import-20261119.txt)、[960 地图回归](../docs/validation/southern-border-960-maptest-20261119.txt)、[1280 导入](../docs/validation/southern-border-1280-import-20261119.txt)、[1280 地图回归](../docs/validation/southern-border-1280-maptest-20261119.txt)、[初次类型错误](../docs/validation/southern-border-initial-import-20261119.txt)、[文档检查](../docs/validation/southern-border-docs-20261119.json)、[截图索引](screenshots/README.md#南疆地理志与家族--2026-11-19)。
+证据：[命令、结果与源码指纹](../docs/validation/southern-border-results-20261119.json)、[960 导入](../docs/validation/southern-border-960-import-20261119.txt)、[960 地图回归](../docs/validation/southern-border-960-maptest-20261119.txt)、[1280 导入](../docs/validation/southern-border-1280-import-20261119.txt)、[1280 地图回归](../docs/validation/southern-border-1280-maptest-20261119.txt)、[初次类型错误](../docs/validation/southern-border-initial-import-20261119.txt)、[文档检查](../docs/validation/southern-border-docs-20261119.json)、[截图索引](../docs/screenshots/README.md#南疆地理志与家族--2026-11-19)。
 
 ## 凡人开局与希望蛊开窍 · 2026-11-19
 
-新建角色默认凡人，创建文件时固定随机潜力；Q 提供希望蛊插画与真实洞口导航，进入既有溶洞花海按 E 开启四阶段动画。完成且保存成功才成为一转初阶并获得外部未炼化月光蛊；希望蛊消散，不生成实例或本命。未开窍时禁止回元、催蛊、炼化、绑定/收入体内、吸石、温养和冲关；普通探索/生计/普攻保留。规则及原著/模拟边界见 [开窍系统](../希望蛊开窍系统.md)。
+新建角色默认凡人，创建文件时固定随机潜力；Q 提供希望蛊插画与真实洞口导航，进入既有溶洞花海按 E 开启四阶段动画。完成且保存成功才成为一转初阶并获得外部未炼化月光蛊；希望蛊消散，不生成实例或本命。未开窍时禁止回元、催蛊、炼化、绑定/收入体内、吸石、温养和冲关；普通探索/生计/普攻保留。规则及原著/模拟边界见 [开窍系统](../docs/design/希望蛊开窍系统.md)。
 
 | 隔离快照 | 实际验证结果 |
 | --- | --- |
@@ -603,13 +632,13 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 两种尺寸共 14 张截图已逐张打开检查，导航按钮、阶段说明、结果、空窍与图鉴无出界；图鉴和已炼化列表保留滚动。动画演示由窗口 36 帧按 3 fps 采样编码为 12 秒视频，非人工实录或性能测量；正式动画按引擎逐帧推进。截图中的伤势和前次写盘失败通知由测试注入，资质是各独立测试角色的实际随机值。
 
-环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 560.94。全部使用隔离工程及 `user://`，未读取或改写玩家存档。收尾核对当前运行脚本与最终快照一致；共享工作区仅 `GuUpgradeTests` 另有鼠标输入夹具调整，未把该后续夹具计为本轮升炼结果。证据：[主玩法](../docs/validation/awakening-integration-canontest.txt)、[角色重启](../docs/validation/awakening-integration-characterrestart.txt)、[升炼](../docs/validation/awakening-integration-guupgradetest.txt)、[最终开窍 1280](../docs/validation/awakening-1280-awakeningtest.txt)、[最终开窍 960](../docs/validation/awakening-960-awakeningtest.txt)、[人物状态](../docs/validation/awakening-1280-statustest.txt)、[命令与源码指纹](../docs/validation/awakening-results.json)、[文档检查](../docs/validation/awakening-docs.json)、[截图索引](screenshots/README.md#希望蛊与开窍动画--2026-11-19)。
+环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 560.94。全部使用隔离工程及 `user://`，未读取或改写玩家存档。收尾核对当前运行脚本与最终快照一致；共享工作区仅 `GuUpgradeTests` 另有鼠标输入夹具调整，未把该后续夹具计为本轮升炼结果。证据：[主玩法](../docs/validation/awakening-integration-canontest.txt)、[角色重启](../docs/validation/awakening-integration-characterrestart.txt)、[升炼](../docs/validation/awakening-integration-guupgradetest.txt)、[最终开窍 1280](../docs/validation/awakening-1280-awakeningtest.txt)、[最终开窍 960](../docs/validation/awakening-960-awakeningtest.txt)、[人物状态](../docs/validation/awakening-1280-statustest.txt)、[命令与源码指纹](../docs/validation/awakening-results.json)、[文档检查](../docs/validation/awakening-docs.json)、[截图索引](../docs/screenshots/README.md#希望蛊与开窍动画--2026-11-19)。
 
 复现：`python -X utf8 tools/check_game.py --checks awakeningtest canontest charactertest guupgradetest --timeout 240 --resolution 1280x720`；小窗口使用 `--checks awakeningtest --resolution 960x540`。
 
 ## 赠礼、盗窃与低概率反击 · 2026-11-19
 
-人物物品页新增赠礼与盗窃。收礼结合关系、职业用途和伤势，接受后才转移实际物品；盗窃扣好感并记失窃，多数只戒备，友善关系 2% / 其他 5% 概率实际反击。固定和移动人员共用结算，库存、经历、间隔与敌对结果随角色保存。参数与边界见 [赠礼与盗窃](../人员活动系统设计.md#赠礼与盗窃)。
+人物物品页新增赠礼与盗窃。收礼结合关系、职业用途和伤势，接受后才转移实际物品；盗窃扣好感并记失窃，多数只戒备，友善关系 2% / 其他 5% 概率实际反击。固定和移动人员共用结算，库存、经历、间隔与敌对结果随角色保存。参数与边界见 [赠礼与盗窃](../docs/design/人员活动系统设计.md#赠礼与盗窃)。
 
 | 隔离快照 / 检查 | 实际结果 |
 | --- | --- |
@@ -626,13 +655,13 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已打开检查两个尺寸的赠礼、盗窃、失窃经历和反击界面。物品列表可滚动，按钮与数量输入未出界；无效盗取不会展示可执行按钮，盗窃提示颜色在换页后恢复。截图预置了物品、好感和伤势以展示分支，成功转移与历史由实际操作产生。运行使用隔离工程及 user://，没有读取或改写玩家正式存档；属于窗口渲染和程序输入验证，未进行长时人工试玩、性能测量或完整 canontest。
 
-环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti / NVIDIA 560.94。当前运行代码与两份通过的赠礼专项快照一致，最终查看输入夹具另有两份通过记录。证据：[1280 赠礼/盗窃](../docs/validation/exchange-1280-exchangetest.txt)、[960 赠礼/盗窃](../docs/validation/exchange-960-exchangetest.txt)、[1280 查看](../docs/validation/exchange-inspect1280-inspecttest.txt)、[960 查看](../docs/validation/exchange-inspect960-inspecttest.txt)、[社交](../docs/validation/exchange-integration-socialtest.txt)、[960 社交](../docs/validation/exchange-social960-socialtest.txt)、[人员活动](../docs/validation/exchange-integration-populationtest.txt)、[命令与源码指纹](../docs/validation/exchange-results.json)、[文档检查](../docs/validation/exchange-docs.json)。截图见 [索引](screenshots/README.md#赠礼盗窃与低概率反击--2026-11-19)。
+环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti / NVIDIA 560.94。当前运行代码与两份通过的赠礼专项快照一致，最终查看输入夹具另有两份通过记录。证据：[1280 赠礼/盗窃](../docs/validation/exchange-1280-exchangetest.txt)、[960 赠礼/盗窃](../docs/validation/exchange-960-exchangetest.txt)、[1280 查看](../docs/validation/exchange-inspect1280-inspecttest.txt)、[960 查看](../docs/validation/exchange-inspect960-inspecttest.txt)、[社交](../docs/validation/exchange-integration-socialtest.txt)、[960 社交](../docs/validation/exchange-social960-socialtest.txt)、[人员活动](../docs/validation/exchange-integration-populationtest.txt)、[命令与源码指纹](../docs/validation/exchange-results.json)、[文档检查](../docs/validation/exchange-docs.json)。截图见 [索引](../docs/screenshots/README.md#赠礼盗窃与低概率反击--2026-11-19)。
 
 复现：`python -X utf8 tools/check_game.py --checks exchangetest inspecttest --resolution 1280x720 --timeout 180`，另以 `960x540` 运行；社交和人员回归使用 `--checks socialtest populationtest`。
 
 ## 视野头像、好感与人物经历 · 2026-11-19
 
-顶部卡片按当前场景和迷雾视距列出人员，复用本人形象，超出宽度用箭头/滚轮翻页；点击直接打开五页人物资料。新增数值好感、同寨/队伍关系、实际交战仇怨与有时间的经历，接入真实交谈、包扎、交易、到站、伤亡与搜刮。静态关系由人员身份恢复，社交状态、记录及防刷间隔随独立角色保存；旧档不编造历史。范围与参数见 [人员活动系统](../人员活动系统设计.md#好感关系与经历)。
+顶部卡片按当前场景和迷雾视距列出人员，复用本人形象，超出宽度用箭头/滚轮翻页；点击直接打开五页人物资料。新增数值好感、同寨/队伍关系、实际交战仇怨与有时间的经历，接入真实交谈、包扎、交易、到站、伤亡与搜刮。静态关系由人员身份恢复，社交状态、记录及防刷间隔随独立角色保存；旧档不编造历史。范围与参数见 [人员活动系统](../docs/design/人员活动系统设计.md#好感关系与经历)。
 
 | 快照 / 检查 | 实际结果 |
 | --- | --- |
@@ -647,13 +676,13 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已打开核对两个尺寸的卡片、关系与经历截图，未见自身 HUD/小地图重叠或按钮出界。卡片陈列及行商友善关系为隔离场景夹具；`social_history` 截图来自真实交谈、治疗和交易测试。测试使用独立工程与 user://，没有读取或改写玩家真实存档；为窗口渲染和程序输入验证，未作长时人工试玩、性能结论或完整 `canontest` 回归。
 
-环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti / 驱动 560.94。证据：[1280 社交](../docs/validation/social-1280-socialtest.txt)、[960 社交](../docs/validation/social-960-socialtest.txt)、[1280 查看](../docs/validation/social-inspection1280-inspecttest.txt)、[960 查看](../docs/validation/social-960-inspecttest.txt)、[人员活动](../docs/validation/social-integration-populationtest.txt)、[情境对话与探索](../docs/validation/social-integration-adventuretest.txt)、[角色重启](../docs/validation/social-integration-characterrestart.txt)、[命令与源码指纹](../docs/validation/social-results.json)、[文档检查](../docs/validation/social-docs.json)。截图见 [索引](screenshots/README.md#视野头像与人物社交--2026-11-19)。
+环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti / 驱动 560.94。证据：[1280 社交](../docs/validation/social-1280-socialtest.txt)、[960 社交](../docs/validation/social-960-socialtest.txt)、[1280 查看](../docs/validation/social-inspection1280-inspecttest.txt)、[960 查看](../docs/validation/social-960-inspecttest.txt)、[人员活动](../docs/validation/social-integration-populationtest.txt)、[情境对话与探索](../docs/validation/social-integration-adventuretest.txt)、[角色重启](../docs/validation/social-integration-characterrestart.txt)、[命令与源码指纹](../docs/validation/social-results.json)、[文档检查](../docs/validation/social-docs.json)。截图见 [索引](../docs/screenshots/README.md#视野头像与人物社交--2026-11-19)。
 
 复现：`python -X utf8 tools/check_game.py --checks socialtest inspecttest --resolution 1280x720 --timeout 150`，另以 `960x540` 运行。社交数值和关系为沙盒设计，不代表原著新增定量好感或亲缘。
 
 ## 人物总览、头像入口与增减状态 · 2026-11-19
 
-左上头像接入自身属性页，七个小按钮直达人物/空窍/身体/背包/山志/蛊术/炼蛊。减号与 F1 收起资源条后仍保留可点击入口和增益/减益条。人物页汇总身份、身体、修行、基础→当前属性及具体来源；状态标签显示效果数值与时长，点击定位明细。重新点头像回到属性顶部。视野人物栏根据自身信息块的实际边界排布，避免覆盖炼蛊按钮。详见 [人物状态说明](PLAYER_STATUS.md)。
+左上头像接入自身属性页，七个小按钮直达人物/空窍/身体/背包/山志/蛊术/炼蛊。减号与 F1 收起资源条后仍保留可点击入口和增益/减益条。人物页汇总身份、身体、修行、基础→当前属性及具体来源；状态标签显示效果数值与时长，点击定位明细。重新点头像回到属性顶部。视野人物栏根据自身信息块的实际边界排布，避免覆盖炼蛊按钮。详见 [人物状态说明](../docs/guides/PLAYER_STATUS.md)。
 
 | 隔离快照 | 检查 | 结果 |
 | --- | --- | --- |
@@ -667,13 +696,13 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已打开检查两种尺寸的头像 HUD、收起状态、属性页、增益与减益明细截图。环境为 Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti / 560.94；全部回归隔离工程与 `user://`，未使用真实玩家存档。属于窗口渲染与程序输入验证，没有桌面人工试玩或性能结论。收尾核对本次相关脚本与最终快照一致。
 
-证据：[人物状态 1280](../docs/validation/status-statustest-1280.txt)、[人物状态 960](../docs/validation/status-statustest-960.txt)、[卡片 1280](../docs/validation/status-socialtest-1280.txt)、[卡片 960](../docs/validation/status-socialtest-960.txt)、[主玩法](../docs/validation/status-integration-canontest.txt)、[移动设置](../docs/validation/status-integration-controltest.txt)、[外观重启](../docs/validation/status-integration-customizerestart.txt)、[完整命令与源码指纹](../docs/validation/status-results.json)、[文档检查](../docs/validation/status-docs.json)、[截图索引](screenshots/README.md#人物总览与状态条--2026-11-19)。
+证据：[人物状态 1280](../docs/validation/status-statustest-1280.txt)、[人物状态 960](../docs/validation/status-statustest-960.txt)、[卡片 1280](../docs/validation/status-socialtest-1280.txt)、[卡片 960](../docs/validation/status-socialtest-960.txt)、[主玩法](../docs/validation/status-integration-canontest.txt)、[移动设置](../docs/validation/status-integration-controltest.txt)、[外观重启](../docs/validation/status-integration-customizerestart.txt)、[完整命令与源码指纹](../docs/validation/status-results.json)、[文档检查](../docs/validation/status-docs.json)、[截图索引](../docs/screenshots/README.md#人物总览与状态条--2026-11-19)。
 
 ## 蛊术开凿、游泳、情境交流与真元显示 · 2026-11-19
 
 本轮完成六项探索交互：攻击蛊按鼠标落点开凿同高地面，包含朝屏幕下方攻击，并保留首个障碍遮挡；程序方块增加连续顶面、岩面材质、侧壁层理、坡影和随血量加深的裂纹，破坏增加冲击线、尘土与旋转飞块；玩家可在地表和两层地下下水、游动和上岸；NPC 根据职业、伤势、行程、时段与交流记录回应，支持问路标点、消耗真实绷带包扎及进入原有服务。真元条使用当前值/自身容量，例如 `44.0 / 44` 为满量，资质占空窍 `44%` 另作说明，原有容量与耗元数值不变。
 
-`EnvironmentInteractions` 接入实际溪流、焰星、霜针命中，支持浇熄、湿身冻结、冻水、融冰、冷热崩裂和木质持续燃烧；反应按当前层推进，菜单/其他层/离线暂停。环境计时与 NPC 交流记录为可选存档字段；保留角色 version 8、地图版本 7 及每坐标/每高度独立 HP。没有改变山体高度布局；当前不包含溺水、流体模拟或火势蔓延。这些反应属于用户要求的沙盒规则，具体参数见 [元素反应](../元素碰撞反应.md)。
+`EnvironmentInteractions` 接入实际溪流、焰星、霜针命中，支持浇熄、湿身冻结、冻水、融冰、冷热崩裂和木质持续燃烧；反应按当前层推进，菜单/其他层/离线暂停。环境计时与 NPC 交流记录为可选存档字段；保留角色 version 8、地图版本 7 及每坐标/每高度独立 HP。没有改变山体高度布局；当前不包含溺水、流体模拟或火势蔓延。这些反应属于用户要求的沙盒规则，具体参数见 [元素反应](../docs/design/元素碰撞反应.md)。
 
 | 完整工作区隔离快照 | 分辨率与检查 | 实际结果 |
 | --- | --- | --- |
@@ -688,7 +717,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已逐张打开检查 1280×720 与 960×540 的山体、游泳、地下结冰、对话和空窍画面；960 截图更新为最后一批，含新人物 HUD。对话按钮和告辞完整可见，空窍页清楚显示当前/上限、剩余比例与资质容量。环境为 Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti / 驱动 560.94。使用隔离工程与 `user://`、自动窗口输入和实际渲染截图；未进行长时人工试玩或性能测量。
 
-证据：[各批命令、结果与源码指纹](../docs/validation/adventure-results-20261119.json)、[最终导入](../docs/validation/adventure-20261119-035210-30ae31-import.txt)、[探索交互 960](../docs/validation/adventure-20261119-035210-30ae31-adventuretest.txt)、[人物查看 960](../docs/validation/adventure-20261119-035210-30ae31-inspecttest.txt)、[探索交互 1280](../docs/validation/adventure-20261119-033951-f6ab47-adventuretest.txt)、[主玩法](../docs/validation/adventure-20261119-033503-4ded60-canontest.txt)、[用途蛊](../docs/validation/adventure-20261119-033503-4ded60-utilitygutest.txt)、[人员](../docs/validation/adventure-20261119-033503-4ded60-populationtest.txt)、[地形](../docs/validation/adventure-20261119-033503-4ded60-terraintest.txt)、[生态](../docs/validation/adventure-20261119-034458-c7f259-wildlifetest.txt)、[文档检查](../docs/validation/adventure-docs-20261119.json)、[截图索引](screenshots/README.md#探索交互--2026-11-19)。
+证据：[各批命令、结果与源码指纹](../docs/validation/adventure-results-20261119.json)、[最终导入](../docs/validation/adventure-20261119-035210-30ae31-import.txt)、[探索交互 960](../docs/validation/adventure-20261119-035210-30ae31-adventuretest.txt)、[人物查看 960](../docs/validation/adventure-20261119-035210-30ae31-inspecttest.txt)、[探索交互 1280](../docs/validation/adventure-20261119-033951-f6ab47-adventuretest.txt)、[主玩法](../docs/validation/adventure-20261119-033503-4ded60-canontest.txt)、[用途蛊](../docs/validation/adventure-20261119-033503-4ded60-utilitygutest.txt)、[人员](../docs/validation/adventure-20261119-033503-4ded60-populationtest.txt)、[地形](../docs/validation/adventure-20261119-033503-4ded60-terraintest.txt)、[生态](../docs/validation/adventure-20261119-034458-c7f259-wildlifetest.txt)、[文档检查](../docs/validation/adventure-docs-20261119.json)、[截图索引](../docs/screenshots/README.md#探索交互--2026-11-19)。
 
 ## 启动空白窗口与类缓存修复 · 2026-11-19
 
@@ -727,7 +756,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 首次外观夹具在测试主动暂停后尝试打开查看页，被游戏正确拒绝；修正为正常行动状态进入查看，保持原断言后，两种尺寸均通过。陈列截图同时调整了脚底与标签间距。最终已打开核对两种尺寸的形象陈列、行商属性与遗体页，以及 1280 动作与地图人物；未发现背景色块、裁切或按钮出界。地图形象截图隐藏 HUD 并放大至 125%，避免地块检查卡遮挡人员；实际 UI 另有查看页和交易回归。
 
-证据：[外观 1280](../docs/validation/people-appearance-1280.txt)、[外观 960](../docs/validation/people-appearance-960.txt)、[查看/交易 1280](../docs/validation/people-inspection-1280.txt)、[查看/交易 960](../docs/validation/people-inspection-960.txt)、[移动人员](../docs/validation/people-population-1280.txt)、[动作](../docs/validation/people-actions-1280.txt)、[首次夹具失败](../docs/validation/people-initial-appearance.txt)、[最终导入](../docs/validation/people-final-import.txt)、[逐轮命令与文件指纹](../docs/validation/people-appearance-results.json)。截图见 [人员外观索引](screenshots/README.md#人员服装与外貌--2026-11-18)，图片和完整提示词见 [素材来源](assets/people/SOURCE.json)。
+证据：[外观 1280](../docs/validation/people-appearance-1280.txt)、[外观 960](../docs/validation/people-appearance-960.txt)、[查看/交易 1280](../docs/validation/people-inspection-1280.txt)、[查看/交易 960](../docs/validation/people-inspection-960.txt)、[移动人员](../docs/validation/people-population-1280.txt)、[动作](../docs/validation/people-actions-1280.txt)、[首次夹具失败](../docs/validation/people-initial-appearance.txt)、[最终导入](../docs/validation/people-final-import.txt)、[逐轮命令与文件指纹](../docs/validation/people-appearance-results.json)。截图见 [人员外观索引](../docs/screenshots/README.md#人员服装与外貌--2026-11-18)，图片和完整提示词见 [素材来源](assets/people/SOURCE.json)。
 
 环境：Godot 4.3 stable、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti。所有测试隔离工程和 user://，未读取或改写玩家真实存档；属于窗口渲染与程序输入验证，没有进行长时人工试玩、性能测试或重新跑完整 canontest。文档检查见 [记录](../docs/validation/people-docs.json)。
 
@@ -747,7 +776,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已打开检查两种尺寸的工坊、滚动导入区、选角、人物面板及死亡界面；透明动作模板也已检查。编辑控件可滚动，预览和底部确认/取消完整可见。环境为 Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti、驱动 560.94。属于程序投递输入的窗口测试，未做长时人工试玩或性能测量。CANONTEST 中预期的蛊虫饿死警告对应死亡断言，各轮无 SCRIPT ERROR。
 
-证据：[结果、命令与源码指纹](../docs/validation/customization-results.json)、[外观 1280](../docs/validation/customization-customizetest-1280.txt)、[重启 1280](../docs/validation/customization-customizerestart-1280.txt)、[外观 960](../docs/validation/customization-customizetest-960.txt)、[重启 960](../docs/validation/customization-customizerestart-960.txt)、[完整玩法](../docs/validation/customization-canontest-1280.txt)、[截图索引](screenshots/README.md#角色设计与导入--2026-11-18)。操作与格式见 [角色设计说明](CHARACTER_ART.md)。
+证据：[结果、命令与源码指纹](../docs/validation/customization-results.json)、[外观 1280](../docs/validation/customization-customizetest-1280.txt)、[重启 1280](../docs/validation/customization-customizerestart-1280.txt)、[外观 960](../docs/validation/customization-customizetest-960.txt)、[重启 960](../docs/validation/customization-customizerestart-960.txt)、[完整玩法](../docs/validation/customization-canontest-1280.txt)、[截图索引](../docs/screenshots/README.md#角色设计与导入--2026-11-18)。操作与格式见 [角色设计说明](../docs/guides/CHARACTER_ART.md)。
 
 ## 二转蛊、合炼与信息展示 · 2026-11-18
 
@@ -765,7 +794,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已打开检查 1280×720 与 960×540 的合炼、空窍、图鉴、背包和行人庇护截图。环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti。全部隔离工程和 user://，程序输入与窗口渲染不等于长时人工试玩；本轮未测长时性能或经济平衡。
 
-证据：[专项 1280](../docs/validation/gu-upgrade-final-1280-guupgradetest.txt)、[专项 960](../docs/validation/gu-upgrade-final-960-guupgradetest.txt)、[完整工程主玩法](../docs/validation/gu-upgrade-integration-1280-canontest.txt)、[特效](../docs/validation/gu-upgrade-final-1280-guvfxtest.txt)、[完整工程导入](../docs/validation/gu-upgrade-final-1280-import.txt)、[历史导入受阻日志](../docs/validation/gu-upgrade-integration-import-20261118-223615-b0bb87.txt)、[范围、命令与源码指纹](../docs/validation/gu-upgrade-results.json)、[文档检查](../docs/validation/gu-upgrade-docs.json)、[截图索引](screenshots/README.md#二转合炼与转数信息--2026-11-18)。玩法与原著边界见 [升炼系统](../蛊虫升炼系统.md)。
+证据：[专项 1280](../docs/validation/gu-upgrade-final-1280-guupgradetest.txt)、[专项 960](../docs/validation/gu-upgrade-final-960-guupgradetest.txt)、[完整工程主玩法](../docs/validation/gu-upgrade-integration-1280-canontest.txt)、[特效](../docs/validation/gu-upgrade-final-1280-guvfxtest.txt)、[完整工程导入](../docs/validation/gu-upgrade-final-1280-import.txt)、[历史导入受阻日志](../docs/validation/gu-upgrade-integration-import-20261118-223615-b0bb87.txt)、[范围、命令与源码指纹](../docs/validation/gu-upgrade-results.json)、[文档检查](../docs/validation/gu-upgrade-docs.json)、[截图索引](../docs/screenshots/README.md#二转合炼与转数信息--2026-11-18)。玩法与原著边界见 [升炼系统](../docs/design/蛊虫升炼系统.md)。
 
 ## 方块山体与分层地下 · 2026-11-18
 
@@ -789,7 +818,7 @@ Windows 上用 Godot 4.3 / GL Compatibility 分别在 1280×720 和 960×540 运
 
 已打开检查 1280×720、960×540 的山体血量、洞网、深岩、飞块和分层地图。环境为 Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti / 驱动 560.94。验证用窗口渲染及程序输入，隔离 user://；未进行长时人工试玩或性能采样。
 
-证据：[地形 1280](../docs/validation/terrain-terraintest-1280.txt)、[地形 960](../docs/validation/terrain-terraintest-960.txt)、[地图 960](../docs/validation/terrain-maptest-960.txt)、[操作 960](../docs/validation/terrain-controltest-960.txt)、[人物 960](../docs/validation/terrain-inspecttest-960.txt)、[完整快照生态](../docs/validation/terrain-integration-wildlifetest-1280.txt)、[完整快照人员](../docs/validation/terrain-integration-populationtest-1280.txt)、[主玩法未通过日志](../docs/validation/terrain-integration-canontest-1280.txt)、[命令/隔离边界/源码指纹](../docs/validation/terrain-results.json)、[截图](screenshots/README.md#方块山体与分层地下--2026-11-18)。
+证据：[地形 1280](../docs/validation/terrain-terraintest-1280.txt)、[地形 960](../docs/validation/terrain-terraintest-960.txt)、[地图 960](../docs/validation/terrain-maptest-960.txt)、[操作 960](../docs/validation/terrain-controltest-960.txt)、[人物 960](../docs/validation/terrain-inspecttest-960.txt)、[完整快照生态](../docs/validation/terrain-integration-wildlifetest-1280.txt)、[完整快照人员](../docs/validation/terrain-integration-populationtest-1280.txt)、[主玩法未通过日志](../docs/validation/terrain-integration-canontest-1280.txt)、[命令/隔离边界/源码指纹](../docs/validation/terrain-results.json)、[截图](../docs/screenshots/README.md#方块山体与分层地下--2026-11-18)。
 
 ## 人物物品、交易与搜刮 · 2026-11-18
 
@@ -808,7 +837,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 证据：[人物 960](../docs/validation/person-exchange-inspect-960.txt)、[人物 1280](../docs/validation/person-exchange-inspect-1280.txt)、[商队](../docs/validation/person-exchange-population-960.txt)、[主玩法](../docs/validation/person-exchange-canon-960.txt)、[角色存档下的人物专项](../docs/validation/person-exchange-character-inspect-1280.txt)、[角色存档下的商队](../docs/validation/person-exchange-character-population-1280.txt)、[命令与逐文件指纹](../docs/validation/person-exchange-results.json)。
 
-已打开核对两种尺寸的买入和搜刮页面，以及 1280 卖出页；图片、滚动区域与按钮没有重叠或出界。截图见 [物品界面索引](screenshots/README.md#人物交易与搜刮--2026-11-18)。环境为 Godot 4.3 stable、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti；所有运行隔离 user://，未读取或覆盖玩家存档。属于窗口渲染与程序输入验证，未进行长时人工试玩或性能测量。本次文档检查覆盖 33 份活动 Markdown，错误为 0；未重新核验外部网址，见 [文档检查](../docs/validation/person-exchange-docs.json)。
+已打开核对两种尺寸的买入和搜刮页面，以及 1280 卖出页；图片、滚动区域与按钮没有重叠或出界。截图见 [物品界面索引](../docs/screenshots/README.md#人物交易与搜刮--2026-11-18)。环境为 Godot 4.3 stable、Windows、OpenGL 3.3 Compatibility、GTX 1050 Ti；所有运行隔离 user://，未读取或覆盖玩家存档。属于窗口渲染与程序输入验证，未进行长时人工试玩或性能测量。本次文档检查覆盖 33 份活动 Markdown，错误为 0；未重新核验外部网址，见 [文档检查](../docs/validation/person-exchange-docs.json)。
 
 
 ## 移动朝向与显示设置 · 2026-11-18
@@ -828,7 +857,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 已打开检查 1280×720、960×540 的设置布局及全屏画面，并检查上下左右方向图格；全部运行在隔离工程与 user://，没有改玩家存档。环境：Godot 4.3.stable.official.77dcf97d8、Windows、OpenGL 3.3 Compatibility、NVIDIA GTX 1050 Ti、驱动 560.94。主工程编辑器导入通过。属于程序输入与窗口截图验证，未做长时人工试玩或性能测量。
 
-证据：[设置 1280](../docs/validation/controls-1280.txt)、[设置 960](../docs/validation/controls-960.txt)、[主玩法](../docs/validation/controls-canon-1280.txt)、[美术动画](../docs/validation/controls-art-1280.txt)、[命令与源码指纹](../docs/validation/controls-results.json)、[截图](screenshots/README.md#移动与显示设置--2026-11-18)。
+证据：[设置 1280](../docs/validation/controls-1280.txt)、[设置 960](../docs/validation/controls-960.txt)、[主玩法](../docs/validation/controls-canon-1280.txt)、[美术动画](../docs/validation/controls-art-1280.txt)、[命令与源码指纹](../docs/validation/controls-results.json)、[截图](../docs/screenshots/README.md#移动与显示设置--2026-11-18)。
 
 ## 移动人员、商队与强盗 · 2026-11-18
 
@@ -847,13 +876,13 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 调试发现并修复了商队初始重复停驻、足迹按帧采样导致低更新频率下队列超过等候阈值而停滞、领队死亡后继任路线丢失，以及逃跑中的交易校验。长程回归在修复足迹为固定距离采样后通过。960 人物查看最初只发送点击事件，普攻读取的窗口鼠标未同步；现夹具同步真实窗口鼠标并断言目标位置后再验证伤害，没有放宽伤害/敌对预期。完整回归仍有测试用例主动断粮产生的预期饿死警告，非脚本错误。
 
-已打开检查两种尺寸的街道、商队、强盗和交易菜单，未发现截断购买按钮或缺地面。六秒演示由隔离夹具小步驱动真实商队 AI 与动画，固定观察位置，输出 960×540、15 fps、90 帧；不是桌面人工试玩录像，也未在演示中同步推进野生生灵。见 [截图和演示](screenshots/README.md#移动人员与商队--2026-11-18)。
+已打开检查两种尺寸的街道、商队、强盗和交易菜单，未发现截断购买按钮或缺地面。六秒演示由隔离夹具小步驱动真实商队 AI 与动画，固定观察位置，输出 960×540、15 fps、90 帧；不是桌面人工试玩录像，也未在演示中同步推进野生生灵。见 [截图和演示](../docs/screenshots/README.md#移动人员与商队--2026-11-18)。
 
 证据：[人员 1280](../docs/validation/population-1280.txt)、[人员 960](../docs/validation/population-960.txt)、[完整回归](../docs/validation/population-canon-1280.txt)、[寨中与查看联动](../docs/validation/population-integration-1280.txt)、[查看 960 复测](../docs/validation/population-inspect-960.txt)、[查看 1280 复测](../docs/validation/population-inspect-1280.txt)、[执行结果与源码指纹](../docs/validation/population-results.json)。所有运行由 check_game.py 隔离工程和 user://，未读取或覆盖玩家存档。环境为 Godot 4.3.stable.official.77dcf97d8 / Windows / OpenGL 3.3 Compatibility / NVIDIA GeForce GTX 1050 Ti，驱动 560.94；未进行本轮长时性能测量。
 
 ## 原创人物、建筑与地图动画 · 2026-11-18
 
-六幅正式 1536×1024 图集已接入真实场景、人物页、青茅山地图标记与五域示意。人物包括主角四向 24 格、四类居民共 24 格；建筑、山林与家具按实际物件身份选图。范围、提示词与来源见 [ART](ART.md) 和 [SOURCE](assets/painted_world/SOURCE.json)。
+六幅正式 1536×1024 图集已接入真实场景、人物页、青茅山地图标记与五域示意。人物包括主角四向 24 格、四类居民共 24 格；建筑、山林与家具按实际物件身份选图。范围、提示词与来源见 [ART](../docs/development/ART.md) 和 [SOURCE](assets/painted_world/SOURCE.json)。
 
 | 快照 | 范围 | 实际结果 |
 | --- | --- | --- |
@@ -866,7 +895,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 两个最终快照的主回归数量不同，来自共享工作区同时增加的寨区断言，不代表本轮新增数百项美术测试。动画 59 项包含阶段截图保存；行为检查覆盖真实普攻/催蛊/受击、身体部位毁损反馈、菜单冻结、建筑碰撞立即清理、逐帧坍塌、重复击打不重播/不产料、重建恢复碰撞、读档废墟与居民死亡终态、家具破坏，以及玩家倒地结束后才出现读档界面。
 
-已打开两种尺寸的人物页、地图与修缮截图，检查了村落、室内家具遮挡及攻击/坍塌/家具破坏阶段。室内家具已与人物共享 Y 排序，修复医者视觉上站到桌面的情况。[坍塌片段](screenshots/painted_collapse.mp4) 由固定模拟时间采样的 25 帧编码，包含首尾停留；用于复查动画，不是桌面手动游玩录像。
+已打开两种尺寸的人物页、地图与修缮截图，检查了村落、室内家具遮挡及攻击/坍塌/家具破坏阶段。室内家具已与人物共享 Y 排序，修复医者视觉上站到桌面的情况。[坍塌片段](../docs/screenshots/painted_collapse.mp4) 由固定模拟时间采样的 25 帧编码，包含首尾停留；用于复查动画，不是桌面手动游玩录像。
 
 实际日志：[1280](../docs/validation/painted-art-1280.txt)、[960](../docs/validation/painted-art-960.txt)；完整命令、脚本/图片摘要和检查结果见 [painted-art-results.json](../docs/validation/painted-art-results.json)。环境为 Windows、Godot 4.3、OpenGL 3.3 Compatibility、GTX 1050 Ti / 560.94；使用独立工程和隔离 user://。没有执行人工长时试玩，也没有据截图宣称恒定帧率。
 
@@ -886,7 +915,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 调试中修正了两个问题：新增元泉洞曾继承普通室内家具显示；街上行商曾优先截走 E 交谈，现按实际距离选择最近住民。测试传送后等待视野更新再断言人物可见。早期失败记录保留在执行摘要中。该轮 773 项完整回归已经通过，替代下方较早快照的“合并回归未通过”现状，不改写历史日志。
 
-地图版本升至 6，新增建筑和住民使用稳定 ID；旧寨平移仍仅在源地图版本小于 5 时进行，不重复搬寨。没有写入玩家真实 user://。证据：[最终山寨 1280](../docs/validation/villages-1280.txt)、[山寨 960](../docs/validation/villages-960.txt)、[完整回归](../docs/validation/villages-canon-1280.txt)、[地图 1280](../docs/validation/villages-map-1280.txt)、[地图 960](../docs/validation/villages-map-960.txt)、[生态](../docs/validation/villages-wildlife-1280.txt)、[命令与源码指纹](../docs/validation/villages-results.json)、[文档检查](../docs/validation/villages-docs.json)、[窗口截图](screenshots/README.md#白家与熊家街区--2026-11-18)。
+地图版本升至 6，新增建筑和住民使用稳定 ID；旧寨平移仍仅在源地图版本小于 5 时进行，不重复搬寨。没有写入玩家真实 user://。证据：[最终山寨 1280](../docs/validation/villages-1280.txt)、[山寨 960](../docs/validation/villages-960.txt)、[完整回归](../docs/validation/villages-canon-1280.txt)、[地图 1280](../docs/validation/villages-map-1280.txt)、[地图 960](../docs/validation/villages-map-960.txt)、[生态](../docs/validation/villages-wildlife-1280.txt)、[命令与源码指纹](../docs/validation/villages-results.json)、[文档检查](../docs/validation/villages-docs.json)、[窗口截图](../docs/screenshots/README.md#白家与熊家街区--2026-11-18)。
 
 环境为 Windows、Godot 4.3、GL Compatibility / OpenGL 3.3、NVIDIA GeForce GTX 1050 Ti。使用实际窗口和 Viewport 输入事件，已打开检查两种尺寸的图片；不等同于桌面人工长时试玩。整寨截图夹具单独拉远镜头、移除视野遮罩，最终 1280 图还隐藏 HUD；正常世界镜头仍为 65%–175%，视野规则不变。未做本轮长时性能测试。
 
@@ -903,7 +932,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 75 项专项包括实际 Viewport 点击、三页签切换、暂停防误攻击、Esc/按钮关闭、Tab/C 不叠加菜单、两端缩放命中、远处只查看不交谈、视野与隐藏人物限制、Shift 主动攻击、敌对与伤亡显示、存档往返和旧字段默认值、不同房间同坐标的住民隔离、商铺与街边指路服务，以及商人/强盗自己的攻击值、外观、关系原因和长介绍布局。它是本次人员查看验收；773 项是共享主回归总数，不是本次新增数量。
 
-已打开检查 1280×720 与 960×540 的属性、关系、受伤/敌对、死亡页面。截图夹具预置商铺伙计气血与敌对状态，普通开局不会因此伤亡。图例见 [人员属性](screenshots/person_attributes.png)、[关系](screenshots/person_relations.png)、[状态](screenshots/person_status.png)、[死亡](screenshots/person_dead.png)、[小窗口](screenshots/person_attributes_960.png)。960 的关系栏采用早一版“所属山寨”文案，最终版改为“所属势力”，室外人员显示“活动范围”。
+已打开检查 1280×720 与 960×540 的属性、关系、受伤/敌对、死亡页面。截图夹具预置商铺伙计气血与敌对状态，普通开局不会因此伤亡。图例见 [人员属性](../docs/screenshots/person_attributes.png)、[关系](../docs/screenshots/person_relations.png)、[状态](../docs/screenshots/person_status.png)、[死亡](../docs/screenshots/person_dead.png)、[小窗口](../docs/screenshots/person_attributes_960.png)。960 的关系栏采用早一版“所属山寨”文案，最终版改为“所属势力”，室外人员显示“活动范围”。
 
 证据：[专项 1280](../docs/validation/person-inspect-1280.txt)、[专项 960](../docs/validation/person-inspect-960.txt)、[最初整体回归失败](../docs/validation/person-canon-960.txt)、[随后整合 773 项通过](../docs/validation/person-canon-integration-1280.txt)、[实际命令与脚本 SHA-256](../docs/validation/person-inspect-results.json)。人员脚本、界面和专项测试与最终通过快照一致；Main 后续另有施法动画及整寨截图取景修改，未用本节结果替这些后续改动验收。
 
@@ -911,7 +940,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 ## 十三蛊攻击、防御与辅助特效 · 2026-11-18
 
-新增 [GuVfx](scripts/GuVfx.gd)，已接入实际施法、碰撞和防御结算：月光月牙/渐隐拖尾/命中碎光，小光星芒与强化刃缘，五种皮蛊的不同材质/真实减伤/断供消散，蛮力双臂及强化普攻，黄骆足部流光与疾步拖迹，蛐蛐腾跃残影与实际落点波纹，酒虫精炼酒雾、黑白豕养力流光。特效只读玩法状态；不增加伤害、耗元、无敌或恢复。投射物与人物采用同一地面坐标基准，刃体与命中光向上投影 20 像素，表现掌心/胸口高度；碰撞仍使用原地面坐标与半径。
+新增 [GuVfx](scripts/art/GuVfx.gd)，已接入实际施法、碰撞和防御结算：月光月牙/渐隐拖尾/命中碎光，小光星芒与强化刃缘，五种皮蛊的不同材质/真实减伤/断供消散，蛮力双臂及强化普攻，黄骆足部流光与疾步拖迹，蛐蛐腾跃残影与实际落点波纹，酒虫精炼酒雾、黑白豕养力流光。特效只读玩法状态；不增加伤害、耗元、无敌或恢复。投射物与人物采用同一地面坐标基准，刃体与命中光向上投影 20 像素，表现掌心/胸口高度；碰撞仍使用原地面坐标与半径。
 
 | 快照 | 验证 | 结果 |
 | --- | --- | --- |
@@ -925,7 +954,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 **完整合并回归尚未通过**：960 快照中的 `SettlementTests` 有三条街上住民未参与室外交互/战斗、一条寨中目录失败，并发生缺失 `xiong_spring` 字典键的脚本错误。该快照原有 `NewGuTests` 45 项与 `GuExpansionTests` 107 项均通过；此前尚未合入新山寨街区的快照曾通过 557 项，不把旧结果套用到当前全部工程。
 
-证据：[1280 特效](../docs/validation/gu-vfx-1280.txt)、[960 特效](../docs/validation/gu-vfx-960.txt)、[960 合并回归](../docs/validation/gu-vfx-canon-960.txt)、[命令与源码 SHA-256](../docs/validation/gu-vfx-results.json)、[截图与连续演示](screenshots/README.md#十三蛊施法特效--2026-11-18)。已打开检查两个窗口的攻击、防御、辅助及低画质画面和演示关键帧。测试使用 Godot 4.3 / GL Compatibility / NVIDIA GeForce GTX 1050 Ti，隔离工程与 user://；夹具预置十三蛊，不代表正常开局拥有这些蛊。连续演示为固定模拟步长 15 fps、60 帧/4 秒，并非实时帧率测量；未做人工长时试玩或长期性能测试。
+证据：[1280 特效](../docs/validation/gu-vfx-1280.txt)、[960 特效](../docs/validation/gu-vfx-960.txt)、[960 合并回归](../docs/validation/gu-vfx-canon-960.txt)、[命令与源码 SHA-256](../docs/validation/gu-vfx-results.json)、[截图与连续演示](../docs/screenshots/README.md#十三蛊施法特效--2026-11-18)。已打开检查两个窗口的攻击、防御、辅助及低画质画面和演示关键帧。测试使用 Godot 4.3 / GL Compatibility / NVIDIA GeForce GTX 1050 Ti，隔离工程与 user://；夹具预置十三蛊，不代表正常开局拥有这些蛊。连续演示为固定模拟步长 15 fps、60 帧/4 秒，并非实时帧率测量；未做人工长时试玩或长期性能测试。
 
 ## 三寨间距与远山扩图 · 2026-11-18
 
@@ -942,7 +971,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 地图专项包含带玩家半径碰撞的全图连通检查（九处入口、32 处探索点、13 处栖息地中心）、三寨间距下限、四种旧行宽下两寨的站位/标点/迷雾/建筑损伤迁移、重复存取不重复搬移、旧屋内坐标与新出口、毁屋存档回到新址门外、真实 E 键进出。保留缩放/拖动/设点/三种取消/保存/屏幕箭头/到达/室内出口及新资源与营地交互用例。缓存回归实际跨过 28 块，验证淘汰、重访、离屏破坏后的碰撞/小地图和重建纹理。
 
-两种窗口的全图、960 缩放和导航，以及 1280 两寨外景已打开核对，三寨分布清晰，面板、缩放按钮、取消入口与方向提示可见。全图夹具揭开迷雾，寨口夹具预置玩家和标点；日常游玩仍需探索。截图见 [本轮截图](screenshots/README.md#三寨间距与远山扩图--2026-11-18)。
+两种窗口的全图、960 缩放和导航，以及 1280 两寨外景已打开核对，三寨分布清晰，面板、缩放按钮、取消入口与方向提示可见。全图夹具揭开迷雾，寨口夹具预置玩家和标点；日常游玩仍需探索。截图见 [本轮截图](../docs/screenshots/README.md#三寨间距与远山扩图--2026-11-18)。
 
 完整回归仍未通过：`cricket rejects blocked wall leap before charging resources` 和 `save restores physical resources but not active Gu effects`，与上一轮地图快照的两项失败一致，来自 `GuExpansionTests`。本轮没有把地图专项通过写成整套通过；无 SCRIPT ERROR / Parse Error，饿死警告为预期用例。下方新蛊专项使用另外的隔离快照，其通过结论不覆盖此处合并快照。
 
@@ -952,7 +981,7 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 
 2026-11-18 新增铜皮、铁皮、石皮、兽皮、蛮力天牛、黄骆天牛、龙丸蛐蛐七种一转蛊，各有独立生成的 PNG 插画。十三张正式蛊图全部核对 RGBA 透明通道及 SOURCE.json 的 SHA-256。提示词见 [WAVE2-PROMPTS](assets/gu/painted/WAVE2-PROMPTS.json)；新蛊精确食材未核实，各自专用供养明确标记为模拟。
 
-新增 [GuExpansionTests](scripts/GuExpansionTests.gd) 共 107 项：真实商铺分类/购买/供养按钮、单只库存、资源不足、独立炼化实例、匹配与错误喂食；四种皮蛊真实受击减伤/持续耗元/断供/与玉皮互斥/取出/死亡；蛮力实际普攻、初中阶耗元、不能叠加、不增加月刃、到时取消和过用真实双臂损伤；黄骆实际疾步体力消耗、不能叠加、到时取消；蛐蛐实际位移/碰撞/伤腿/体力/真元/跨快捷位冷却/贴墙不扣费；暂停、保存往返、旧 version 7 缺字段默认值、图鉴搜索/分类/无匹配清空与真实图片选择。原 45 项小光/豕蛊专项也保留，炼化最后一行检查已扩为十三蛊。
+新增 [GuExpansionTests](tests/GuExpansionTests.gd) 共 107 项：真实商铺分类/购买/供养按钮、单只库存、资源不足、独立炼化实例、匹配与错误喂食；四种皮蛊真实受击减伤/持续耗元/断供/与玉皮互斥/取出/死亡；蛮力实际普攻、初中阶耗元、不能叠加、不增加月刃、到时取消和过用真实双臂损伤；黄骆实际疾步体力消耗、不能叠加、到时取消；蛐蛐实际位移/碰撞/伤腿/体力/真元/跨快捷位冷却/贴墙不扣费；暂停、保存往返、旧 version 7 缺字段默认值、图鉴搜索/分类/无匹配清空与真实图片选择。原 45 项小光/豕蛊专项也保留，炼化最后一行检查已扩为十三蛊。
 
 | 运行记录 | 范围 | 结果 |
 | --- | --- | --- |
@@ -962,15 +991,15 @@ Alt + 左键查看人物，普通左键普攻；新增带插图的物品页，�
 | gu-wave2-scope-20261118 / 20261118-173320-a1077a | 960×540，仅本轮 107 项，用于定位测试鼠标坐标 | 107 项通过；使用 Viewport.warp_mouse 同步窗口真实鼠标后，腾跃方向/碰撞/保存断言通过 |
 | 20261118-173745-a8169a | 当前完整共享工程，960×540，包含同期地图与美术/动画改动 | 导入、557 项主回归及五种截图入口全部通过；`GUEXPANSIONTEST checked=107 failures=0`，`NEWGUTEST checked=45 failures=0`，无脚本/解析错误 |
 
-当前工程的最终小窗口证据：[960 日志](../docs/validation/gu-wave2-960.txt)、[图鉴](screenshots/gu_wave2_960.png)、[商铺](screenshots/gu_wave2_shop_960.png)、[供养](screenshots/gu_wave2_food_960.png)、[临时蛊效](screenshots/gu_wave2_combat_960.png)、[炼化](screenshots/gu_wave2_refine_960.png)。上表的 1280 固定快照与最新 960 合并快照分别保留，不把其中任一个通过数解释为未覆盖功能的验收。
+当前工程的最终小窗口证据：[960 日志](../docs/validation/gu-wave2-960.txt)、[图鉴](../docs/screenshots/gu_wave2_960.png)、[商铺](../docs/screenshots/gu_wave2_shop_960.png)、[供养](../docs/screenshots/gu_wave2_food_960.png)、[临时蛊效](../docs/screenshots/gu_wave2_combat_960.png)、[炼化](../docs/screenshots/gu_wave2_refine_960.png)。上表的 1280 固定快照与最新 960 合并快照分别保留，不把其中任一个通过数解释为未覆盖功能的验收。
 
 收尾时主工程 Godot 4.3 无头编辑器资源导入通过；此操作只更新引擎生成的导入记录，没有启动玩家存档。完整回归总数随同期测试覆盖变化，本轮新蛊专项在上述通过快照中均为 107 项。
 
 测试夹具修正包括：切换分类后让焦点离开隐藏按钮、等候容器布局稳定再滚动与点击；腾跃测试固定镜头、消除震屏，并同步真实鼠标位置，避免仅 push_input 留下旧鼠标位置。碰墙不扣费的断言未删除或放宽。快照中出现的月光/黑豕/石皮饿死警告是预期死亡用例。测试隔离工程和 user://，没有读取或覆盖玩家存档。
 
-证据：[1280 日志](../docs/validation/gu-wave2-1280.txt)、[执行结果和脚本摘要](../docs/validation/gu-wave2-results.json)。界面截图已检查图鉴、商铺、供养、人物、临时蛊效和炼化；长列表与详情可滚动。新增蛊的显示位置保持原图比例，避免把长形天牛压成方形。截图索引见 [十三蛊图片](screenshots/README.md#十三种蛊虫--第二批扩充)。窗口程序输入与截图不等于桌面人工长时试玩；未做长时性能或经济平衡验证。
+证据：[1280 日志](../docs/validation/gu-wave2-1280.txt)、[执行结果和脚本摘要](../docs/validation/gu-wave2-results.json)。界面截图已检查图鉴、商铺、供养、人物、临时蛊效和炼化；长列表与详情可滚动。新增蛊的显示位置保持原图比例，避免把长形天牛压成方形。截图索引见 [十三蛊图片](../docs/screenshots/README.md#十三种蛊虫--第二批扩充)。窗口程序输入与截图不等于桌面人工长时试玩；未做长时性能或经济平衡验证。
 
-日期：2026-11-18。各节分别记录新蛊扩充、插画/委托基线和破坏修缮验证；结论适用于对应快照。[项目首页](../README.md) · [文档维护](../文档维护说明.md)。
+日期：2026-11-18。各节分别记录新蛊扩充、插画/委托基线和破坏修缮验证；结论适用于对应快照。[项目首页](../README.md) · [文档维护](../docs/development/文档维护说明.md)。
 
 ## 扩图与地图导航 · 2026-11-18
 
@@ -988,7 +1017,7 @@ M 地图支持 100%–800% 独立缩放、鼠标锚点、左/中键拖动、全�
 
 专项覆盖全部建筑门前、23 处探索点和13处栖息地中心的带碰撞可达性；真实 Viewport 鼠标点击、滚轮、左/中键拖动、三种取消方式、缩放限值与边界、视图重开保留；地图不改变世界镜头缩放；屏幕边缘指向、室内出口、到达不重复刷日志；新增资源冷却、营地一次性补给、真实保存重载与旧地图宽度/室内位置迁移。`canontest` 同时接入这些地图交互断言，`maptest` 可单独运行。
 
-已打开核对两种窗口下的地图概览、缩放视图和导航，1280 另核对到达、室内出口及云溪长桥。图例见 [截图索引](screenshots/README.md#地图缩放与方向提示--2026-11-18)。操作区、列表和取消按钮均可见，地图绘制裁剪在面板内，旗标名称避免重复。全图/缩放夹具揭开迷雾，不代表正常开局已探索。
+已打开核对两种窗口下的地图概览、缩放视图和导航，1280 另核对到达、室内出口及云溪长桥。图例见 [截图索引](../docs/screenshots/README.md#地图缩放与方向提示--2026-11-18)。操作区、列表和取消按钮均可见，地图绘制裁剪在面板内，旗标名称避免重复。全图/缩放夹具揭开迷雾，不代表正常开局已探索。
 
 完整回归保留两项失败：`cricket rejects blocked wall leap before charging resources` 与 `save restores physical resources but not active Gu effects`，均在新蛊专项 GuExpansionTests 中。最后一次报告的地图交互 48 项全部通过，独立地图加路线 94 项通过；完整 canontest 尚未通过，不能把专项结果扩写为整套通过。失败原文见 [完整回归日志](../docs/validation/map-canon-1280.txt)。
 
@@ -1009,7 +1038,7 @@ M 地图支持 100%–800% 独立缩放、鼠标锚点、左/中键拖动、全�
 
 两组均无脚本/解析错误，饿死警告为既有用例。新增肉图在两种尺寸下的七种格子、名称、数量、选中大图和整猪肉购买按钮均已打开核对；没有覆盖玩家存档。窗口截图与程序输入不等于人工长时试玩。完整回归失败如上保留，本次没有修改龙蛐蛐或存档逻辑，不能将肉图显示通过写成整个合并工程通过。
 
-截图：[肉类背包](screenshots/painted_meat_bag.png)、[整猪肉详情](screenshots/painted_meat_pork.png)、[购买按钮](screenshots/painted_meat_shop.png)、[960 背包](screenshots/painted_meat_960.png)。夹具额外放入七种肉用于检查，不改变正常开局物品。可复查的 [1280 日志](../docs/validation/meat-1280.txt)、[960 日志](../docs/validation/meat-960.txt)、[执行与图片校验摘要](../docs/validation/meat-results.json) 分别保留真实结果。
+截图：[肉类背包](../docs/screenshots/painted_meat_bag.png)、[整猪肉详情](../docs/screenshots/painted_meat_pork.png)、[购买按钮](../docs/screenshots/painted_meat_shop.png)、[960 背包](../docs/screenshots/painted_meat_960.png)。夹具额外放入七种肉用于检查，不改变正常开局物品。可复查的 [1280 日志](../docs/validation/meat-1280.txt)、[960 日志](../docs/validation/meat-960.txt)、[执行与图片校验摘要](../docs/validation/meat-results.json) 分别保留真实结果。
 
 肉图收尾时主工程编辑器导入通过。最终文档检查为 31 份 Markdown、407 个本地链接，仍报告根 README 与 godot/README 的两处地图尺寸不一致；共享工程在继续扩图，因此此轮文档检查未全通过。此前的 373 链接检查曾通过，不能代替最终结果。
 
@@ -1024,7 +1053,7 @@ M 地图支持 100%–800% 独立缩放、鼠标锚点、左/中键拖动、全�
 | 20261118-150825-a90437 | 960×540 最终物品布局、六种截图 | `checked=304 failures=[]`，导入及全部截图通过 |
 | 20261118-151147-65f12d | 1280×720 同一物品布局、六种截图 | `checked=304 failures=[]`，导入及全部截图通过 |
 
-两组成功快照均无脚本或解析错误。检查入口为 `canontest`，截图入口为 `bag itemtimber itemcurrency itembandage shop camp`；已打开检查两种窗口下的木料、绷带、商铺，以及 1280 下的元石、外部蛊和营地。图片没有底板，数量、选择、说明和操作区域正常。保留的图例为 [木料](screenshots/painted_items_timber.png)、[元石](screenshots/painted_items_currency.png)、[绷带](screenshots/painted_items_bandage.png)、[商铺](screenshots/painted_items_shop.png)、[960 背包](screenshots/painted_items_960.png)。夹具额外放入木料、碎石、玉石和兔肉，不代表正常开局赠送这些物品。
+两组成功快照均无脚本或解析错误。检查入口为 `canontest`，截图入口为 `bag itemtimber itemcurrency itembandage shop camp`；已打开检查两种窗口下的木料、绷带、商铺，以及 1280 下的元石、外部蛊和营地。图片没有底板，数量、选择、说明和操作区域正常。保留的图例为 [木料](../docs/screenshots/painted_items_timber.png)、[元石](../docs/screenshots/painted_items_currency.png)、[绷带](../docs/screenshots/painted_items_bandage.png)、[商铺](../docs/screenshots/painted_items_shop.png)、[960 背包](../docs/screenshots/painted_items_960.png)。夹具额外放入木料、碎石、玉石和兔肉，不代表正常开局赠送这些物品。
 
 本次没有增加镜像断言；304 是合并快照现有整套回归数，包含同时开发的新蛊、生态和修缮内容，不是新增 304 项插图测试。实际日志：[1280](../docs/validation/items-1280.txt)、[960](../docs/validation/items-960.txt)、[执行摘要和插图代码摘要](../docs/validation/items-results.json)。环境为 Godot 4.3、Windows、GL Compatibility / GTX 1050 Ti，测试隔离工程和存档；窗口截图及程序输入不是桌面人工长时试玩。主工程编辑器导入也已通过。后续共享工作区地图扩充不包含在以上快照结论中。
 
@@ -1046,7 +1075,7 @@ M 地图支持 100%–800% 独立缩放、鼠标锚点、左/中键拖动、全�
 
 精简证据：[1280 日志](../docs/validation/gu-expansion-1280.txt)、[960 日志](../docs/validation/gu-expansion-960.txt)、[执行结果及脚本摘要](../docs/validation/gu-expansion-results.json)。两轮没有 SCRIPT ERROR / Parse Error；月光蛊和黑豕蛊饿死警告来自预期用例。合并工程含同期环境与生态改动，此处只对上述新蛊及共享回归作结论，不把测试总数视为所有生态内容的验收。
 
-已打开两种窗口尺寸的图鉴、人物与炼化截图核对，1280 另核对商铺；六个蛊图按钮可读，长文本与炼化列表可滚动。截图：[小光与六蛊列表](screenshots/gu_light.png)、[白豕](screenshots/gu_white_boar.png)、[黑豕](screenshots/gu_black_boar.png)、[商铺](screenshots/gu_expansion_shop.png)、[永久力量](screenshots/gu_training.png)、[六蛊炼化](screenshots/gu_expansion_refine.png)、[960 图鉴](screenshots/gu_expansion_960.png)。截图夹具预置全部蛊，正常开局仍只有未炼化月光蛊。本次没有桌面人工长时试玩或长时性能测量。
+已打开两种窗口尺寸的图鉴、人物与炼化截图核对，1280 另核对商铺；六个蛊图按钮可读，长文本与炼化列表可滚动。截图：[小光与六蛊列表](../docs/screenshots/gu_light.png)、[白豕](../docs/screenshots/gu_white_boar.png)、[黑豕](../docs/screenshots/gu_black_boar.png)、[商铺](../docs/screenshots/gu_expansion_shop.png)、[永久力量](../docs/screenshots/gu_training.png)、[六蛊炼化](../docs/screenshots/gu_expansion_refine.png)、[960 图鉴](../docs/screenshots/gu_expansion_960.png)。截图夹具预置全部蛊，正常开局仍只有未炼化月光蛊。本次没有桌面人工长时试玩或长时性能测量。
 
 
 ## 破坏与修缮专项
@@ -1069,7 +1098,7 @@ M 地图支持 100%–800% 独立缩放、鼠标锚点、左/中键拖动、全�
 
 两种分辨率下均打开修缮菜单和室内损伤截图检查；1280 另检查废墟。面板、文字、材料按钮均在视口内。截图夹具预置毁损和材料，不是正常开局状态。窗口输入和截图属于自动回归，未做桌面人工长时试玩；未测量新增玩法的长时性能。
 
-最终合并证据：[1280 日志](../docs/validation/destruction-1280.txt)、[960 日志](../docs/validation/destruction-960.txt)、[结果与运行脚本指纹](../docs/validation/destruction-results.json)。两轮均无 SCRIPT ERROR / Parse Error；月光蛊和黑豕蛊饿死警告来自预期断言。场景图：[检查修缮](screenshots/destruction_repair.png)、[竹楼废墟](screenshots/destruction_world.png)、[室内损伤](screenshots/destruction_interior.png)、[960 修缮](screenshots/destruction_repair_960.png)。
+最终合并证据：[1280 日志](../docs/validation/destruction-1280.txt)、[960 日志](../docs/validation/destruction-960.txt)、[结果与运行脚本指纹](../docs/validation/destruction-results.json)。两轮均无 SCRIPT ERROR / Parse Error；月光蛊和黑豕蛊饿死警告来自预期断言。场景图：[检查修缮](../docs/screenshots/destruction_repair.png)、[竹楼废墟](../docs/screenshots/destruction_world.png)、[室内损伤](../docs/screenshots/destruction_interior.png)、[960 修缮](../docs/screenshots/destruction_repair_960.png)。
 
 ## 环境与隔离
 
@@ -1109,7 +1138,7 @@ Godot 4.3 stable，Windows，OpenGL 3.3 / Compatibility，NVIDIA GeForce GTX 105
 
 三张原图均为 1254×1254、RGBA，透明通道范围 0–255；项目文件的 SHA-256 与 SOURCE.json 中记录的原始输出一致。没有把新版生成图错误归入旧 Game-icons.net 的许可。
 
-[蛊虫图鉴](screenshots/painted_gu.png)、[玉皮](screenshots/painted_jade.png)、[酒虫](screenshots/painted_liquor.png)、[空窍](screenshots/painted_aperture.png)、[炼化](screenshots/painted_refine.png)、[委托](screenshots/commissions.png)、[营地](screenshots/camp_actions.png)、[游历记录](screenshots/travel_notes.png)、[960 图鉴](screenshots/painted_960.png)。
+[蛊虫图鉴](../docs/screenshots/painted_gu.png)、[玉皮](../docs/screenshots/painted_jade.png)、[酒虫](../docs/screenshots/painted_liquor.png)、[空窍](../docs/screenshots/painted_aperture.png)、[炼化](../docs/screenshots/painted_refine.png)、[委托](../docs/screenshots/commissions.png)、[营地](../docs/screenshots/camp_actions.png)、[游历记录](../docs/screenshots/travel_notes.png)、[960 图鉴](../docs/screenshots/painted_960.png)。
 
 截图夹具预置蛊虫和部分探索记录；正常开局仍只有未炼化月光蛊。玉皮外形为有参考依据的美术推导，五个委托是可选沙盒安排，不宣称原著剧情原样实现。
 
@@ -1138,11 +1167,11 @@ Godot 4.3 stable，Windows，OpenGL 3.3 / Compatibility，NVIDIA GeForce GTX 105
 
 352 项主回归包括旧规则、战斗、身体、室内、修缮、蛊虫与委托等共享验证，并检查十五处探索点和十三处栖息地中心的 BFS 通路、48 个分块、80 / 160 行宽迷雾迁移。总数不是本次新增的测试数量。原“青茅山行记”仍只计九处，新增地点不增加原委托门槛。
 
-已打开检查 1280 的动物图鉴、妖兽图鉴、幼体场景、修炼场景、全图和营地环境，以及 960 的两类图鉴。分类、插画和按钮可读，列表可滚动。保留图例：[动物](screenshots/wildlife_animals.png)、[妖兽](screenshots/wildlife_beasts.png)、[扩大地图](screenshots/wildlife_expanded_map.png)、[960 动物](screenshots/wildlife_animals_960.png)、[960 妖兽](screenshots/wildlife_beasts_960.png)。原始修炼截图预置成年和进度，暂停场景只作外观检查，实际修炼条件以行为断言为准。
+已打开检查 1280 的动物图鉴、妖兽图鉴、幼体场景、修炼场景、全图和营地环境，以及 960 的两类图鉴。分类、插画和按钮可读，列表可滚动。保留图例：[动物](../docs/screenshots/wildlife_animals.png)、[妖兽](../docs/screenshots/wildlife_beasts.png)、[扩大地图](../docs/screenshots/wildlife_expanded_map.png)、[960 动物](../docs/screenshots/wildlife_animals_960.png)、[960 妖兽](../docs/screenshots/wildlife_beasts_960.png)。原始修炼截图预置成年和进度，暂停场景只作外观检查，实际修炼条件以行为断言为准。
 
 精简证据：[生态 1280 日志](../docs/validation/wildlife-1280.txt)、[主回归 1280 日志](../docs/validation/wildlife-canon-1280.txt)、[生态 960 日志](../docs/validation/wildlife-960.txt)、[命令与测试快照脚本摘要](../docs/validation/wildlife-results.json)。成功运行无 SCRIPT ERROR / Parse Error；主回归的饿死警告来自预期用例。九张生灵 PNG 的 SHA-256 均与生成来源记录一致，完整提示词保存在 [SOURCE.json](assets/wildlife/painted/SOURCE.json)。
 
-最终小窗口固定快照补充：[生态 195 项](../docs/validation/wildlife-final-960.txt)、[主回归 352 项](../docs/validation/wildlife-canon-960.txt)。仅补入 Main 的截图夹具，使观察者处于妖兽修炼所需的 300 像素以外，并更新头顶标签使用的玩家坐标；没有修改生态玩法。五张最终 960 截图均已打开，更新了图鉴图片并保留[成长场景](screenshots/wildlife_growth.png)与[修炼场景](screenshots/wildlife_cultivation.png)。当前生态核心脚本与该通过快照逐文件校验；共享工作区其他功能改动需各自完成合并验收。
+最终小窗口固定快照补充：[生态 195 项](../docs/validation/wildlife-final-960.txt)、[主回归 352 项](../docs/validation/wildlife-canon-960.txt)。仅补入 Main 的截图夹具，使观察者处于妖兽修炼所需的 300 像素以外，并更新头顶标签使用的玩家坐标；没有修改生态玩法。五张最终 960 截图均已打开，更新了图鉴图片并保留[成长场景](../docs/screenshots/wildlife_growth.png)与[修炼场景](../docs/screenshots/wildlife_cultivation.png)。当前生态核心脚本与该通过快照逐文件校验；共享工作区其他功能改动需各自完成合并验收。
 
 文档收尾运行 `python -X utf8 tools/check_docs.py --report .test-runs/wildlife-doc-audit.json`，31 份活动 Markdown 和本地链接检查零错误；未重新核验外部网址。同步动物/妖兽专题、地图、README、CANON、开发导航、检查入口与本节证据，未将繁殖、驯养或完整生态勾选为完成。
 
@@ -1164,7 +1193,7 @@ Godot 4.3 stable，Windows，OpenGL 3.3 / Compatibility，NVIDIA GeForce GTX 105
 
 证据：[动画 1280](../docs/validation/wildlife-motion-wildlifeanimtest-1280.txt)、[最终动画 960](../docs/validation/wildlife-motion-wildlifeanimtest-960.txt)、[生态 1280](../docs/validation/wildlife-motion-wildlifetest-1280.txt)、[最终生态 960](../docs/validation/wildlife-motion-wildlifetest-960.txt)、[实际命令与逐快照 SHA-256](../docs/validation/wildlife-motion-results.json)。收尾比对时六个动画核心/测试文件与最终通过快照一致，Main 及世界文件各快照摘要另外保留；共享工作区后续修改需分别验收。
 
-已打开核对两种尺寸下的走跑、左向镜像、攻击、受伤、倒伏阶段，以及野外成长与妖兽修炼场景。最终演示由实际窗口逐帧捕获，共 90 帧、15 fps、6 秒，导出 [GIF](screenshots/wildlife_motion.gif) 和 [MP4](screenshots/wildlife_motion.mp4)；视频信息确认 1280×720、90 帧、时长 6 秒。演示夹具直接驱动同一动画，不是整段 AI 战斗录像；真实伤害由专项调用主循环验证。截图见 [动作索引](screenshots/README.md#动物与妖兽动作--2026-11-18)。未进行长时人工试玩或性能测量。
+已打开核对两种尺寸下的走跑、左向镜像、攻击、受伤、倒伏阶段，以及野外成长与妖兽修炼场景。最终演示由实际窗口逐帧捕获，共 90 帧、15 fps、6 秒，导出 [GIF](../docs/screenshots/wildlife_motion.gif) 和 [MP4](../docs/screenshots/wildlife_motion.mp4)；视频信息确认 1280×720、90 帧、时长 6 秒。演示夹具直接驱动同一动画，不是整段 AI 战斗录像；真实伤害由专项调用主循环验证。截图见 [动作索引](../docs/screenshots/README.md#动物与妖兽动作--2026-11-18)。未进行长时人工试玩或性能测量。
 
 环境为 Godot 4.3.stable.official.77dcf97d8 / Windows / OpenGL 3.3 Compatibility / NVIDIA GeForce GTX 1050 Ti，驱动 560.94。所有自动运行使用 `tools/check_game.py` 隔离工程和 user://，未读取或覆盖玩家存档。同步 README、动物/妖兽专题、CANON、来源、技术导航和检查入口；文档检查与差异空白检查单独执行，不增加游戏通过数。
 
@@ -1189,7 +1218,7 @@ Godot 4.3 stable，Windows，OpenGL 3.3 / Compatibility，NVIDIA GeForce GTX 105
 
 ## 十三种用途蛊与二十九蛊整合 — 2026-11-18
 
-新增溪流（原著名录、玩法改编）、焰星、霜针、藤缚、青丝缝伤、松脂止血、净露、逐风、萤瞳、回声、砾壳、竹锯和枯叶隐息。其余十二种均标原创；十三张独立透明图、专属配方、三寨交易、实际催动和存档已接入，规则见 [用途扩展](../蛊虫用途扩展.md)。
+新增溪流（原著名录、玩法改编）、焰星、霜针、藤缚、青丝缝伤、松脂止血、净露、逐风、萤瞳、回声、砾壳、竹锯和枯叶隐息。其余十二种均标原创；十三张独立透明图、专属配方、三寨交易、实际催动和存档已接入，规则见 [用途扩展](../docs/design/蛊虫用途扩展.md)。
 
 | 隔离检查 | 实际结果 |
 | --- | --- |
@@ -1208,13 +1237,13 @@ Godot 4.3 stable，Windows，OpenGL 3.3 / Compatibility，NVIDIA GeForce GTX 105
 
 已打开检查两个窗口尺寸下的商铺、治疗分类图鉴与持续效果，界面可滚动，无新增遮挡。截图夹具预置购入、已发现蛊和状态，不是正常开局。十三张图片逐一确认 RGBA/透明通道及 SHA-256 与来源记录一致。完整提示词随工程保存。
 
-证据：[1280 专项](../docs/validation/utility-gu-1280-utilitygutest.txt)、[960 专项](../docs/validation/utility-gu-960-utilitygutest.txt)、[完整规则](../docs/validation/utility-gu-1280-canontest.txt)、[实际命令与源码哈希](../docs/validation/utility-gu-results.json)、[文档检查](../docs/validation/utility-gu-docs.json)。截图见 [用途蛊索引](screenshots/README.md#用途扩展蛊--2026-11-18)。
+证据：[1280 专项](../docs/validation/utility-gu-1280-utilitygutest.txt)、[960 专项](../docs/validation/utility-gu-960-utilitygutest.txt)、[完整规则](../docs/validation/utility-gu-1280-canontest.txt)、[实际命令与源码哈希](../docs/validation/utility-gu-results.json)、[文档检查](../docs/validation/utility-gu-docs.json)。截图见 [用途蛊索引](../docs/screenshots/README.md#用途扩展蛊--2026-11-18)。
 
 环境：Godot 4.3.stable.official.77dcf97d8，Windows，OpenGL 3.3 Compatibility，NVIDIA GTX 1050 Ti / 驱动 560.94。通过 `tools/check_game.py` 隔离工程和 user://，未读取或覆盖玩家存档。本次是窗口渲染与程序输入验证，未做长时人工试玩、性能测量或完整经济平衡验收。
 
 ## 六十蛊扩充与三十一种原创蛊 — 2026-11-19
 
-正式名录从 29 增至 60（46 种一转、14 种二转）。31 张新插画逐只生成、检查真实 alpha 并原样入库；供养、三寨库存、R 炼化、Q 实例绑定、技能、人物状态、环境和存档均接入。完整名录与边界见 [六十蛊扩充](../六十蛊扩充.md)。
+正式名录从 29 增至 60（46 种一转、14 种二转）。31 张新插画逐只生成、检查真实 alpha 并原样入库；供养、三寨库存、R 炼化、Q 实例绑定、技能、人物状态、环境和存档均接入。完整名录与边界见 [六十蛊扩充](../docs/design/六十蛊扩充.md)。
 
 | 快照 | 分辨率 / 范围 | 实际结果 |
 | --- | --- | --- |
@@ -1227,4 +1256,4 @@ Godot 4.3 stable，Windows，OpenGL 3.3 / Compatibility，NVIDIA GeForce GTX 105
 
 早期失败保留于结果 JSON：修复了战斗夹具碰撞/动物成长重算 HP、测试函数名，以及人物状态空字段和百分号格式问题。共享开窍功能缺文件的中间快照和新旧测试夹具混用曾阻止导入，之后改用完整合并工程。月霓裳鼠标指向断言曾在大窗口间歇失败，补充视口输入和诊断后最终两种窗口均通过；保留失败记录，不将单次通过等同于桌面人工长时试玩。
 
-证据：[命令、日志索引与源码 SHA-256](../docs/validation/sixty-gu-results.json)、[两种窗口截图](screenshots/README.md#六十蛊图鉴与三寨获取--2026-11-19)、[插画来源及 SHA-256](assets/gu/painted/SOURCE.json)、[完整提示词](assets/gu/painted/SIXTY-PROMPTS.json)。Godot 4.3 / GL Compatibility / NVIDIA GeForce GTX 1050 Ti；全程使用隔离工程和 user://，未使用玩家真实存档，未作长时性能结论。
+证据：[命令、日志索引与源码 SHA-256](../docs/validation/sixty-gu-results.json)、[两种窗口截图](../docs/screenshots/README.md#六十蛊图鉴与三寨获取--2026-11-19)、[插画来源及 SHA-256](assets/gu/painted/SOURCE.json)、[完整提示词](assets/gu/painted/SIXTY-PROMPTS.json)。Godot 4.3 / GL Compatibility / NVIDIA GeForce GTX 1050 Ti；全程使用隔离工程和 user://，未使用玩家真实存档，未作长时性能结论。

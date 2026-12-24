@@ -1,10 +1,12 @@
 # 当前检查与历史入口
 
-更新：2026-12-14。[回归工作流](../SKILL.md) · [实际验证记录](../../../../godot/VALIDATION.md) · [截图索引](../../../../godot/screenshots/README.md)。
+更新：2026-12-24。[回归工作流](../SKILL.md) · [实际验证记录](../../../../godot/VALIDATION.md) · [截图索引](../../../../docs/screenshots/README.md)。
 
 ## 运行与判读
 
 从根目录使用 `python -X utf8 tools/check_game.py --checks <入口> --resolution 1280x720 --timeout 240`，需要时加 `--godot`。运行器复制工程，并为每项检查设置独立用户数据命名空间；同一角色的重启检查保留对应测试命名空间。窗口测试顺序执行，尤其不能并行运行依赖鼠标或窗口切换的检查。
+
+通过 `--source-project` 指定开发快照时要保留测试场景与脚本。只有运行文件的发行快照可单独执行空的 `--checks` 检查导入，运行行为专项请使用开发工程。截图检查要求在本次运行生成对应的 PNG 文件。
 
 行为专项需同时满足退出正常、对应大写 `XXXTEST checked=非零 failures=[]` 且无 SCRIPT ERROR / Parse Error；数目含截图保存断言时应说明。界面变化检查 1280×720 与 960×540，打开图片核对，不以截图文件存在代替视觉验收。完整参数以 [check_game.py](../../../../tools/check_game.py) 的 CHECKS / SHOTS 为准。
 
@@ -50,6 +52,7 @@
 | `wildlifetest` | 动物/妖兽身份、栖息地/安全刷新、成长与修炼中断/上限、掉落、暂停、保存和图鉴按钮 |
 | `wildlifeanimtest` | 九物种真实动画、命中时刻/闪避/阻挡/打断、步态/暂停、死亡结算与保存；真实畅通路径上狼与两类妖兽追击、真实碰撞后停止迈步 |
 | `rendertest` | 按镜头创建/释放地物、离屏破坏与读档废墟、预加载中途破坏、山体/洞层实际纹理更新、静止复用和缓存预算 |
+| `worldquerytest` | 固定点计时，比较房屋与山脚全表结果、核对范围命中顺序和破损恢复，逐像素核对读档小地图。耗时用于同机对照，不设硬件门槛 |
 | `perftest` | 完整画质，开局预热 3 秒后采样 5 秒；`PERF_SUMMARY` 的均帧率 ≥55、P95 ≤22 ms 才满足当前 60 FPS 目标的窗口容差；缺数据失败 |
 | `perfscenes` | 同门槛检查开局、行走、180 px/s 跨区镜头移动、0.65 缩放、两层地下、室内与短时生灵攻击；窗口需前台且串行执行，建议 timeout 240 |
 
@@ -77,6 +80,6 @@
 
 ## 历史入口
 
-旧 `featuretest`、`polishtest`、`probe`、`bodytest`、`bagtest`、`refinetest`、`skilltest`、`bosstest`、`hosttest`、`poitest`、`test_hunger.tscn` 及 bench 含退役 ID 或经验/再生/元素矩阵/休眠预期，仅用于定位历史。不得用其退出成功证明当前规则通过。
+旧生态场景、通用元素矩阵、固定首领与杀怪经验等退役测试已移除。对应记录仅保留历史意义。当前测试由 `godot/tests/TestMain.gd` 或独立 SceneTree 脚本启动。
 
-`shotrefine` 使用当前 `GU_ORDER`，与旧 `refinetest` 不同；`shotbag` 使用正式物品，`shotreaction` 显示具体蛊效说明。文档静态检查为 `python -X utf8 tools/check_docs.py`，要求 errors=0，但不替代语义、游戏或视觉验收。
+`shotrefine` 使用当前 `GU_ORDER`，`shotbag` 使用正式物品，`shotreaction` 显示具体蛊效说明。文档静态检查为 `python -X utf8 tools/check_docs.py`，要求 errors=0，但不替代语义、游戏或视觉验收。

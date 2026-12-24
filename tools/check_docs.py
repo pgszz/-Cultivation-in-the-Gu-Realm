@@ -106,9 +106,9 @@ def inspect(path: Path) -> tuple[list[str], list[tuple[int, str]], set[str]]:
 def source_facts() -> list[str]:
     """Narrow drift guards; semantic claims still need human/code review."""
     errors = []
-    game = (ROOT / "godot/scripts/GameData.gd").read_text(encoding="utf-8-sig")
+    game = (ROOT / "godot/scripts/data/GameData.gd").read_text(encoding="utf-8-sig")
     main = (ROOT / "godot/scripts/Main.gd").read_text(encoding="utf-8-sig")
-    art = (ROOT / "godot/scripts/GuArt.gd").read_text(encoding="utf-8-sig")
+    art = (ROOT / "godot/scripts/art/GuArt.gd").read_text(encoding="utf-8-sig")
     home = (ROOT / "README.md").read_text(encoding="utf-8-sig")
     details = (ROOT / "godot/README.md").read_text(encoding="utf-8-sig")
     width = re.search(r"const MAP_W := (\d+)", game)

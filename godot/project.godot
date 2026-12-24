@@ -14,13 +14,10 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [autoload]
 
-Hunger="*res://scripts/HungerSystem.gd"
-Plants="*res://scripts/PlantSystem.gd"
-Animals="*res://scripts/AnimalSystem.gd"
-Monsters="*res://scripts/MonsterSystem.gd"
-Food="*res://scripts/FoodSystem.gd"
-Inv="*res://scripts/Inventory.gd"
-Gus="*res://scripts/GuManager.gd"
+Hunger="*res://scripts/gu/HungerSystem.gd"
+Food="*res://scripts/gu/FoodSystem.gd"
+Inv="*res://scripts/services/Inventory.gd"
+Gus="*res://scripts/gu/GuManager.gd"
 
 [debug]
 

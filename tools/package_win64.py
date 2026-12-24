@@ -48,8 +48,8 @@ def require(ok, detail):
 
 def inputs(source):
     paths = [source / x for x in ("project.godot", "main.tscn", ATLAS)]
-    # Main.gd directly references test classes. Keep those dependencies, never test artifacts.
-    paths.extend(p for p in (source / "scripts").glob("*.gd")
+    # Only ship runtime modules. Development scenes and suites live under tests/.
+    paths.extend(p for p in (source / "scripts").rglob("*.gd")
                  if re.fullmatch(r"[A-Z][A-Za-z0-9_]+\.gd", p.name))
     for folder in ("character_library", "gu/painted", "items/painted", "painted_world",
                    "people", "people/canon", "shang_city", "ui", "wildlife", "wildlife/painted"):

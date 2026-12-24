@@ -10,7 +10,7 @@ description: 为《蛊道修仙》实现或修复 Godot 4.3 游戏功能，处�
 ## 定位实际运行链路
 
 - 先读根目录 `AGENTS.md`、`godot/project.godot` 和相关代码。入口是 `main.tscn` → `Main.gd`，大量节点由 `_build_*` 动态实例化，不只靠 `.tscn` 判断场景结构。
-- 对目标类搜索构造、方法调用、信号连接和 Autoload 注册，确认它是否已接入。`ElementSystem.gd`、`DestructibleTerrain.gd` 等文件的存在不能证明主地图在用它们；旧通用元素自动反应已退役；以 `GameData.GU` 和实际调用链为准。
+- 对目标类搜索构造、方法调用、信号连接和 Autoload 注册，确认它是否已接入。正式脚本按职责分目录，见[工程分工](../../../docs/development/技术方案.md#目录与依赖)。新专项放在 `godot/tests/`，避免正式入口引用测试脚本。旧通用元素自动反应已退役，以 `GameData.GU` 和实际调用链为准。
 - 实时战斗、捕获和炼化主要在 `Main.gd`；修改时沿输入 → 判定 → 状态变化 → 表现 → 存档追踪，避免只新增一个无人调用的类。
 - 先查看 `godot/CANON.md`，再查看任务涉及的设计文档；区分原著事实、游戏模拟参数、尚未实现与旧设定。当前主打自由探索，遵守原著规则但不强制照小说剧情走；新增沙盒地点和采集安排注明为游戏设计。数值或规则存在实质冲突且无法从用户要求判断时，再询问需要的选择。
 
@@ -22,7 +22,7 @@ description: 为《蛊道修仙》实现或修复 Godot 4.3 游戏功能，处�
 | 皮蛊、临时力量、耐力、腾跃 | `GuEffects`、`Main.damage_player/do_dash/_update_owned_gu`、`Player.melee_attack`；注意皮蛊互斥、资源原子结算、真实部位拉伤及无穿墙/无敌 |
 | 捕获、炼化、装备、喂食 | `player.captured` / `owned`、`Main._finish_refine`、`Gus.owned_gus`、`GuVirtual`、`Hunger`、`Food`、`Inv` |
 | 人体伤害、死亡、治疗 | `BodyComponent`、`Main.damage_player` / `player_death` / `respawn` / `_use_bandage`、`BodyUI` |
-| 地图、生态、地标 | `World`、`GameData`、`Main._spawn_initial_enemies` / `random_spawn` / `_try_poi_interact`、小地图与目标提示 |
+| 地图、生态、地标 | `World`、`GameData`、`WildlifeData`、`WildlifeSystem.try_spawns`、`Main._spawn_initial_enemies` / `_try_poi_interact`、小地图与目标提示 |
 | 移动人员、商队与强盗 | `PopulationSystem`、`WorldPerson`、`Main.active_npcs/person_talk_blocker`、`VillageUI.show_traveler`；日程、路线/碰撞、交战、交易和 population 存档一起检查 |
 | 界面、快捷键 | `Main._build_ui_overlays` / `_unhandled_input`、目标 UI 类、暂停状态与输入拦截 |
 | 委托、营地、游历记录 | `CommissionLedger`、`VillageUI`、`MiniMapUI`、`Main._try_poi_interact/claim_camp_supplies/field_bandage` |
@@ -31,7 +31,7 @@ description: 为《蛊道修仙》实现或修复 Godot 4.3 游戏功能，处�
 
 ## 项目中特别容易遗漏的约束
 
-- `GU` 和 `GU_ORDER` 是正式名录，批次边界由 [蛊虫图鉴](../../../蛊虫图鉴.md) 统一索引。小光和新增七种蛊的精确食材未核实，采用各自独立的供养抽象，不得当成原著配方。新增蛊先核对名字、转数、用养炼与获取方式；旧 60 蛊表和通用元素公式不能直接恢复。
+- `GU` 和 `GU_ORDER` 是正式名录，批次边界由 [蛊虫图鉴](../../../docs/design/蛊虫图鉴.md) 统一索引。小光和新增七种蛊的精确食材未核实，采用各自独立的供养抽象，不得当成原著配方。新增蛊先核对名字、转数、用养炼与获取方式；旧 60 蛊表和通用元素公式不能直接恢复。
 - 用户已允许原创蛊虫；当前用途蛊含第三批十三种（溪流为原著名录、玩法改编，其余十二种原创）与第四批三十一种原创，此后又增五种原著舍利和 35 种原创，其后肉身批次新增20种至正式名录一百二十种（`BodyGuEffects`、`bodygutest`、`肉身状态蛊.md`），此前百蛊详见 `百蛊扩充.md`。资质蛊集中四/五转；舍利严格同转、一次性升小阶，消耗失败回滚。`UtilityGuEffects` 管理实际效果与共享冷却，新增配方明确标原创；不能为原创配方写待原著考据。
 - 蛊虫模板 ID、运行时实例 ID、中文显示名不能混用。饥饿注册与喂食要使用对应实例身份；加载后还要恢复注册及引用。
 - 背包放外部物品与外部携带蛊；空窍管理元海和寄居；三个快捷键绑定实例 ID，不限制蛊虫拥有数。保存位置、身份、饥饿和本命关系时同时检查 UI 联动。
