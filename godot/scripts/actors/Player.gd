@@ -4,16 +4,20 @@ extends Node2D
 ## 玩家：只负责数据与绘制，移动/战斗由 Main 驱动。
 
 var game: Node
-var appearance := CharacterAppearance.new()
 var radius := 12.0
 
 var aperture := ApertureState.new()
 var rank: int:
 	get: return aperture.rank
 	set(value): aperture.rank=clampi(value,0,5)
-var skill_slots: Array[String] = ["","",""]
+var skill_slots: Array[String] = []
+var gu_bar := GuBar.new()
 var vital_gu_id := ""
-var jade_guard := false
+var jade_guard_id := ""
+var jade_guard := false:
+	set(value):
+		jade_guard=value
+		if not value: jade_guard_id=""
 var light_support_id := ""
 var boar_cultivation := BoarCultivation.new()
 var gu_effects := GuEffects.new()
@@ -30,7 +34,10 @@ var max_yuan: float:
 	get: return aperture.capacity
 	set(value): aperture.capacity=clampf(value,20,99)
 var speed := 168.0
-var atk := 11.0
+var atk: float:
+	get: return CombatBalance.OPEN_ATTACK if aperture.is_open() else CombatBalance.MORTAL_ATTACK
+var combo_hits := 0
+var combo_left := 0.0
 var atk_bonus := 0.0
 var def_bonus := 0.0
 var spd_bonus := 0.0
@@ -54,7 +61,6 @@ var iframes := 0.0
 var shield := 0.0
 var cast_flash := 0.0
 var hurt_flash := 0.0
-var cast_cds := [0.0, 0.0, 0.0]
 var regen := 0.0
 var dead := false
 var body: BodyComponent
@@ -77,6 +83,10 @@ var _last_position := Vector2.ZERO
 var walking := false
 var swimming := false
 
+
+func _init() -> void:
+	skill_slots.resize(GuBar.WIDTH)
+	skill_slots.fill("")
 
 func _process(delta: float) -> void:
 	var distance := position.distance_to(_last_position)
@@ -110,6 +120,15 @@ func _ready() -> void:
 	body.part_destroyed.connect(_on_part_destroyed)
 
 func _on_part_destroyed(part: String) -> void:
+	if body.parts[part].severed and game!=null: game.fx.sever(self,part)
+	if not body.can_dash(): dash_t=0
+	if part in ["hand_l","hand_r"] and not body.has_arm():
+		reset_combo()
+		if gu_effects.brute_id!="": gu_effects.cancel(gu_effects.brute_id)
+		if game!=null:
+			game.combat.guard_left=0
+			game.combat.clear_counter()
+			recall_palm_gu()
 	injury_region=part
 	injuries.last_hit=part
 	injury_severe=true
@@ -124,11 +143,18 @@ func _on_body_died(reason: String) -> void:
 			game.add_log("你因%s倒下了。" % reason, Color("#d9534f"))
 
 
-func take_body_hit(damage: float, element: String = "none", region: String = "") -> Dictionary:
+func recall_palm_gu() -> void:
+	if body.has_arm() or not aperture.is_open(): return
+	for gu in get_node("/root/Gus").owned_gus:
+		if gu.location=="body": gu.location="aperture"
+
+
+func take_body_hit(damage: float, element: String = "none", region: String = "", blade: bool = false) -> Dictionary:
 	if body == null:
 		return {}
 	var part := region if region != "" else body.pick_region()
-	var result:=body.apply_hit(part, damage * body.get_damage_taken_multiplier(), element)
+	var result:=body.apply_hit(part, damage * body.get_damage_taken_multiplier(), element, blade)
+	if not body.can_dash(): dash_t=0
 	injury_region=String(result.get("part",part))
 	injuries.last_hit=injury_region
 	injury_severe=bool(result.get("destroyed",false))
@@ -143,7 +169,11 @@ func reset_stats_for_rank(r: int) -> void:
 	aperture.rank = clampi(r,0,5)
 	max_hp = 100.0
 	hp = max_hp
-	atk = 11.0
+	atk_cd=0
+	atk_bonus=0
+	boar_cultivation.load_data({})
+	gu_effects.load_data({})
+	reset_combo()
 	xp_next = 100.0
 	body_gu.load_data({})
 	injury_region=""
@@ -152,7 +182,17 @@ func reset_stats_for_rank(r: int) -> void:
 	if injuries!=null: injuries.clear()
 	if body != null: body.setup(r)
 
+func melee_interval() -> float:
+	var interval:=CombatBalance.OPEN_INTERVAL if aperture.is_open() else CombatBalance.MORTAL_INTERVAL
+	return interval/maxf(0.5,body.get_attack_speed_multiplier() if body!=null else 1.0)
+
+func reset_combo() -> void:
+	combo_hits=0
+	combo_left=0
+
 func melee_attack() -> float:
+	if body!=null and not body.has_arm(): return 0.0
+	if not aperture.is_open(): return atk
 	return atk+atk_bonus+boar_cultivation.attack_bonus()+gu_effects.attack_bonus()
 
 
@@ -175,7 +215,7 @@ func tick_status(delta: float, main: Node) -> void:
 func _draw() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if dead:
-		animation.draw(self,false,0,false,"",appearance)
+		animation.draw(self,false,0,false,"",0,false,injuries)
 		return
 	injuries.draw_ground(self)
 	if game!=null and game.meditating:
@@ -187,7 +227,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO,19,0,TAU,28,Color(0.69,0.54,0.31,0.65),2)
 	var water_depth:=0.0
 	if swimming: water_depth=maxf(0,(10.0 if game.world.water_speed(position)<=0.5 else 3.0)-impact.height)
-	animation.draw(self,false,0,dash_t>0,"",appearance,water_depth,game!=null and game.low_quality,injuries,impact)
+	animation.draw(self,false,0,dash_t>0,"",water_depth,game!=null and game.low_quality,injuries,impact)
 	draw_set_transform(Vector2.ZERO)
 	if swimming:
 		# Water covers the feet; the wake follows actual movement and game time.

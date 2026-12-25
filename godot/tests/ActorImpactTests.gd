@@ -71,8 +71,8 @@ func _collision(wall: bool) -> void:
 	var label:="impact_wall_" if wall else "impact_box_"
 	var push:=Vector2.LEFT if wall else Vector2.RIGHT
 	if not wall:
-		game.strike_world(ORIGIN+Vector2(190,100),1,32,"none",Vector2.ZERO,-1,false,BOX,false)
-		suite.expect(d.health(BOX)==28,"box begins damaged but solid")
+		game.strike_world(ORIGIN+Vector2(190,100),1,138,"none",Vector2.ZERO,-1,false,BOX,false)
+		suite.expect(d.health(BOX)==16,"box begins damaged but solid")
 		game.world.interior._process(1.2)
 	victim.position=ORIGIN+(Vector2(-249,64) if wall else Vector2(66,106))
 	p.position=victim.position-push*48
@@ -99,7 +99,7 @@ func _collision(wall: bool) -> void:
 	var hp:=victim.hp
 	game.paused=false
 	game.basic_attack(victim.position)
-	suite.expect(victim.impact.active and victim.hp==hp-33,"brute melee launches on actual damage")
+	suite.expect(victim.impact.active and victim.hp==hp-28,"brute melee launches on actual damage")
 	var leftmost:=victim.position.x
 	var peak:=0.0
 	var compression:=0.0
@@ -122,10 +122,10 @@ func _collision(wall: bool) -> void:
 		await game.get_tree().process_frame
 		await suite.shot(label+"%02d"%i)
 	suite.expect(peak>22 and compression>0.1 and not victim.impact.active and victim.impact.height==0,"arc, landing and recovery")
-	suite.expect(victim.hp==hp-33,"contact does not apply the original damage twice")
+	suite.expect(victim.hp==hp-28,"contact does not apply the original damage twice")
 	if wall:
 		suite.expect(leftmost>=ORIGIN.x-326 and victim.position.x>leftmost+5,"solid wall stops and rebounds the actor")
-		suite.expect(d.health(WALL)<200 and d.health(WALL)>171.4,"one wall segment takes one impact")
+		suite.expect(d.health(WALL)<588 and d.health(WALL)>504,"one wall segment takes one impact")
 	else:
 		suite.expect(d.broken(BOX) and victim.position.x>ORIGIN.x+140 and victim.position.x<ORIGIN.x+181,"box breaks and actor continues with less momentum")
 		suite.expect(d.salvage_yield(BOX).is_empty(),"impact consumes salvage once")
@@ -189,6 +189,6 @@ func _defence_and_contact() -> void:
 	suite.expect(p.impact.height>0 and p.position.x>ORIGIN.x+300,"enemy projectile lifts player along its direction")
 	game._update_player(0.65)
 	suite.expect(p.hp==hp-26 and p.position.x<ORIGIN.x+325 and not p.impact.active,"player rebounds from wall, no extra damage")
-	suite.expect(game.world.destruction.health("interior:clinic:wall_e")==200,"enemy impact cannot award salvage")
+	suite.expect(game.world.destruction.health("interior:clinic:wall_e")==588,"enemy impact cannot award salvage")
 	p.impact.launch(p,game,Vector2.RIGHT,22)
 	victim.impact.launch(victim,game,Vector2.LEFT,22)

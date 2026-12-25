@@ -56,7 +56,7 @@ func setup(main: Node) -> void:
 		prop.art_id="house:"+String(b.art)
 		prop.visible=false
 		game.add_child(prop)
-		game.world.destruction.register("shang:"+b.id,"house",ShangCityData.body_rect(b.id),360,1.4,prop)
+		game.world.destruction.register_building("shang:"+b.id,"house",ShangCityData.body_rect(b.id),prop)
 		props.append(prop)
 	ui=ShangCityUI.new()
 	ui.city=self
@@ -114,7 +114,6 @@ func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 	for p in game.residents.values(): p.visible=false
 	game.fog.visible=false
 	for prop in props: prop.visible=true
-	game.player.impact.clear()
 	game.projectiles.clear()
 	game.pending_melee.clear()
 	game.fx.clear_transients()
@@ -308,10 +307,10 @@ func start_bout() -> bool:
 	if game.player.crystals<20: return fail("报名需 20 元石。")
 	if game.player.hp<game.player.max_hp*0.5 or game.player.body.unconscious: return fail("气血不足一半或失去意识，不能报名。")
 	bout_level=clampi((wins-losses)/10,0,2)
-	if not _transaction(func(): game.player.crystals-=20; bout=true,"报名成功。胜方获 50 元石；伤害真实，死亡将永久封存角色。"): return false
+	if not _transaction(func(): game.player.crystals-=20; bout=true,"报名成功。胜方获 %d 元石，死亡将永久封存角色。"%ShangCityData.OPPONENTS[bout_level].prize): return false
 	ui.close()
 	game.player.position=ShangCityData.ORIGIN+ShangCityData.ARENA.position+Vector2(150,230)
-	game.player.impact.clear()
+	game.clear_impacts()
 	game.projectiles.clear()
 	game.pending_melee.clear()
 	game._world_attack_held=false
@@ -321,6 +320,10 @@ func start_bout() -> bool:
 	opponent.resident_id="shang_opponent"
 	opponent.profile=ShangCityData.OPPONENTS[bout_level].duplicate()
 	opponent.npc_name=opponent.profile.name
+	opponent.combat_rank=opponent.profile.rank
+	opponent.combat_speed=opponent.profile.speed
+	opponent.interval=1.7
+	opponent.damage=opponent.profile.damage
 	opponent.max_hp=opponent.profile.hp
 	opponent.hp=opponent.max_hp
 	opponent.hostile=true
@@ -333,18 +336,20 @@ func finish_bout(won: bool) -> bool:
 	if not bout or game.player.dead: return false
 	# A victory can only be issued by actual depletion of the opponent's HP.
 	if won and (not is_instance_valid(opponent) or not opponent.defeated): return false
+	var prize:int=ShangCityData.OPPONENTS[bout_level].prize
 	if not _transaction(func():
 		bout=false
-		if won: wins+=1; game.player.crystals+=50
+		if won: wins+=1; game.player.crystals+=prize
 		else: losses+=1
-	,"演武胜出 · +50 元石，净胜 %d 场。"%(wins+1-losses) if won else "本场记负，报名费不退；保留当前伤势。"): return false
+	,"演武胜出 · +%d 元石，净胜 %d 场。"%[prize,wins+1-losses] if won else "本场记负，报名费不退；保留当前伤势。"): return false
 	if is_instance_valid(opponent): opponent.queue_free()
 	opponent=null
-	game.player.impact.clear()
+	game.clear_impacts()
 	game.projectiles.clear()
 	game.pending_melee.clear()
 	game.player.utility_gu.person_status.erase("shang_opponent")
 	game._world_attack_held=false
+	if won: game.combat.collected({},prize)
 	game.player.position=ShangCityData.ORIGIN+Vector2(1440,475)
 	ui.open("arena")
 	return true

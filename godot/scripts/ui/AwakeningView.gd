@@ -21,11 +21,6 @@ func _layout() -> void:
 	preview.size=Vector2(size.x*0.22,size.y*0.72)
 	preview.position=Vector2(size.x*0.22,size.y*0.10)
 
-func sync() -> void:
-	preview.appearance.texture=game.player.appearance.texture
-	preview.appearance.data=game.player.appearance.data
-	queue_redraw()
-
 func _draw() -> void:
 	if game==null: return
 	var scale_x:=size.x/900.0

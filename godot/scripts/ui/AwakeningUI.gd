@@ -89,7 +89,6 @@ func open() -> void:
 	game._world_attack_held=false
 	game.paused=true
 	show()
-	view.sync()
 	refresh()
 
 func begin() -> void:

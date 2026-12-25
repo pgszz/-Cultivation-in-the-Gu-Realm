@@ -19,7 +19,6 @@
 | 商家城与新地面 | 全景、透明商楼、八种地面，共十张原图 | [shang_city](../../godot/assets/shang_city/SOURCE.json) |
 | 普通物品与肉类 | 七种常用物品、七种肉类插图，`ItemArt` 统一引用 | [items](../../godot/assets/items/painted/SOURCE.json) |
 | 动物与妖兽 | 九张插画及运行时网格动作 | [wildlife](../../godot/assets/wildlife/painted/SOURCE.json) |
-| 玩家外观模板 | 代码绘制与导出，用户导入图仅在个人角色目录保存 | [character_templates](../../godot/assets/character_templates/SOURCE.json)、[导入格式](../guides/CHARACTER_ART.md) |
 | 程序表现 | 分层山岩/洞网、水帘、梯田、伤势标记、元海、UI、音效；未接外部背景音乐库 | 下方“程序绘制” |
 | 历史资源 | Ninja Adventure、旧蛊 SVG、早期整山图保留对照及许可；不作为当前正式蛊图 | 下方独立署名与历史状态 |
 | 截图与演示 | 按验证快照保存，非运行资源 | [截图索引](../screenshots/README.md) |
@@ -28,7 +27,7 @@
 
 ## 希望蛊插画 · 2026-11-19
 
-[hope_gu.png](../../godot/assets/gu/painted/hope_gu.png)使用内置图像生成工具制作，原样复制为 1254×1254 RGBA 透明插画。依据第一卷第5–6章的微弱白色光点描写，不添加昆虫肢体；柔光形状和笔触为美术表达。原始输出路径、SHA256 与尺寸见 [SOURCE](../../godot/assets/gu/painted/SOURCE.json)，完整提示词见 [HOPE-PROMPT](../../godot/assets/gu/painted/HOPE-PROMPT.json)。开窍中的光流、白色光膜和元海由程序绘制，角色外观复用现有角色系统，原著与模拟边界见 [开窍系统](../design/希望蛊开窍系统.md)。
+[hope_gu.png](../../godot/assets/gu/painted/hope_gu.png)使用内置图像生成工具制作，原样复制为 1254×1254 RGBA 透明插画。依据第一卷第5–6章的微弱白色光点描写，不添加昆虫肢体；柔光形状和笔触为美术表达。原始输出路径、SHA256 与尺寸见 [SOURCE](../../godot/assets/gu/painted/SOURCE.json)，完整提示词见 [HOPE-PROMPT](../../godot/assets/gu/painted/HOPE-PROMPT.json)。开窍中的光流、白色光膜和元海由程序绘制，开窍画面使用青衣主角原画，原著与模拟边界见 [开窍系统](../design/希望蛊开窍系统.md)。
 
 ## Ninja Adventure
 
@@ -48,8 +47,6 @@
 ## 程序绘制
 
 水帘和梯田、篝火与旧炉、室内布局、人体伤势标记、地图交互标记、空窍元海、界面和音效由项目代码绘制或合成。人物姿态变换、疾步残影、局部受击、建筑碎片坠落和扬尘也是项目代码实现。
-
-衣冠工坊的三种衣装、三种发型、体型与四方向动作由 [CharacterAppearance.gd](../../godot/scripts/actors/CharacterAppearance.gd) 原创程序绘制：先生成几何轮廓与渐变，再由 Godot 光栅化为透明图集。[人物与衣服模板](../../godot/assets/character_templates) 为同一生成器导出的 PNG，没有使用第三方图片输入；布局、参数与摘要见 [SOURCE.json](../../godot/assets/character_templates/SOURCE.json)。用户自行导入的 PNG 仅存于本机角色目录，不属于仓库素材。
 
 ## 人物、建筑与地图 · 原创生成
 

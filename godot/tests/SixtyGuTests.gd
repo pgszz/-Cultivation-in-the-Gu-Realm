@@ -186,7 +186,7 @@ func run(main: Node) -> void:
 	var other:GuVirtual=gus.add_gu("quick_cricket")
 	u.clear_active()
 	p.skill_slots[1]=other.id
-	p.cast_cds[1]=0
+	other.cast_left=0
 	game.cast_skill(1)
 	expect(not u.has("haste") and p.yuan==paid,"second instance cannot bypass template cooldown")
 	prepare()

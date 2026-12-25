@@ -30,11 +30,11 @@ SHOTS = {
 
 # SceneTree suites instantiate the real main scene. Other suites use its test subclass.
 MAIN_TESTS = (
-    "adventuretest", "appearancetest", "arttest", "awakeningtest", "bodygutest",
-    "canonpeopletest", "canontest", "charactertest", "controltest", "customizetest",
-    "droptest", "exchangetest", "guupgradetest", "guvfxtest", "hundredgutest",
-    "inspecttest", "journeytest", "librarytest", "maptest", "pilgrimagetest",
-    "populationtest", "rendertest", "shangtest", "sixtygutest", "socialtest",
+    "adventuretest", "appearancetest", "arttest", "awakeningtest", "balancetest", "bodygutest",
+    "canonpeopletest", "canontest", "charactertest", "combattest", "controltest",
+    "droptest", "dueltest", "exchangetest", "guupgradetest", "guvfxtest", "hundredgutest",
+    "inspecttest", "journeytest", "librarytest", "limbtest", "maptest", "pilgrimagetest",
+    "multigutest", "populationtest", "rendertest", "shangtest", "sixtygutest", "socialtest",
     "southwildstest", "statustest", "terraintest", "uilayouttest", "utilitygutest",
     "villagetest", "wildlifeanimtest", "wildlifetest",
 )
@@ -166,8 +166,6 @@ def main():
             passed=execute(check,extra,CHECKS[check])
             if check=="charactertest" and passed:
                 execute("characterrestart",extra,CHECKS[check])
-            if check=="customizetest" and passed:
-                execute("customizerestart",extra,CHECKS[check])
         for shot in args.screenshots:
             namespace("shot"+shot)
             execute("shot"+shot,["--resolution",args.resolution,*test_scene,"--","--shot"+shot],

@@ -62,21 +62,21 @@ func run(suite: RefCounted) -> void:
 	p.aperture.stage=0
 	p.aperture.essence=44
 	p.aperture.refined_essence=0
-	p.cast_cds=[0.0,0.0,0.0]
+	for instance in gus.owned_gus: instance.cast_left=0
 	game.cast_skill(1)
 	game.projectiles.clear()
 	game.cast_skill(0)
 	suite.expect(game.projectiles.size()==1 and game.projectiles[0].dmg==52 and game.projectiles[0].r==12,"light synergy doubles actual projectile damage and size")
 	suite.expect(is_equal_approx(p.aperture.essence,31.5),"synergy charges combined essence once")
 	p.aperture.essence=11
-	p.cast_cds[0]=0
+	moon.cast_left=0
 	game.projectiles.clear()
 	game.cast_skill(0)
 	suite.expect(game.projectiles.is_empty() and p.aperture.essence==11,"insufficient combined essence does not partially spend or fire")
 	game.move_gu(light.id,"bag")
 	suite.expect(game.active_light_gu()==null and p.light_support_id=="","removing the supporting instance cancels synergy")
 	p.aperture.essence=44
-	p.cast_cds[0]=0
+	moon.cast_left=0
 	game.cast_skill(0)
 	suite.expect(game.projectiles.size()==1 and game.projectiles[0].dmg==26 and GameData.GU.moon_blade.skill.dmg==26,"plain moon blade restored without mutating template")
 	game.move_gu(light.id,"aperture")
@@ -84,7 +84,7 @@ func run(suite: RefCounted) -> void:
 	game.equip_gu(black.id,2)
 	p.boar_cultivation.load_data({})
 	p.aperture.essence=44
-	p.cast_cds=[0.0,0.0,0.0]
+	for instance in gus.owned_gus: instance.cast_left=0
 	var wall:float=p.aperture.wall_progress
 	var realm:String=p.aperture.realm()
 	game.cast_skill(1)
@@ -94,11 +94,11 @@ func run(suite: RefCounted) -> void:
 	suite.expect(power>p.atk and p.aperture.wall_progress==wall and p.aperture.realm()==realm,"boar strength affects melee, not cultivation experience")
 	game.move_gu(white.id,"bag")
 	suite.expect(p.boar_cultivation.active_id=="" and p.melee_attack()==power,"taking out boar stops training without losing muscle strength")
-	p.cast_cds[2]=0
+	black.cast_left=0
 	game.cast_skill(2)
 	game._update_owned_gu(20)
 	suite.expect(is_equal_approx(p.boar_cultivation.progress,0.3) and is_equal_approx(p.boar_cultivation.daily_used,15) and p.boar_cultivation.active_id=="","black and white share daily safe dose; large delta cannot bypass it")
-	p.cast_cds[2]=0
+	black.cast_left=0
 	game.cast_skill(2)
 	suite.expect(p.boar_cultivation.active_id=="","switching boars cannot bypass daily limit")
 	var elapsed:float=p.boar_cultivation.day_elapsed
@@ -111,17 +111,17 @@ func run(suite: RefCounted) -> void:
 	suite.expect(p.boar_cultivation.daily_used==0 and is_equal_approx(p.boar_cultivation.progress,0.3),"new day restores safe dose without automatic training")
 	p.aperture.essence=0
 	p.aperture.refined_essence=0
-	p.cast_cds[2]=0
+	black.cast_left=0
 	game.cast_skill(2)
 	suite.expect(p.boar_cultivation.active_id=="","empty aperture cannot start free strength training")
 	p.aperture.essence=44
 	p.boar_cultivation.progress=0.99
-	p.cast_cds[2]=0
+	black.cast_left=0
 	game.cast_skill(2)
 	game._update_owned_gu(5)
 	suite.expect(p.boar_cultivation.progress==1 and p.boar_cultivation.active_id=="" and p.melee_attack()==p.atk+p.atk_bonus+11,"boar power stops at a finite body cap")
 	p.boar_cultivation.load_data({})
-	p.cast_cds[2]=0
+	black.cast_left=0
 	game.cast_skill(2)
 	p.iframes=0
 	game.damage_player(1)

@@ -6,6 +6,7 @@ extends RefCounted
 static var next_id := 0
 var location := "aperture" # aperture / body / bag
 var dead := false
+var cast_left := 0.0 # 单只蛊的临时冷却，换页、改键和取出时保留。
 var id: String
 var template_id: String
 var name: String
@@ -28,6 +29,9 @@ var preferred_food: String = ""
 
 # 品质
 var quality: String = "normal"  # normal, elite, boss
+
+func can_channel() -> bool:
+	return not dead and location in ["aperture","body"]
 
 func can_reside_in_palm() -> bool:
 	return template_id in ["moon_blade","little_light"]

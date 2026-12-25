@@ -108,7 +108,7 @@ func show_service(kind:String)->void:
 		"shop":
 			shop_filter.show()
 			title.text="古月商铺 · 补给"
-			description.text="蛊虫与专属供养。购得的蛊放进行囊，需 R 炼化、Q 绑定。库存与三寨上架属于游戏设计；原创蛊有明确标记。"
+			description.text="蛊虫与专属供养。购得的蛊放进行囊，按 R 炼化，Q 查看键位。库存与三寨上架属于游戏设计；原创蛊有明确标记。"
 			var petals:=_item_button("月兰花瓣 ×%d · 1 元石"%SettlementData.supply_count("moon_petals"),"moon_petals",_buy.bind("moon_petals",1))
 			supply_buttons["moon_petals"]=petals
 			actions.add_child(petals)
@@ -193,7 +193,7 @@ func _show_settlement(building: Dictionary) -> void:
 			description.text=("白家以溪流蛊为家族标志。" if building.clan=="bai" else "熊家以熊力蛊为家族标志，山寨位于青茅山较低的山脚。")+"寨中可补给、包扎、拜访住户和查阅山志。"
 		"shop":
 			shop_filter.show()
-			description.text="本寨蛊虫、专属蛊食与行路补给。购蛊后需 R 炼化、Q 绑定；溪流蛊效用为改编，其余新蛊标为原创。三寨均备有本批全部口粮。"
+			description.text="本寨蛊虫、专属蛊食与行路补给。购蛊后按 R 炼化，Q 查看键位；溪流蛊效用为改编，其余新蛊标为原创。三寨均备有本批全部口粮。"
 			_add_gu_stock(building.id)
 		"clinic":
 			description.text="普通医者可包扎出血伤口；毁损部位需要有相应作用的蛊术，普通包扎不会再生。"
@@ -492,8 +492,9 @@ func show_destruction(selected: String = "") -> void:
 	if obj.kind=="plank": salvage_note.text="地板破裂会减速，修缮需木料 ×1，拆除不产料。"
 	salvage_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	actions.add_child(salvage_note)
-	if physical<=0:
-		actions.add_child(UIStyle.label("普攻不足以破坏此物；升小阶不会增强肉身攻击。",14,UIStyle.GOLD))
+	if physical<=0 and obj.hp>0:
+		var required:=destruct.required_attack(selected,game.destruction_power())
+		actions.add_child(UIStyle.label("拳力不足，至少需 %s 攻击。可用蛮力天牛或攻击蛊。"%String.num(required,2),14,UIStyle.GOLD))
 	var cost:=destruct.repair_cost(selected)
 	if destruct.repairable(selected):
 		var inv:Inventory=game.get_node("/root/Inv")

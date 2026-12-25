@@ -49,7 +49,7 @@ func cast_ward_at(target: WorldPerson, zoom: float) -> void:
 	motion.position=viewport.get_canvas_transform()*target.position
 	viewport.push_input(motion,true)
 	expect(game.skill_aim().distance_to(target.position)<=2,"ward input points at recipient at zoom %.2f" % zoom)
-	game.player.cast_cds[1]=0
+	game.equipped_gu(1).cast_left=0
 	for down in [true,false]:
 		var key:=InputEventKey.new()
 		key.keycode=KEY_2
@@ -109,7 +109,7 @@ func run(main: Node) -> void:
 	for gu in gus.owned_gus.duplicate(): gus.remove_gu(gu.id)
 	p.owned.clear()
 	p.captured.clear()
-	p.skill_slots=["","",""]
+	p.skill_slots.fill("")
 	p.vital_gu_id=""
 	p.crystals=5000
 	game.gu_shop_purchased.clear()
@@ -175,18 +175,18 @@ func run(main: Node) -> void:
 	game.journal.close()
 	game.projectiles.clear()
 	p.aperture.essence=44
-	p.cast_cds[0]=0
+	moon.cast_left=0
 	game.cast_skill(0)
 	expect(game.projectiles.size()==1 and game.projectiles[0].dmg==78 and game.projectiles[0].r==12,"actual moon glow projectile has threefold damage")
 	expect(is_equal_approx(p.aperture.essence,38),"rank two projectile costs six percent essence")
 	var extra:=give("little_light")
 	p.light_support_id=extra.id
-	p.cast_cds[0]=0
+	moon.cast_left=0
 	game.projectiles.clear()
 	game.cast_skill(0)
 	expect(game.projectiles[0].dmg==78,"light does not apply unsupported extra multiplier")
 	p.aperture.rank=1
-	p.cast_cds[0]=0
+	moon.cast_left=0
 	game.projectiles.clear()
 	essence=p.aperture.essence
 	game.cast_skill(0)
@@ -201,7 +201,7 @@ func run(main: Node) -> void:
 		var gu:GuVirtual=gus.active_gu
 		expect(is_equal_approx(p.boar_cultivation.progress,0.7),"permanent muscle survives "+recipe)
 		p.skill_slots[1]=gu.id
-		p.cast_cds[1]=0
+		gu.cast_left=0
 		p.aperture.essence=44
 		game.cast_skill(1)
 		expect(is_equal_approx(p.gu_effects.absorb_damage(100,p,gus),20 if recipe=="white_jade" else 30),"stronger real reduction "+recipe)
@@ -236,7 +236,7 @@ func run(main: Node) -> void:
 		p.gu_effects.cancel(raiment.id)
 	await cast_ward_at(target,1.0)
 	if p.gu_effects.ward_target!=target:
-		print("WARD AIM DEBUG cursor=",game.get_global_mouse_position()," target=",target.position," player=",p.position," guard=",p.gu_effects.guard_id," ward=",p.gu_effects.ward_id," picked=",p.gu_effects.ward_target," slot=",p.skill_slots[1]," expected=",raiment.id," rank=",p.aperture.rank," cd=",p.cast_cds[1]," dead=",target.dead," viewport=",game.get_viewport_rect())
+		print("WARD AIM DEBUG cursor=",game.get_global_mouse_position()," target=",target.position," player=",p.position," guard=",p.gu_effects.guard_id," ward=",p.gu_effects.ward_id," picked=",p.gu_effects.ward_target," slot=",p.skill_slots[1]," expected=",raiment.id," rank=",p.aperture.rank," cd=",raiment.cast_left," dead=",target.dead," viewport=",game.get_viewport_rect())
 	expect(p.gu_effects.ward_target==target and p.gu_effects.ward_id==raiment.id and p.gu_effects.guard_id=="","actual mouse aim selects nearby neutral NPC for ward")
 	game.fx.clear_transients()
 	game.fx._process(1.0)
@@ -322,7 +322,7 @@ func _selected_materials() -> void:
 	var original:=gus.owned_gus.duplicate()
 	var ids:Array[String]=[]
 	for gu in original: ids.append(gu.id)
-	expect(p.skill_slots==ids.slice(0,3) and GuRefinement.materials(game,"moon_glow")==original.slice(0,3),"legacy defaults keep the first three owned instances and independent light IDs")
+	expect(p.skill_slots.slice(0,3)==ids.slice(0,3) and p.skill_slots.count("")==GuBar.WIDTH-3 and GuRefinement.materials(game,"moon_glow")==original.slice(0,3),"legacy defaults keep the first three owned instances and independent light IDs")
 	p.vital_gu_id=ids[0]
 	original[3].location="body"
 	hunger.gu_data[ids[0]].current_hunger=9
@@ -370,13 +370,13 @@ func _selected_materials() -> void:
 	var before_food:=hunger.save_data()
 	var before_owned:=p.owned.duplicate()
 	var before_known:=p.discovered.duplicate()
-	var before_cd:=p.cast_cds.duplicate()
+	var before_cd:=original.map(func(g:GuVirtual): return g.cast_left)
 	game.character_id="missing_profile"
 	for success in [false,true]:
 		choose_roll(success)
 		var before:int=game._rng.state
 		expect(not GuRefinement.fuse(game,"moon_glow",selected) and game.last_action_message.contains("保存失败") and p.crystals==400 and p.aperture.essence==energy and game._rng.state==before,"failed write rolls back money, essence and roll "+str(success))
-		expect(gus.owned_gus==original and gus.active_gu==old_active and hunger.save_data()==before_food and p.owned==before_owned and p.discovered==before_known and p.vital_gu_id==ids[0] and p.cast_cds==before_cd and p.skill_slots==ids.slice(0,3),"failed write preserves all identities, slots and hunger "+str(success))
+		expect(gus.owned_gus==original and gus.active_gu==old_active and hunger.save_data()==before_food and p.owned==before_owned and p.discovered==before_known and p.vital_gu_id==ids[0] and original.map(func(g:GuVirtual): return g.cast_left)==before_cd and p.skill_slots.slice(0,3)==ids.slice(0,3) and p.skill_slots.count("")==GuBar.WIDTH-3,"failed write preserves all identities, slots and hunger "+str(success))
 	game.character_id=profile
 	choose_roll(false)
 	await click(ui.action)
@@ -387,7 +387,7 @@ func _selected_materials() -> void:
 	await click(ui.confirm)
 	var product:=gus.active_gu
 	expect(product.template_id=="moon_glow" and p.crystals==240 and p.aperture.essence==energy-20 and hunger.get_hunger(product.id)==28,"successful retry inherits only selected fullness and costs")
-	expect(p.vital_gu_id==ids[0] and p.skill_slots==[ids[0],ids[1],product.id] and gus.get_gu_by_id(ids[0])==original[0] and gus.get_gu_by_id(ids[1])==original[1],"unselected vital and bound Gu survive while selected slot transfers")
+	expect(p.vital_gu_id==ids[0] and p.skill_slots.slice(0,3)==[ids[0],ids[1],product.id] and p.skill_slots.count("")==GuBar.WIDTH-3 and gus.get_gu_by_id(ids[0])==original[0] and gus.get_gu_by_id(ids[1])==original[1],"unselected vital and bound Gu survive while selected slot transfers")
 	for id in selected: expect(gus.get_gu_by_id(id)==null and not hunger.gu_data.has(id),"consumed exactly the displayed instance "+id)
 	game.journal.close()
-	expect(game._load_save() and gus.owned_gus.size()==3 and p.skill_slots==[ids[0],ids[1],product.id] and p.vital_gu_id==ids[0] and hunger.get_hunger(product.id)==28 and p.crystals==240,"legacy character saves and reloads selected fusion without extra fields")
+	expect(game._load_save() and gus.owned_gus.size()==3 and p.skill_slots.slice(0,3)==[ids[0],ids[1],product.id] and p.skill_slots.count("")==GuBar.WIDTH-3 and p.vital_gu_id==ids[0] and hunger.get_hunger(product.id)==28 and p.crystals==240,"legacy character saves and reloads selected fusion without extra fields")

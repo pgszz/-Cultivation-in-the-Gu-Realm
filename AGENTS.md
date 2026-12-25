@@ -53,7 +53,7 @@ Autoload 名称为 `Hunger`、`Food`、`Inv`、`Gus`。它们与 `HungerSystem`�
 - 当前数据主要位于 GDScript 字典；文档中的 JSON/Resource 示例是设计参考，不能假设项目已有对应文件或加载器。
 - 增加或调整玩法时追踪输入、状态变化、数值结算、UI 与保存/加载。新字段读取旧存档时给出合理默认值。
 - 当前一百二十蛊都有图片；肉身批次20种见 `肉身状态蛊.md`、`BodyGuEffects.gd`、专项 `bodygutest`；version 8 可选 `body_gu` 保存骨改造、锻筋进度和冷却，临时效果不读档恢复。新增 40 种（五种原著舍利、35 种原创，四/五转资质蛊可用）见 `百蛊扩充.md`，专项 `hundredgutest`。一至五转修炼已接，跨转参数为沙盒设计；舍利只能作用于相同转数且未达巅峰的角色，消费成功与升阶一起保存。`aperture.aptitude_gain` 为 version 8 可选数字字段，旧档默认 0，四种资质蛊共享终身 +20 点且不改变 potential。此前六十蛊：原有二十九种，加三十一种原创扩充（20 种一转、11 种二转，见 `六十蛊扩充.md`；专项 `sixtygutest`）。用户已允许原创；溪流为原著名录与玩法改编，该批其余十二种及本轮三十一种标明原创。`UtilityGuEffects` 接入治疗、侦察、控制、移动、防御与生计；三寨获取和专属配方见 `蛊虫用途扩展.md`。新增七蛊食材未核实，分别用独立专用供养抽象；不能把供养占位写成原著配方。体力/蛮力负担保存于 version 7 可选 `gu_physical`，旧档默认满体力/零负担，主动蛊效读档关闭。
-- `player.owned` 是兼容模板列表，`captured` 是外部未炼化蛊，`Gus.owned_gus` 是独立实例。`skill_slots` 存实例 ID，`location` 区分 aperture/body/bag。背包、空窍和三个快捷键不得合并。
+- `player.owned` 是兼容模板列表，`captured` 是外部未炼化蛊，`Gus.owned_gus` 是独立实例。`skill_slots` 存实例 ID，`location` 区分 aperture/body/bag。背包、空窍与催蛊快捷栏分别管理。九个常用键绑定实例，其余体内活蛊由 `GuBar` 自动分页，专项 `multigutest`。
 - 新角色 `rank=0` 为凡人，`aperture.potential` 在创建时随机 20–99 并保存；开窍前不显示潜力、不产真元。希望蛊为独立仪式蛊，不加入正式可养用蛊表、不创建实例或成为本命；开窍后才补给未炼化月光蛊。旧蛊师档保留状态，玩法测试使用明确已开窍夹具，不能为旧测试恢复自动开窍。依据见 [希望蛊开窍系统](docs/design/希望蛊开窍系统.md)。
 - 正式角色存档是 `user://characters/<角色ID>.json`（version 8，保留 version 4–7 已支持数据兼容）。`CharacterSaves` 统一管理：死亡 `.dead` 标记优先于快照，死亡角色只能查看或删除；删除 `.deleted` 标记防止角色重现。旧 `canon_save.json` 一次导入为“旧角色”并保留原文件，删除后不重复导入；更旧 `save.json` 不迁移。地图兼容与具体字段见技术方案。旧生态测试 `test_save.sav` 不证明当前规则正确。
 - 普通动物和妖兽为独立类别，`is_animal` / `is_monster` 互斥，通用战斗判断用 `is_creature()`；普通动物不修炼、不变妖兽。妖兽自行修炼阶段明确为用户要求的沙盒设计。生态专项使用 `wildlifetest`。

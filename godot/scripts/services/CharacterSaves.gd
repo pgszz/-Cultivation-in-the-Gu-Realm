@@ -112,7 +112,7 @@ func _valid_snapshot(data: Dictionary) -> bool:
 		if data.has(key) and not data[key] is Dictionary: return false
 	for key in ["gus","skill_slots","captured","owned","discovered","explored","position","waypoint","world_salvaged"]:
 		if data.has(key) and not data[key] is Array: return false
-	for key in ["hp","rank","crystals","materials","play_time","day_time","social_time","map_version","map_width","map_height","camera_zoom","captures","refined","kills","npc_quest","world_layer","waypoint_layer"]:
+	for key in ["hp","rank","crystals","materials","play_time","day_time","social_time","map_version","structure_version","map_width","map_height","camera_zoom","captures","refined","kills","npc_quest","world_layer","waypoint_layer"]:
 		if data.has(key) and not _number(data[key]): return false
 	for key in ["house_id","waypoint_name","vital_gu_id"]:
 		if data.has(key) and not data[key] is String: return false
@@ -140,7 +140,7 @@ func _valid_snapshot(data: Dictionary) -> bool:
 	if body.has("parts") and not body.parts is Dictionary: return false
 	for value in body.get("parts",{}).values():
 		if not value is Dictionary or not _number(value.get("hp",1)): return false
-	for key in ["blood","pain","consciousness","neck_timer","unconscious_timer"]:
+	for key in ["blood","pain","consciousness","neck_timer","unconscious_timer","recovery_delay"]:
 		if body.has(key) and not _number(body[key]): return false
 	for key in ["hunger","npcs","commissions"]:
 		for value in data.get(key,{}).values():
@@ -191,7 +191,7 @@ func entries() -> Array[Dictionary]:
 	result.sort_custom(func(a: Dictionary,b: Dictionary): return a.updated_at>b.updated_at if a.updated_at!=b.updated_at else a.id<b.id)
 	return result
 
-func create_character(display_name: String, appearance: Dictionary = {}, images: Dictionary = {}) -> String:
+func create_character(display_name: String) -> String:
 	last_error=""
 	var title:=display_name.strip_edges()
 	var pattern:=RegEx.new()
@@ -208,42 +208,9 @@ func create_character(display_name: String, appearance: Dictionary = {}, images:
 		id="c_"+Crypto.new().generate_random_bytes(12).hex_encode()
 	var now:=Time.get_datetime_string_from_system()
 	var data:={"version":8,"fresh":true,"rank":0,"aperture":{"rank":0,"potential":randi_range(20,99)},"profile":{"id":id,"name":title,"status":"alive","created_at":now,"updated_at":now}}
-	var art:=CharacterArtStore.new()
-	data.appearance=art.install(art_directory(id),appearance,images)
-	if data.appearance.is_empty():
-		last_error=art.error
-		art.clean(art_directory(id))
-		return ""
-	if not _write(path_for(id),data):
-		art.clean(art_directory(id))
-		return ""
+	if not _write(path_for(id),data): return ""
 	remember_selection(id)
 	return id
-
-func art_directory(id: String) -> String:
-	return directory.path_join(id+"_art") if valid_id(id) else ""
-
-func appearance_for(id: String) -> Dictionary:
-	if not valid_id(id): return CharacterAppearance.normalize({})
-	return CharacterAppearance.normalize(_read(path_for(id)).get("appearance",{}))
-
-func update_appearance(id: String, value: Dictionary, images: Dictionary = {}) -> bool:
-	var data:=load_character(id)
-	if data.is_empty(): return false
-	var previous:=CharacterAppearance.normalize(data.get("appearance",{}))
-	var art:=CharacterArtStore.new()
-	var next:=art.install(art_directory(id),value,images)
-	if next.is_empty():
-		last_error=art.error
-		art.clean(art_directory(id),previous)
-		return false
-	data.appearance=next
-	data.profile.updated_at=Time.get_datetime_string_from_system()
-	if not _write(path_for(id),data):
-		art.clean(art_directory(id),previous)
-		return false
-	art.clean(art_directory(id),next)
-	return true
 
 func load_character(id: String) -> Dictionary:
 	last_error=""
@@ -269,7 +236,6 @@ func save_character(id: String, snapshot: Dictionary) -> bool:
 	var data:=snapshot.duplicate(true)
 	data.version=8
 	data.profile=profile
-	data.appearance=CharacterAppearance.normalize(data.get("appearance",previous.get("appearance",{})))
 	data.erase("fresh")
 	if not _valid_snapshot(data):
 		last_error="角色状态不完整，未覆盖原存档。"
@@ -302,9 +268,6 @@ func delete_character(id: String) -> bool:
 		last_error="无效角色。"
 		return false
 	if not _lock(id,".deleted",{"id":id}): return false
-	if not CharacterArtStore.new().clean(art_directory(id)):
-		last_error="角色图片未能全部删除，请重试。"
-		return false
 	for path in [path_for(id),path_for(id)+".tmp",_marker(id,".dead")]:
 		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)!=OK:
 			last_error="部分角色文件未能删除，请重试。"

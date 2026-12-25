@@ -8,6 +8,10 @@ signal part_destroyed(part_id: String)
 signal body_died(reason: String)
 signal state_changed
 
+const LIMBS := ["hand_l", "hand_r", "leg_l", "leg_r"]
+const LIMB_NAMES := {"hand_l":"左臂","hand_r":"右臂","leg_l":"左腿","leg_r":"右腿"}
+const BLADES := ["moon_blade", "moon_glow", "wind_shear", "obsidian_mantis"]
+
 const PARTS := {
 	"head": {"name": "头部", "hp": 35.0, "armor": 1.0, "coverage": 8.0, "pain": 8.0, "bleed": 4.0, "vital": true, "mult": 1.2, "parent": ""},
 	"neck": {"name": "颈部", "hp": 20.0, "armor": 0.6, "coverage": 3.0, "pain": 6.0, "bleed": 10.0, "vital": true, "mult": 1.1, "parent": "torso"},
@@ -48,27 +52,22 @@ func setup(r: int, phys: int = 0) -> void:
 	reset_full()
 
 
+static func make_part(id: String, phys: int = 0) -> Dictionary:
+	var part: Dictionary = PARTS[id].duplicate()
+	part.id = id
+	part.max_hp = float(part.hp) * (1.0 + 0.02 * float(phys))
+	part.hp = part.max_hp
+	part.destroyed = false
+	part.severed = false
+	part.bandaged = false
+	return part
+
+
 func reset_full() -> void:
 	parts.clear()
 	recovery_delay = 0.0
 	for id in PARTS:
-		var base: Dictionary = PARTS[id]
-		var mx := float(base["hp"]) * (1.0 + 0.02 * float(physique))
-		parts[id] = {
-			"id": id,
-			"name": base["name"],
-			"max_hp": mx,
-			"hp": mx,
-			"armor": float(base["armor"]),
-			"coverage": float(base["coverage"]),
-			"pain": float(base["pain"]),
-			"bleed": float(base["bleed"]),
-			"vital": bool(base["vital"]),
-			"mult": float(base["mult"]),
-			"parent": String(base["parent"]),
-			"destroyed": false,
-			"bandaged": false,
-		}
+		parts[id] = make_part(id, physique)
 	blood = 100.0
 	pain = 0.0
 	consciousness = 100.0
@@ -89,42 +88,48 @@ func pick_region() -> String:
 	return "torso"
 
 
-func apply_hit(region: String, damage: float, element: String = "none") -> Dictionary:
+# 玩家与人员共用部位耐久。只在刃击首次打空四肢耐久时离断，拉伤、钝击等仍为毁损。
+static func damage_part(p: Dictionary, damage: float, blade: bool) -> bool:
+	if p.destroyed or damage <= 0.0: return false
+	p.bandaged = false
+	p.hp = maxf(0.0, float(p.hp) - damage)
+	if p.hp > 0.0: return false
+	p.destroyed = true
+	p.severed = blade and p.id in LIMBS
+	return true
+
+
+static func armored_damage(p: Dictionary, damage: float) -> float:
+	return maxf(1.0, damage) * float(p.mult) * (1.0 - float(p.armor) * 0.3)
+
+
+func apply_hit(region: String, damage: float, element: String = "none", blade: bool = false) -> Dictionary:
 	if dead:
 		return {"dead": true}
+	if damage <= 0.0: return {}
 	recovery_delay = 8.0
 	var id := _redirect(region)
 	var p: Dictionary = parts[id]
-	var final := maxf(1.0, damage)
-	var part_mult := float(p["mult"])
-	var armor_mult := 1.0 - float(p["armor"]) * 0.3
-	var part_damage := final * part_mult * armor_mult
+	var part_damage := armored_damage(p, damage)
 	# 元素部位加成
 	if element == "fire" and (id == "eye_l" or id == "eye_r" or id == "mouth"):
 		part_damage *= 1.2
 	elif element == "thunder" and id == "head":
 		part_damage *= 1.1
 	if gu_changes!=null: part_damage*=gu_changes.modifier("part_damage",id)
-	var destroyed_now := false
-	var was_destroyed: bool = bool(p["destroyed"])
-	if not was_destroyed:
-		p["bandaged"] = false
-		p["hp"] = maxf(0.0, float(p["hp"]) - part_damage)
-		if float(p["hp"]) <= 0.0:
-			destroyed_now = true
-			_destroy(id)
+	var destroyed_now := damage_part(p, part_damage, blade)
+	if destroyed_now: _destroy(id)
 	pain = minf(100.0, pain + float(p["pain"]) * 0.7 * (gu_changes.modifier("pain_taken") if gu_changes!=null else 1.0))
 	consciousness = maxf(0.0, consciousness - part_damage * 0.08)
 	if pain >= 100.0 or consciousness <= 0.0:
 		unconscious = true
-	if float(p["hp"]) <= 0.0 and not destroyed_now:
-		pass
 	state_changed.emit()
 	return {
 		"part": id,
 		"name": p["name"],
 		"part_damage": part_damage,
 		"destroyed": destroyed_now,
+		"severed": destroyed_now and p.severed,
 		"dead": dead,
 	}
 
@@ -142,9 +147,6 @@ func _redirect(region: String) -> String:
 
 
 func _destroy(id: String) -> void:
-	var p: Dictionary = parts[id]
-	p["destroyed"] = true
-	p["hp"] = 0.0
 	part_destroyed.emit(id)
 	match id:
 		"head":
@@ -224,43 +226,48 @@ func get_move_multiplier() -> float:
 		m *= 0.5
 	elif float(parts["pelvis"]["hp"]) <= float(parts["pelvis"]["max_hp"]) * 0.3:
 		m *= 0.7
-	var legs_destroyed := 0
-	for id in ["leg_l", "leg_r"]:
-		if bool(parts[id]["destroyed"]):
-			legs_destroyed += 1
-			m *= 0.6
-		elif float(parts[id]["hp"]) <= float(parts[id]["max_hp"]) * 0.3:
-			m *= 0.7
-	if legs_destroyed >= 2:
-		m = minf(m, 0.3)
+	m *= leg_speed(parts)
 	if unconscious:
 		m *= 0.5
 	return clampf(m, 0.1, 1.0)
 
 
-func can_dash() -> bool:
-	if dead or unconscious:
-		return false
-	if bool(parts["pelvis"]["destroyed"]):
-		return false
+static func heavy_wound(part: Dictionary) -> bool:
+	return part.destroyed or float(part.hp) <= float(part.max_hp) * 0.3
+
+
+static func leg_speed(limbs: Dictionary) -> float:
+	if limbs.leg_l.destroyed and limbs.leg_r.destroyed: return 0.3
+	var factor := 1.0
 	for id in ["leg_l", "leg_r"]:
-		if bool(parts[id]["destroyed"]):
-			return false
-		if float(parts[id]["hp"]) <= float(parts[id]["max_hp"]) * 0.3:
-			return false
-	return true
+		if limbs[id].destroyed: factor *= 0.6
+		elif heavy_wound(limbs[id]): factor *= 0.7
+	return factor
+
+
+static func arm_speed(limbs: Dictionary) -> float:
+	if limbs.hand_l.destroyed and limbs.hand_r.destroyed: return 0.0
+	var factor := 1.0
+	for id in ["hand_l", "hand_r"]:
+		if limbs[id].destroyed: factor *= 0.7
+		elif heavy_wound(limbs[id]): factor *= 0.9
+	return factor
+
+
+func can_dash() -> bool:
+	return not dead and not unconscious and not parts.pelvis.destroyed and leg_speed(parts) == 1.0
+
+
+func has_arm() -> bool:
+	return not (parts.hand_l.destroyed and parts.hand_r.destroyed)
 
 
 func can_cast() -> bool:
 	return not dead and not unconscious
 
 func get_attack_speed_multiplier() -> float:
-	var m := 1.0
-	for id in ["hand_l", "hand_r"]:
-		if bool(parts[id]["destroyed"]):
-			m *= 0.7
-		elif float(parts[id]["hp"]) <= float(parts[id]["max_hp"]) * 0.3:
-			m *= 0.9
+	var m := arm_speed(parts)
+	if m == 0.0: return 0.0
 	if unconscious:
 		m *= 0.6
 	return clampf(m, 0.3, 1.0)*(gu_changes.modifier("attack_speed") if gu_changes!=null else 1.0)
@@ -340,7 +347,11 @@ func stop_bleed(part_id: String = "") -> void:
 
 
 func part_status(id: String) -> String:
-	var p: Dictionary = parts[id]
+	return status_of(parts[id])
+
+
+static func status_of(p: Dictionary) -> String:
+	if p.severed: return "离断"
 	if bool(p.destroyed): return "毁损"
 	var ratio := float(p.hp) / float(p.max_hp)
 	if ratio <= 0.3: return "重伤"
@@ -355,7 +366,7 @@ func part_description(id: String) -> String:
 		"neck": return "重要血管所在。毁损后触发 3 秒急救倒计时；及时包扎可阻止致命出血。"
 		"torso": return "胸腔与腹部，保护核心脏器。毁损会立即死亡。"
 		"pelvis": return "支撑躯干和双腿。重伤时移动速度降至 70%；毁损时降至 50% 且不能疾步。"
-		"hand_l", "hand_r": return "包括手臂与手掌，用于攻击和持物。单侧重伤使攻击速度乘 90%，毁损乘 70%；是否需要完整肢体取决于具体蛊虫，不能一概禁蛊。"
+		"hand_l", "hand_r": return "单臂重伤时攻速乘 90%，毁损或离断时乘 70%。双臂失用后无法出拳和架招，仍可催动不依赖手臂的蛊。"
 		"leg_l", "leg_r": return "支撑行走与疾步。单腿重伤使移速乘 70%，毁损乘 60%；任一腿重伤即无法疾步，双腿毁损移速最多 30%。"
 		"eye_l", "eye_r": return "眼伤会连续缩小视野。单眼毁损视野减半，双眼毁损仅余 12% 近身感知；单眼重伤精准度 -10%，毁损 -25%，双眼毁损基础精准度 40%。"
 		"ear_l", "ear_r": return "外耳损伤会产生疼痛与出血。当前版本没有额外听觉或视野减益。"
@@ -365,11 +376,27 @@ func part_description(id: String) -> String:
 	return ""
 
 
+static func save_part(part: Dictionary) -> Dictionary:
+	var data := {"hp":part.hp, "destroyed":part.destroyed, "bandaged":part.bandaged}
+	if part.severed: data.severed = true
+	return data
+
+
+static func restore_part(part: Dictionary, data: Dictionary) -> void:
+	var value: Variant = data.get("hp", part.max_hp)
+	if not (value is float or value is int) or not is_finite(value): return
+	part.hp = clampf(value, 0.0, part.max_hp)
+	part.severed = part.id in LIMBS and data.get("severed") is bool and data.severed
+	part.destroyed = part.severed or (data.get("destroyed") is bool and data.destroyed) or (part.id in LIMBS and part.hp == 0)
+	part.bandaged = data.get("bandaged") is bool and data.bandaged
+	if part.destroyed: part.hp = 0.0
+
+
 func save_data() -> Dictionary:
 	var saved := {}
 	for id in parts:
-		saved[id] = {"hp": parts[id].hp, "destroyed": parts[id].destroyed, "bandaged": parts[id].get("bandaged",false)}
-	return {"parts":saved,"blood":blood,"pain":pain,"consciousness":consciousness,"neck_timer":neck_timer,"unconscious":unconscious,"unconscious_timer":unconscious_timer,"dead":dead}
+		saved[id] = save_part(parts[id])
+	return {"parts":saved,"blood":blood,"pain":pain,"consciousness":consciousness,"neck_timer":neck_timer,"unconscious":unconscious,"unconscious_timer":unconscious_timer,"dead":dead,"recovery_delay":recovery_delay}
 
 
 func load_data(data: Dictionary) -> void:
@@ -380,10 +407,8 @@ func load_data(data: Dictionary) -> void:
 	var saved: Dictionary = data.get("parts",{})
 	for id in parts:
 		if saved.has(id) and saved[id] is Dictionary:
-			parts[id].hp = clampf(float(saved[id].get("hp",parts[id].max_hp)),0,parts[id].max_hp)
-			parts[id].destroyed = bool(saved[id].get("destroyed",false))
-			parts[id].bandaged = bool(saved[id].get("bandaged",false))
-			if parts[id].destroyed: parts[id].hp = 0.0
+			restore_part(parts[id], saved[id])
+	recovery_delay = clampf(float(data.get("recovery_delay",0)),0,8)
 	blood = clampf(float(data.get("blood",100)),0,100)
 	pain = clampf(float(data.get("pain",0)),0,100)
 	consciousness = clampf(float(data.get("consciousness",100)),0,100)

@@ -26,9 +26,9 @@ const CONTRACTS := [
 	{"id":"bandage","name":"演武药包","item":"bandage","count":6,"reward":58},
 ]
 const OPPONENTS := [
-	{"name":"石拳客","hp":85.0,"speed":82.0,"damage":10.0,"style":0},
-	{"name":"逐风客","hp":100.0,"speed":112.0,"damage":13.0,"style":1},
-	{"name":"月刃客","hp":120.0,"speed":88.0,"damage":16.0,"style":2},
+	{"name":"石拳客","hp":156.0,"prize":50,"rank":1,"speed":136.0,"damage":12.0,"style":0},
+	{"name":"逐风客","hp":216.0,"prize":80,"rank":2,"speed":165.0,"damage":16.0,"style":1},
+	{"name":"月刃客","hp":288.0,"prize":120,"rank":3,"speed":142.0,"damage":20.0,"style":2},
 ]
 
 static func building(id: String) -> Dictionary:

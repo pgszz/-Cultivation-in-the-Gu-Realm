@@ -142,7 +142,7 @@ func check_motion() -> void:
 		target.position=actor.position+Vector2(0,8)
 		actor.target=target
 		game.population.update_person(actor,0.01)
-		test.expect(actor.animation.action=="strike" and actor.strike_left==0.55 and actor.attack_timer==1.3,"actual combat starts "+id)
+		test.expect(actor.animation.action=="strike" and actor.strike_left==0.55 and actor.attack_timer==actor.interval,"actual combat starts "+id)
 		openers[actor.animation.beat]=true
 		var beats:={}
 		for i in SkillLibrary.STRIKES.size():

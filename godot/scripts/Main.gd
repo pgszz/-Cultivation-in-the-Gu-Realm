@@ -30,6 +30,7 @@ var enemies_root: Node2D
 var enemies: Array[Enemy] = []
 var wildlife := WildlifeSystem.new()
 var ground_drops: GroundDrops
+var combat:=CombatFlow.new()
 var population := PopulationSystem.new()
 var projectiles: Array = []
 var pending_melee: Array = []
@@ -123,6 +124,7 @@ var _tone_cache := {}
 var _sfx_pool: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
+	combat.game=self
 	get_tree().auto_accept_quit=false
 	get_window().theme=UIStyle.field_theme()
 	character_saves.import_legacy()
@@ -222,6 +224,7 @@ func _build_npc() -> void:
 	npc = Npc.new()
 	npc.game=self
 	npc.name = "GuMasterAqing"
+	npc.configure_combat()
 	npc.position = GameData.BONFIRE + Vector2(186, 104)
 	add_child(npc)
 	var people:Array=[["clinic","药堂医者"],["shop","商铺伙计"],["archive","学堂执事"]]
@@ -232,6 +235,7 @@ func _build_npc() -> void:
 		person.game=self
 		person.resident_id=data[0]
 		person.npc_name=data[1]
+		person.configure_combat()
 		person.position=HouseInterior.ORIGIN+Vector2(180,-160)
 		person.visible=false
 		add_child(person)
@@ -241,6 +245,7 @@ func _build_npc() -> void:
 		person.game=self
 		person.resident_id=data.id
 		person.npc_name=data.name
+		person.configure_combat()
 		person.outdoors=true
 		person.settlement_id=data.clan
 		person.position=data.pos
@@ -561,6 +566,7 @@ func _start_play() -> void:
 	last_zone = world.zone_at(player.position)
 	zone_banner_text = world.zone_name(last_zone)
 	zone_banner_time = 2.4
+	add_log("近战时朝敌人按右键架招，临近命中可破招，立刻用左键反击。",UIStyle.JADE)
 	if not player.aperture.is_open():
 		add_log("按 Q 寻找开窍花海，也可直接出寨探索。", UIStyle.GOLD)
 	save_game()
@@ -687,6 +693,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			npc_inspect_ui.close()
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and _can_act():
+		combat.begin_guard(get_viewport().get_canvas_transform().affine_inverse()*event.position)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and _can_act():
 		var person:=person_at_screen(event.position)
 		if event.alt_pressed:
@@ -694,7 +704,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if person!=null: inspect_person(person)
 		else:
 			_world_attack_held=true
-			basic_attack(get_viewport().get_canvas_transform().affine_inverse()*event.position)
+			basic_attack(get_viewport().get_canvas_transform().affine_inverse()*event.position,event.shift_pressed)
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and _can_act():
@@ -732,15 +742,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if running and not player.dead:
 					toggle_pause()
-			KEY_1:
+			KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8,KEY_9:
 				if _can_act():
-					cast_skill(0)
-			KEY_2:
-				if _can_act():
-					cast_skill(1)
-			KEY_3:
-				if _can_act():
-					cast_skill(2)
+					cast_skill(player.gu_bar.page*GuBar.WIDTH+event.keycode-KEY_1,Vector2.INF,event.shift_pressed)
+			KEY_0:
+				if _can_act(): player.gu_bar.page=0
+			KEY_Z,KEY_X:
+				if _can_act() and player.aperture.is_open():
+					turn_gu_page(1 if event.keycode==KEY_X else -1)
 			KEY_J:
 				if _can_act(): toggle_meditation()
 			KEY_SPACE:
@@ -750,7 +759,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _can_act():
 					open_refine()
 			KEY_G:
-				ground_drops.pick_up()
+				combat.pickup()
 			KEY_F:
 				if _can_act():
 					stop_meditation("")
@@ -790,7 +799,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if _can_act() and inventory_ui != null:
 					_toggle_ui(inventory_ui)
 			KEY_O:
-				if not running and (start_screen.new_overlay.visible or start_screen.delete_overlay.visible or start_screen.appearance_editor.visible): return
+				if not running and (start_screen.new_overlay.visible or start_screen.delete_overlay.visible): return
 				if _can_act() or not running or pause_layer.visible:
 					open_settings()
 			KEY_K:
@@ -874,6 +883,7 @@ func _process(delta: float) -> void:
 	if not running or paused or player.dead:
 		return
 
+	combat.tick(delta)
 	social_time+=delta
 	commissions.tick(delta)
 	if not world.in_interior and not shang_city.active:
@@ -890,11 +900,12 @@ func _process(delta: float) -> void:
 		_update_target_hint()
 
 	player.atk_cd = max(0.0, player.atk_cd - delta)
+	if player.combo_left>0:
+		player.combo_left-=delta
+		if player.combo_left<=0: player.reset_combo()
 	player.dash_cd = max(0.0, player.dash_cd - delta)
 	player.iframes = max(0.0, player.iframes - delta)
 	player.cast_flash = max(0.0, player.cast_flash - delta)
-	for i in 3:
-		player.cast_cds[i] = max(0.0, player.cast_cds[i] - delta)
 
 	player.tick_status(delta, self)
 	if player.dead: return
@@ -906,7 +917,7 @@ func _process(delta: float) -> void:
 			player.spd_bonus = 0.0
 
 	if _world_attack_held and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		basic_attack()
+		basic_attack(Vector2.INF,Input.is_key_pressed(KEY_SHIFT))
 
 	world.environment.tick(delta,self)
 	_update_player(delta)
@@ -989,6 +1000,7 @@ func _update_player(delta: float) -> void:
 		v.y += 1.0
 
 	var spd:float=PlayerStatus.movement(self,v).value
+	if combat.guard_left>0: spd*=0.45
 	if v.length() > 0.0:
 		stop_meditation("移动打断打坐。")
 		v = v.normalized()
@@ -996,6 +1008,7 @@ func _update_player(delta: float) -> void:
 		world.move_body(player, v.x * spd * delta, v.y * spd * delta, player.radius)
 		var moved := player.position - before
 		player.dir = moved.angle() if moved.length_squared() > 0.0001 else v.angle()
+	if combat.guard_left>0: player.dir=combat.facing.angle()
 	update_water_state()
 	player.dash_t = max(0.0, player.dash_t - delta)
 
@@ -1033,44 +1046,66 @@ func _update_spawn(delta: float) -> void:
 
 # ------------------------------------------------------------------ 战斗
 
-func basic_attack(aim_position: Vector2 = Vector2.INF) -> void:
-	if player.atk_cd > 0.0 or player.dead or paused or player.impact.active:
+func basic_attack(aim_position: Vector2 = Vector2.INF, precise: bool = false) -> void:
+	if combat.guard_left>0 or player.atk_cd > 0.0 or player.dead or paused or player.impact.active or player.body.unconscious:
+		return
+	if not player.body.has_arm():
+		_world_attack_held=false
+		_action_message("双臂失用，无法出拳。仍可催动不依赖手臂的蛊。")
 		return
 	stop_meditation("攻击打断打坐。")
 	player.body_gu.interrupt()
 	player.utility_gu.break_veil()
 	stop_gu_training("")
-	player.atk_cd = 0.38 / maxf(0.5, player.body.get_attack_speed_multiplier() if player.body != null else 1.0)
+	player.atk_cd = player.melee_interval()
 	var acc := player.body.get_accuracy() if player.body != null else 1.0
-	var aim:Vector2=get_global_mouse_position() if not aim_position.is_finite() else aim_position
+	var aim:Vector2=skill_aim() if not aim_position.is_finite() else aim_position
+	var focus:=combat.limb_aim(aim) if precise else {}
+	if not focus.is_empty(): aim=focus.target
 	var a := (aim - player.position).angle()
 	player.dir = a
 	player.animation.play("strike",a,minf(player.atk_cd,0.5))
-	var hit := false
-	for e in active_enemies():
-		if e.dead:
-			continue
-		var d := player.position.distance_to(e.position)
-		if d > 54.0 + e.radius:
-			continue
-		var da := wrapf((e.position - player.position).angle() - a, -PI, PI)
-		if abs(da) > 0.85:
-			continue
-		if not world.attack_clear(player.position,e.position): continue
-		if acc < 1.0 and _rng.randf() > acc:
-			continue
-		damage_enemy(e, player.melee_attack() * _rng.randf_range(0.9, 1.1), "none")
-		hit = true
-	for person in active_npcs():
-		var offset:Vector2=person.position-player.position
-		if not person.dead and offset.length()<=64+person.radius and offset.normalized().dot(Vector2.from_angle(a))>=cos(0.85) and world.attack_clear(player.position,person.position): hit=true
+	var direction:=Vector2.from_angle(a)
+	var physical:=player.melee_attack()
+	var finisher:=player.combo_hits==2
+	var damage:=physical+(player.atk if finisher else 0.0)
+	var hit:=false
+	var riposte:=false
+	# 先判活体，再判地物。连拳只由真正命中的活体推进，不能拿墙蓄力。
+	for target in active_enemies()+active_npcs():
+		if target.dead or target.hp<=0 or (target is WorldPerson and target.ice_trapped()): continue
+		var offset:Vector2=target.position-player.position
+		if offset.length()>42.0+target.radius or offset.normalized().dot(direction)<cos(0.85): continue
+		if not world.attack_clear(player.position,target.position): continue
+		if acc<1.0 and _rng.randf()>acc: continue
+		var before:float=target.hp
+		var counter:bool=combat.counter_left>0 and combat.opponent==target
+		var amount:=damage+(CombatBalance.COUNTER_BONUS if counter else 0.0)
+		if target is Enemy: damage_enemy(target,amount,"none")
+		else: hit_person(target,amount,"none",direction,focus)
+		if target.hp>=before: continue
+		if counter: riposte=true
+		hit=true
+		var point:Vector2=target.position-Vector2(0,17)
+		fx.burst(point.x,point.y,UIStyle.GOLD if finisher else Color("ffe3bd"),10 if finisher else 4,105,0.17)
+		if finisher or counter:
+			fx.impact_mark(point,direction,false)
+			fx.text(point.x-28,point.y-55,"破招重击" if counter else "三连重拳",UIStyle.GOLD,15)
+			if counter: fx.ring(point.x,point.y,UIStyle.GOLD,8,68,0.25)
+	combat.clear_counter()
 	var block:=world.aimed_block(player.position,aim,64)
-	var hits:=strike_world(player.position,64,player.melee_attack(),"none",Vector2.from_angle(a),cos(0.85))
+	var hits:=strike_world(player.position,64,physical,"none",direction,cos(0.85),false)
 	if not hit and hits.is_empty():
-		if world.in_interior: hit_plank(player.position+(aim-player.position).limit_length(64),player.melee_attack(),"none")
-		elif not block.is_empty(): hit_terrain(block.cell,player.melee_attack(),Vector2.from_angle(a),block.lateral)
+		if world.in_interior: hit_plank(player.position+(aim-player.position).limit_length(64),physical,"none")
+		elif not block.is_empty(): hit_terrain(block.cell,physical,direction,block.lateral)
 	if hit:
-		_play_tone(180.0, 0.08, 0.10)
+		player.combo_hits=(player.combo_hits+1)%3
+		player.combo_left=CombatBalance.COMBO_WINDOW
+		shake=minf(9,shake+(6.0 if riposte else (3.6 if finisher else 1.1)))
+		combat.hit(riposte,finisher)
+	else:
+		player.reset_combo()
+		if hits.is_empty(): combat.sound("swing")
 	fx.gu.emit("melee",player.position,"brute_longhorn" if player.gu_effects.brute_left>0 else "white_boar",0.2,{"angle":a,"strong":player.gu_effects.brute_left>0,"beat":player.animation.beat})
 	if not hit:
 		fx.burst(player.position.x + cos(a) * 30.0, player.position.y + sin(a) * 30.0,
@@ -1081,13 +1116,18 @@ func damage_enemy(e: Enemy, dmg: float, el: String, varied: bool = true) -> void
 	if e.dead:
 		return
 	var final:float=maxf(0,dmg) if not varied else maxf(1.0,round(dmg*_rng.randf_range(0.92,1.08)))
+	if final>0 and fog.can_see(e.position): combat.engage()
+	var was_furious:=e.furious()
 	e.hp -= final
+	if not was_furious and e.furious() and fog.can_see(e.position):
+		fx.text(e.position.x-32,e.position.y-72,"狂怒 · 猛扑",UIStyle.RED,15)
+		combat.sound("warn")
 	e.flash = 0.12
 	e.state = "chase"
 	e.threat_time=12.0
 	e.calm_seconds=0.0
 	e.cultivating=false
-	if e.wildlife_animation!=null:
+	if e.wildlife_animation!=null and (final>=CombatBalance.INTERRUPT or e.wildlife_animation.action!="attack"):
 		e.wildlife_animation.play_hurt(e.position-player.position)
 		e.wildlife_animation.sync_pose(e.radius)
 	var col := GameData.el_color(el) if el != "none" else Color("#f0e8d0")
@@ -1107,8 +1147,13 @@ func kill_enemy(e: Enemy) -> void:
 		for id in e.data.get("drops",[]):
 			if Inventory.ordinary_item(id): loot[id]=int(loot.get(id,0))+1
 		if not e.tide_id.is_empty(): loot["tide_eyes"]=1
+		elif e.is_monster and e.growth_ratio()>=1:
+			for id in loot.keys():
+				if id in ["wolf_meat","bear_meat"]: loot[id]+=1+e.cultivation_stage
+				elif e.cultivation_stage==3 and id in ["green_wolf_fur","iron_back"]: loot[id]+=1
 		ground_drops.place(e.position,loot,"layer:0" if not e.tide_id.is_empty() else "")
 	kills+=1
+	combat.defeat(e.display_name,materials_text(loot))
 	fx.burst(e.position.x,e.position.y,e.color,12,120,0.4)
 	add_log("击倒%s。"%e.display_name+("掉落%s，靠近按 G 拾取。"%materials_text(loot) if not loot.is_empty() else ""),UIStyle.DIM)
 	enemies.erase(e)
@@ -1119,13 +1164,20 @@ func kill_enemy(e: Enemy) -> void:
 	save_game()
 
 
-func hit_person(person: Npc, amount: float, element: String, push: Vector2) -> void:
+func hit_person(person: Npc, amount: float, element: String, push: Vector2, focus: Dictionary = {}, blade: bool = false) -> void:
 	var before:=person.hp
-	person.take_damage(amount,self,element)
-	person.impact.launch(person,self,push,before-person.hp,true)
+	var preparing:bool=person.preparing_attack()
+	var limb:=CombatFlow.exposed_arm(person,push) if blade else ""
+	if focus.get("who")==person.get_instance_id(): limb=focus.limb
+	person.take_damage(amount,self,element,limb,blade)
+	var dealt:=before-person.hp
+	if person.resists_hit(dealt): return
+	person.impact.launch(person,self,push,dealt,true)
+	if preparing and person.hp>0 and dealt>=CombatBalance.INTERRUPT:
+		fx.text(person.position.x-14,person.position.y-84,"打断",UIStyle.GOLD,15)
 
 
-func damage_player(dmg: float, element: String = "none", push: Vector2 = Vector2.ZERO) -> void:
+func damage_player(dmg: float, element: String = "none", push: Vector2 = Vector2.ZERO, blade: bool = false) -> void:
 	if player.dead or player.iframes > 0.0:
 		return
 	stop_meditation("受到攻击，打坐中断。")
@@ -1152,9 +1204,11 @@ func damage_player(dmg: float, element: String = "none", push: Vector2 = Vector2
 	if dmg <= 0.0:
 		return
 	var part_mult := 0.5 if had_shield else 1.0
-	var res: Dictionary = player.take_body_hit(dmg * part_mult, element)
+	var res: Dictionary = player.take_body_hit(dmg * part_mult, element,"",blade)
 	var hp_loss:=maxf(1.0,roundf(dmg))
-	player.hp-=hp_loss
+	combat.hurt(minf(player.hp,hp_loss))
+	player.hp=maxf(0,player.hp-hp_loss)
+	player.reset_combo()
 	player.iframes = 0.35
 	player.hurt_flash = 0.2
 	player.animation.play("hurt",player.dir,0.28)
@@ -1168,13 +1222,18 @@ func damage_player(dmg: float, element: String = "none", push: Vector2 = Vector2
 		if bool(res.get("destroyed", false)):
 			shake = 12.0
 			_play_tone(140.0, 0.25, 0.18)
-			add_log("%s 毁坏！" % pname, Color("#d9534f"))
+			if res.severed:
+				var label:String=BodyComponent.LIMB_NAMES[res.part]+"离断"
+				add_log(label+"！按 H 包扎止血，按 B 查看伤势。",UIStyle.RED)
+				fx.text(player.position.x-34,player.position.y-78,label,UIStyle.RED,17)
+			else: add_log("%s 毁坏！" % pname, Color("#d9534f"))
 			if player.body != null and player.body.unconscious:
 				add_log("疼痛/意识崩溃，你陷入了昏迷。", Color("#d9534f"))
 	if player.hp <= 0.0:
 		player_death()
-	else:
+	elif not player.dead:
 		player.impact.launch(player,self,push,hp_loss)
+		if res.get("severed",false): save_game()
 
 
 func player_death(reason: String = "气血耗尽") -> void:
@@ -1182,6 +1241,7 @@ func player_death(reason: String = "气血耗尽") -> void:
 		return
 	meditating=false
 	player.dead = true
+	combat.reset()
 	player.impact.clear()
 	player.utility_gu.clear_active()
 	player.body_gu.clear_active()
@@ -1230,20 +1290,20 @@ func check_rank_up() -> void:
 
 
 func skill_aim() -> Vector2:
-	# 同帧移动和催蛊使用窗口收到的坐标，避免操作系统光标轮询滞后。
+	# 同帧移动鼠标和出拳、催蛊使用窗口收到的坐标，避免操作系统光标轮询滞后。
 	if _pointer_frame==Engine.get_process_frames():
 		return get_viewport().get_canvas_transform().affine_inverse()*_pointer_position
 	return get_global_mouse_position()
 
-func cast_skill(slot: int, aim_position: Vector2 = Vector2.INF) -> void:
-	if player.impact.active: return
+func cast_skill(slot: int, aim_position: Vector2 = Vector2.INF, precise: bool = false) -> void:
+	if combat.guard_left>0 or player.impact.active: return
 	if not player.aperture.is_open():
 		_action_message("凡人尚无真元；需先借希望蛊开窍。")
 		return
 	stop_meditation("催蛊打断打坐。")
 	var gu := equipped_gu(slot)
 	if gu==null:
-		_action_message("此催蛊快捷位未绑定可用蛊虫，请在 Q 空窍页设置。")
+		_action_message("此位没有可用蛊虫。Q 选蛊，Z / X 翻页，0 回常用页。")
 		return
 	var id: String = gu.template_id
 	if gu.rank>player.aperture.rank:
@@ -1253,7 +1313,15 @@ func cast_skill(slot: int, aim_position: Vector2 = Vector2.INF) -> void:
 	var sk: Dictionary = data.skill.duplicate(true)
 	sk["gu_id"]=id
 	sk["target"]=aim_position if aim_position.is_finite() else skill_aim()
-	if player.cast_cds[slot]>0 or not player.body.can_cast(): return
+	if not player.body.can_cast(): return
+	if gu.cast_left>0:
+		_action_message("%s还需 %.1f 秒恢复。"%[gu.name,gu.cast_left])
+		return
+	if precise and id in BodyComponent.BLADES:
+		var precise_target:=combat.limb_aim(sk.target)
+		if not precise_target.is_empty():
+			sk.target=precise_target.target
+			sk.focus={"who":precise_target.who,"limb":precise_target.limb}
 	if float(sk.get("dmg",0))>0: player.body_gu.interrupt()
 	if sk.kind=="boar_training":
 		if player.boar_cultivation.active_id==gu.id:
@@ -1266,31 +1334,32 @@ func cast_skill(slot: int, aim_position: Vector2 = Vector2.INF) -> void:
 			player.boar_cultivation.active_id=gu.id
 			player.animation.cast(id,player.dir,0.38)
 			_action_message("开始以%s改造身体；移动、攻击或受伤会停止。" % gu.name)
-		player.cast_cds[slot]=0.3
+		gu.cast_left=0.3
 		return
 	stop_gu_training("")
 	if sk.kind=="light_support":
 		player.light_support_id="" if player.light_support_id==gu.id else gu.id
 		if player.light_support_id!="": player.animation.cast(id,player.dir,0.32)
-		player.cast_cds[slot]=0.3
+		gu.cast_left=0.3
 		_action_message("辅光已开启：催月刃时同时耗元，伤害与大小翻倍。" if player.light_support_id!="" else "已关闭辅光。")
 		return
-	if player.gu_effects.cast(self,gu,slot,sk.target): return
-	if player.body_gu.cast(self,gu,slot): return
-	if player.utility_gu.cast(self,gu,slot,sk.target): return
+	if player.gu_effects.cast(self,gu,sk.target): return
+	if player.body_gu.cast(self,gu): return
+	if player.utility_gu.cast(self,gu,sk.target,sk.get("focus",{})): return
 	if sk.kind=="refine_essence":
 		var success:=player.aperture.refine_essence()
 		_action_message("消耗两成真元，得到半成高一小阶真元。" if success else "需要两成未精炼的一转真元；巅峰或二转真元不适用。")
 		if success:
-			player.cast_cds[slot]=0.8
+			gu.cast_left=0.8
 			player.animation.cast(id,player.dir,0.38)
 			fx.gu.emit("refine",player.position,id,1.0)
 		return
 	if sk.kind=="jade_guard":
-		if not player.jade_guard and not player.aperture.can_spend(1):
+		if player.jade_guard_id!=gu.id and not player.aperture.can_spend(1):
 			_action_message("真元不足以维持玉皮。")
 			return
-		player.jade_guard=not player.jade_guard
+		player.jade_guard=player.jade_guard_id!=gu.id
+		if player.jade_guard: player.jade_guard_id=gu.id
 		if player.jade_guard: player.animation.cast(id,player.dir,0.32)
 		if player.jade_guard: player.gu_effects.guard_id=""
 		if player.jade_guard: player.utility_gu.active.erase("shell")
@@ -1302,11 +1371,13 @@ func cast_skill(slot: int, aim_position: Vector2 = Vector2.INF) -> void:
 		sk.dmg=float(sk.dmg)*2.0
 		sk["projectile_radius"]=12.0
 		sk["name"]="辅光月刃"
+		sk["art"]=player.utility_gu.ready_art(self,id)
 		sk["color"]=Color("d4e9ef")
 	if not player.aperture.spend(float(sk.cost)):
 		_action_message("真元不足。")
 		return
-	player.cast_cds[slot] = sk["cd"]
+	gu.cast_left = sk["cd"]
+	if sk.has("art"): fx.text(player.position.x-36,player.position.y-75,sk.art,UIStyle.GOLD,16)
 	if float(sk.get("dmg",0))>0: player.utility_gu.break_veil()
 	player.cast_flash = 0.25
 	_play_tone(520.0, 0.10, 0.10)
@@ -1585,7 +1656,8 @@ func _host_cast_gu(e: Enemy) -> void:
 	var gid := String(e.carried_gu[_rng.randi_range(0, e.carried_gu.size() - 1)])
 	if not GameData.GU.has(gid):
 		return
-	var sk: Dictionary = GameData.GU[gid]["skill"]
+	var sk: Dictionary = GameData.GU[gid]["skill"].duplicate()
+	sk["gu_id"]=gid
 	var el := String(sk["element"])
 	var dmg := e.atk * 0.8 + float(sk["dmg"]) * 0.25
 	var aim := (player.position - e.position).angle()
@@ -1632,26 +1704,69 @@ func _enemy_attack(e: Enemy) -> void:
 			{"color": GameData.el_color(e.element), "pierce": 0})
 	else:
 		if e.position.distance_to(player.position) < e.radius + player.radius + 18.0 and world.attack_clear(e.position,player.position):
-			damage_player(e.atk+_rng.randf_range(0.0,3.0),e.element,player.position-e.position)
-			if e.element == "fire" or e.element == "wood":
+			var connected:=combat.receive(e,e.atk+_rng.randf_range(0.0,3.0),e.element,player.position-e.position)
+			if connected and e.element in ["fire","wood"]:
 				apply_status_player(e.element)
 
 
 func spawn_projectile(pos: Vector2, vel: Vector2, dmg: float, el: String, owner: String, sk: Dictionary) -> void:
+	var id:=String(sk.get("gu_id",""))
 	projectiles.append({
+		"school":GuClash.school(id,el),"force":GuClash.force(id,sk.has("art")),"art":sk.get("art",""),"weakened":false,
 		"pos": pos, "vel": vel, "dmg": dmg, "el": el, "owner": owner,
 		"life": 1.2, "max_life": 1.2, "r": float(sk.get("projectile_radius",7.0 if int(sk.get("pierce", 0)) > 0 else 6.0)),
 		"color": sk.get("color", GameData.el_color(el)), "pierce": int(sk.get("pierce", 0)),
 		"hit_set": [], "poison": float(sk.get("poison", 0.0)), "burn": float(sk.get("burn", 0.0)),
-		"slow":float(sk.get("slow",0)), "bind":float(sk.get("bind",0)),
+		"wet":float(sk.get("wet",0)), "slow":float(sk.get("slow",0)), "bind":float(sk.get("bind",0)),
 		"reaction":String(sk.get("reaction","")), "terrain_damage":float(sk.get("terrain_damage",dmg)),
-		"gu_id":String(sk.get("gu_id","")), "trail":[pos],
+		"gu_id":String(sk.get("gu_id","")), "trail":[pos],"focus":sk.get("focus",{}),
 		"travel":0.0, "ground_range":minf(pos.distance_to(Vector2(sk.target)),vel.length()*1.2) if sk.has("target") and owner=="player" else -1.0,
 		"height":world.blocks.walk_height(TerrainLayers.cell_at(pos)) if world.on_surface() else 0,
 	})
 
 
 func _update_projectiles(delta: float) -> void:
+	# 以双方的连续轨迹求出交点，再推进到该时刻。途中已落地、撞墙、命中或到期的弹道不再对波。
+	if projectiles.is_empty(): return
+	var contacts:Array[Dictionary]=[]
+	for j in projectiles.size():
+		var a:Dictionary=projectiles[j]
+		for k in range(j+1,projectiles.size()):
+			var b:Dictionary=projectiles[k]
+			if a.owner==b.owner or a.height!=b.height: continue
+			var time:=GuClash.crossing(a.pos-b.pos,a.vel*delta,b.vel*delta,a.r+b.r)
+			if time!=INF: contacts.append({"a":a,"b":b,"time":time*delta})
+	contacts.sort_custom(func(x,y): return x.time<y.time)
+	var elapsed:=0.0
+	for contact in contacts:
+		var a:Dictionary=contact.a
+		var b:Dictionary=contact.b
+		if a.life<=0 or b.life<=0: continue
+		if contact.time>elapsed:
+			_advance_projectiles(contact.time-elapsed)
+			elapsed=contact.time
+		if a.life<=0 or b.life<=0: continue
+		var point:Vector2=a.pos.lerp(b.pos,a.r/(a.r+b.r))
+		if not world.attack_clear(a.pos,b.pos): continue
+		var result:=GuClash.outcome(a.school,a.force,b.school,b.force)
+		var title:=GuClash.title(a.school,b.school,result)
+		fx.clashes.add({"pos":point,"axis":(Vector2(a.vel).normalized()-Vector2(b.vel).normalized()).normalized(),
+			"colors":[a.color,b.color],"result":result,"title":title},self)
+		fx.text(point.x-39,point.y-80,title,UIStyle.GOLD,14)
+		if result<=0: a.life=0.0
+		if result>=0: b.life=0.0
+		if result!=0:
+			var winner:=a if result>0 else b
+			winner.force-=1
+			winner.dmg*=0.5
+			winner.terrain_damage*=0.5
+			winner.weakened=true
+			winner.pierce=0
+			winner.poison=0
+			winner.color=Color(winner.color).darkened(0.20)
+	_advance_projectiles(maxf(0,delta-elapsed))
+
+func _advance_projectiles(delta:float) -> void:
 	for i in range(projectiles.size() - 1, -1, -1):
 		var pr: Dictionary = projectiles[i]
 		var frame_time:=minf(delta,float(pr.life))
@@ -1667,8 +1782,6 @@ func _update_projectiles(delta: float) -> void:
 			if Vector2(pr.pos).distance_to(pr.trail[-1])>=6:
 				pr.trail.append(pr.pos)
 				while pr.trail.size()>(8 if low_quality else 16): pr.trail.pop_front()
-			var tx := int(floor(pr["pos"].x / TILE))
-			var ty := int(floor(pr["pos"].y / TILE))
 			var obstacle:=world.attack_obstacle(pr.pos,int(pr.get("height",0)),float(pr.r))
 			if not obstacle.is_empty():
 				if pr["owner"]=="player":
@@ -1681,8 +1794,8 @@ func _update_projectiles(delta: float) -> void:
 				for person in active_npcs():
 					if person.dead or person in pr.hit_set: continue
 					if pr.pos.distance_to(person.position)<person.radius+float(pr.r):
-						hit_person(person,float(pr.dmg),String(pr.el),pr.vel)
-						world.environment.react_actor(self,person,pr)
+						hit_person(person,float(pr.dmg),String(pr.el),pr.vel,pr.get("focus",{}),pr.get("gu_id") in BodyComponent.BLADES)
+						if not pr.weakened: world.environment.react_actor(self,person,pr)
 						fx.gu.impact(pr)
 						pr.hit_set.append(person)
 						if int(pr.pierce)>0: pr.pierce-=1
@@ -1696,7 +1809,7 @@ func _update_projectiles(delta: float) -> void:
 						damage_enemy(e, pr["dmg"], pr["el"])
 						fx.gu.impact(pr)
 						apply_status(e, pr["el"])
-						world.environment.react_actor(self,e,pr)
+						if not pr.weakened: world.environment.react_actor(self,e,pr)
 						if pr["poison"] > 0.0:
 							e.status["poison"] = max(float(e.status.get("poison", 0.0)), pr["poison"])
 						pr["hit_set"].append(e)
@@ -1708,7 +1821,7 @@ func _update_projectiles(delta: float) -> void:
 						break
 			else:
 				if not player.dead and pr["pos"].distance_to(player.position) < player.radius + pr["r"]:
-					damage_player(pr.dmg,pr.el,pr.vel)
+					damage_player(pr.dmg,pr.el,pr.vel,pr.get("gu_id") in BodyComponent.BLADES)
 					apply_status_player(pr["el"])
 					fx.burst(pr["pos"].x, pr["pos"].y, pr["color"], 8, 110.0, 0.3)
 					pr["life"] = 0.0
@@ -1738,7 +1851,7 @@ func projectile_terrain_hit(pr: Dictionary, obstacle: Dictionary = {}) -> void:
 			var contact:Dictionary=obj.structure.contact(obj.rect,pr.pos,18,Vector2.ZERO,-1)
 			if not contact.is_empty(): material_pos=HouseStructure.bay(obj.rect,contact.bay).get_center()
 		cell=TerrainLayers.cell_at(material_pos)
-	var bonus:=world.environment.react_cell(self,cell,pr,obstacle)
+	var bonus:=0.0 if pr.get("weakened",false) else world.environment.react_cell(self,cell,pr,obstacle)
 	if not obstacle.is_empty() and not bool(obstacle.get("block",false)):
 		strike_world(pr.pos,18,float(pr.get("terrain_damage",pr.dmg))+bonus,String(pr.el),Vector2.ZERO,-1,false,String(obstacle.id),false,pr.get("vel",Vector2.ZERO))
 	else:
@@ -1929,7 +2042,7 @@ func _finish_refine() -> void:
 	player.captured.remove_at(i)
 	player.owned.append(gu.template_id)
 	if player.vital_gu_id=="": player.vital_gu_id=gu.id
-	for n in 3:
+	for n in player.skill_slots.size():
 		if player.skill_slots[n]=="":
 			player.skill_slots[n]=gu.id
 			break
@@ -1949,7 +2062,9 @@ func _finish_refine() -> void:
 		return
 	gus.gu_added.emit(gu)
 	if previous_active==null: gus.active_gu_changed.emit(gu)
-	_action_message("炼化成功，%s已收入空窍。快捷位满时仍可继续炼化。"%gu.name)
+	var bar:=player.gu_bar
+	bar.rebuild(player,gus)
+	_action_message("炼化成功，%s已收入空窍。%s，Z / X 翻页。"%[gu.name,GuBar.label(bar.index_of(player,gu.id))])
 	_rebuild_refine()
 
 
@@ -2026,7 +2141,6 @@ func _snapshot() -> Dictionary:
 	var data := {
 		"shang_city":shang_city.save_data(),
 		"version":8,
-		"appearance":player.appearance.data.duplicate(true),
 		"play_time":play_time,
 		"day_time":day_time,
 		"social_time":social_time,
@@ -2057,6 +2171,7 @@ func _snapshot() -> Dictionary:
 		"vital_gu_id":player.vital_gu_id,
 		"cave_gu_claimed":cave_gu_claimed,
 		"jade_gu_purchased":jade_gu_purchased,
+		"structure_version":DestructionSystem.STRUCTURE_VERSION,
 		"world_damage":world.destruction.save_data(),
 		"house_sections":world.destruction.save_sections(),
 		"wood_impacts":world.destruction.wood_impacts.duplicate(),
@@ -2116,10 +2231,9 @@ func _restore_character(d:Dictionary) -> void:
 	shang_city.load_data(d.get("shang_city",{}))
 	ground_drops.load_data(d.get("ground_drops"))
 	ren_zu_page=clampi(int(d.get("ren_zu_page",0)),0,RenZuBook.CHAPTERS.size()-1)
-	player.appearance.configure(d.get("appearance",{}),character_saves.art_directory(character_id))
-	if not player.appearance.warning.is_empty(): _action_message(player.appearance.warning)
 	fx.clear_transients()
 	get_node("/root/Gus").active_gu=null
+	player.gu_bar=GuBar.new()
 	if bool(d.get("fresh",false)):
 		minimap_ui.load_pins([])
 		cave_gu_claimed=false
@@ -2133,7 +2247,7 @@ func _restore_character(d:Dictionary) -> void:
 		inv.add_item("bamboo_wine",1)
 		player.captured.clear()
 		player.owned.clear()
-		player.skill_slots.assign(["","",""])
+		player.skill_slots.fill("")
 		player.vital_gu_id=""
 		player.discovered.assign(["hope_gu"])
 		get_node("/root/Gus").owned_gus.clear()
@@ -2197,18 +2311,28 @@ func _restore_character(d:Dictionary) -> void:
 		if not gus.owned_gus.is_empty():
 			player.owned.clear()
 			for gu in gus.owned_gus: player.owned.append(gu.template_id)
-	player.skill_slots.assign(["","",""])
+	player.skill_slots.fill("")
 	_sync_owned_gus()
+	player.recall_palm_gu()
 	if hunger != null and d.has("hunger"): hunger.load_data(d.hunger)
 	# 只有缺少快捷位记录的旧档沿用自动分配。玩家手动留下的空位也要保留。
 	if d.has("skill_slots") or not player.aperture.is_open():
-		player.skill_slots.assign(["","",""])
+		player.skill_slots.fill("")
 		if player.aperture.is_open():
 			var slots: Array=d.get("skill_slots",[])
-			for i in mini(3,slots.size()):
+			for i in mini(GuBar.WIDTH,slots.size()):
 				if player.skill_slots.has(slots[i]): continue
 				player.skill_slots[i]=String(slots[i])
 				if equipped_gu(i)==null: player.skill_slots[i]=""
+			# 三键老档原位保留（含留空），只补上新开放的六个键。
+			if slots.size()==3:
+				var next:=3
+				for gu in gus.owned_gus:
+					if next>=GuBar.WIDTH: break
+					if gu.can_channel() and not player.skill_slots.has(gu.id):
+						player.skill_slots[next]=gu.id
+						next+=1
+	player.gu_bar.rebuild(player,gus)
 	player.vital_gu_id=String(d.get("vital_gu_id",""))
 	var mark = d.get("waypoint",[0,0])
 	clear_waypoint(false)
@@ -2223,7 +2347,7 @@ func _restore_character(d:Dictionary) -> void:
 				waypoint_counter=counter
 	world.layer=0
 	fog.set_layer(0)
-	world.destruction.load_data(d.get("world_damage",{}),d.get("world_salvaged",[]),d.get("house_sections",{}),d.get("wood_impacts",{}),false)
+	world.destruction.load_data(d.get("world_damage",{}),d.get("world_salvaged",[]),d.get("house_sections",{}),d.get("wood_impacts",{}),false,int(d.get("structure_version",1)))
 	world.blocks.load_data(d.get("terrain_layers",{}),d.get("world_damage",{}))
 	world.environment.load_data(d.get("environment",{}))
 
@@ -2288,7 +2412,10 @@ func toggle_pause(force = null) -> void:
 func _use_bandage() -> void:
 	var id := body_ui.selected_part if body_ui != null and body_ui.visible else ""
 	if id == "":
-		id = "neck" if player.body.neck_timer >= 0.0 else "torso"
+		if player.body.neck_timer>=0:
+			treat_part("neck")
+			return
+		id="torso"
 		for part in player.body.parts:
 			if player.body.part_bleed_rate(part)>player.body.part_bleed_rate(id): id=part
 	treat_part(id)
@@ -2314,7 +2441,8 @@ func treat_part(id: String) -> bool:
 	var old_hp:float=p.hp
 	var old_loss:=b.total_bleed_rate()
 	if not _save_treatment(id): return false
-	_action_message("已处理%s：止血，恢复可修复的部位耐久。" % p.name)
+	if p.destroyed: _action_message("%s已止血，无法恢复%s部位。"%[p.name,b.part_status(id)])
+	else: _action_message("已处理%s，恢复可修复的部位耐久。" % p.name)
 	body_ui.show_treatment(id,old_hp,old_loss)
 	return true
 
@@ -2599,7 +2727,7 @@ func rest_at_bed() -> void:
 
 
 func do_dash() -> void:
-	if player.impact.active: return
+	if combat.guard_left>0 or player.impact.active: return
 	stop_meditation("疾步打断打坐。")
 	stop_gu_training("")
 	if player.dash_cd > 0.0 or player.dead:
@@ -2667,8 +2795,12 @@ func destruction_power() -> float:
 
 
 func clear_impacts() -> void:
+	combat.reset()
 	player.impact.clear()
-	for person in active_npcs(): person.impact.clear()
+	player.reset_combo()
+	for person in active_npcs():
+		person.impact.clear()
+		person.cancel_attack()
 
 
 func active_npcs() -> Array:
@@ -3016,29 +3148,43 @@ func _update_hazards(delta: float) -> void:
 			if not person.dead and person.position.distance_to(hazard.pos)<float(hazard.r):
 				person.take_damage(float(hazard.dps)*0.5,self,String(hazard.element))
 
+func turn_gu_page(step: int) -> void:
+	var bar:=player.gu_bar
+	var old:=bar.page
+	bar.rebuild(player,get_node("/root/Gus"))
+	# 旧末页消失时，下一页回常用，上一页到新的末页。
+	if old>=bar.page_count():
+		bar.page=0 if step>0 else bar.page_count()-1
+	else:
+		bar.page=posmod(old+step,bar.page_count())
+	if bar.page_count()==1:
+		_action_message("已在常用页。其余未绑定的蛊收入空窍后会自动分页。")
+
 func equipped_gu(slot: int) -> GuVirtual:
-	if slot<0 or slot>=3: return null
-	var gu: GuVirtual=get_node("/root/Gus").get_gu_by_id(player.skill_slots[slot])
-	if gu==null or gu.dead or gu.location=="bag": return null
-	return gu
+	var id:=player.gu_bar.id_at(player,slot)
+	if id.is_empty(): return null
+	var gu:GuVirtual=get_node("/root/Gus").get_gu_by_id(id)
+	return gu if gu!=null and gu.can_channel() else null
 
 func equip_gu(id: String, slot: int) -> bool:
 	if not player.aperture.is_open():
 		_action_message("尚未开窍，无法绑定催蛊快捷位。")
 		return false
 	var gu: GuVirtual=get_node("/root/Gus").get_gu_by_id(id)
-	if gu==null or gu.dead or gu.location=="bag" or slot<0 or slot>=3:
+	if gu==null or not gu.can_channel() or slot<0 or slot>=GuBar.WIDTH:
 		_action_message("请选择空窍或身体内的一只存活蛊虫，再绑定快捷位。")
 		return false
 	var previous:=player.skill_slots.duplicate()
-	for i in 3:
+	for i in player.skill_slots.size():
 		if player.skill_slots[i]==id: player.skill_slots[i]=""
 	player.skill_slots[slot]=id
 	if not save_game():
 		player.skill_slots.assign(previous)
 		_action_message("保存失败，快捷位未变更。可重新绑定。")
 		return false
-	player.cast_cds[slot]=maxf(player.cast_cds[slot],0.8)
+	gu.cast_left=maxf(gu.cast_left,0.8)
+	player.gu_bar.rebuild(player,get_node("/root/Gus"))
+	player.gu_bar.page=0
 	return true
 
 func move_gu(id: String, location: String) -> bool:
@@ -3052,11 +3198,14 @@ func move_gu(id: String, location: String) -> bool:
 	if location=="body" and not gu.can_reside_in_palm():
 		_action_message("这只蛊虫暂不支持寄居掌心，可收入空窍或外部携带。")
 		return false
+	if location=="body" and not player.body.has_arm():
+		_action_message("双臂失用，不能寄居掌心。可收入空窍。")
+		return false
 	var original:=gu.location
 	var previous:=player.skill_slots.duplicate()
 	gu.location=location
 	if location=="bag":
-		for i in 3:
+		for i in player.skill_slots.size():
 			if player.skill_slots[i]==id: player.skill_slots[i]=""
 	if not save_game():
 		gu.location=original
@@ -3068,9 +3217,10 @@ func move_gu(id: String, location: String) -> bool:
 		player.gu_effects.cancel(id)
 		player.utility_gu.cancel(id)
 		player.body_gu.cancel(id)
-		if gu.template_id=="jade_skin": player.jade_guard=false
+		if player.jade_guard_id==id: player.jade_guard=false
 		if player.light_support_id==id: player.light_support_id=""
 		if player.boar_cultivation.active_id==id: stop_gu_training("")
+	player.gu_bar.rebuild(player,get_node("/root/Gus"))
 	return true
 
 func stone_absorption_blocker() -> String:
@@ -3135,19 +3285,19 @@ func _update_owned_gu(delta: float) -> void:
 	var hunger:=get_node("/root/Hunger")
 	hunger.update(delta)
 	for gu in get_node("/root/Gus").owned_gus:
+		if not paused: gu.cast_left=maxf(0,gu.cast_left-delta)
 		if not gu.dead and hunger.gu_data.has(gu.id) and hunger.gu_data[gu.id].dead:
 			gu.dead=true
-			for i in 3:
+			player.gu_bar.vacate(gu.id)
+			for i in player.skill_slots.size():
 				if player.skill_slots[i]==gu.id: player.skill_slots[i]=""
 			if gu.id==player.vital_gu_id:
 				player.hp=maxf(1,player.hp-player.max_hp*0.5)
 				player.body.consciousness=maxf(1,player.body.consciousness-40)
 				_action_message("本命蛊饿死，你遭受重创。")
 	if player.jade_guard:
-		var valid:=false
-		for gu in get_node("/root/Gus").owned_gus:
-			if gu.template_id=="jade_skin" and not gu.dead and gu.location!="bag": valid=true
-		if not valid or not player.aperture.spend(1.0*delta): player.jade_guard=false
+		var jade:GuVirtual=get_node("/root/Gus").get_gu_by_id(player.jade_guard_id)
+		if jade==null or not jade.can_channel() or not player.aperture.spend(1.0*delta): player.jade_guard=false
 	if active_light_gu()==null: player.light_support_id=""
 	player.gu_effects.tick(delta,player,get_node("/root/Gus"))
 	player.utility_gu.tick(delta,self)

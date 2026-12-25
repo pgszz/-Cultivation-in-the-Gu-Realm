@@ -10,7 +10,7 @@ var _had_content := false
 func _process(_delta: float) -> void:
 	if game == null:
 		return
-	var has_content:bool=not game.projectiles.is_empty() or game.player.capture_target!=null
+	var has_content:bool=not game.projectiles.is_empty() or not game.fx.clashes.bursts.is_empty() or game.player.capture_target!=null
 	if has_content or _had_content: queue_redraw()
 	_had_content=has_content
 
@@ -30,6 +30,7 @@ func _draw() -> void:
 		draw_circle(pr["pos"], pr["r"], Color(col, a))
 		draw_circle(pr["pos"] - pr["vel"] * 0.012, pr["r"] * 0.7, Color(col, a * 0.4))
 
+	game.fx.clashes.draw(self,GuVfx.CAST_HEIGHT,0.68,game.low_quality)
 	var p: Player = game.player
 	if p != null and p.capture_target != null and is_instance_valid(p.capture_target):
 		var t: Enemy = p.capture_target

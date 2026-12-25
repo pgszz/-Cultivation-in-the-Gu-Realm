@@ -37,6 +37,7 @@ func _ready() -> void:
 	portrait_button.tooltip_text="点击头像 · 查看人物属性与状态（C）"
 	top.add_child(portrait_button)
 	portrait=CharacterPreview.new()
+	portrait.body=game.player.body
 	portrait.bust=true
 	UIStyle.fill(portrait)
 	portrait.animate=false
@@ -120,11 +121,14 @@ func open_status() -> void:
 	game.character_ui.show_status()
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree(): return
+	if not is_visible_in_tree() or game.player==null: return
 	elapsed+=delta
 	if elapsed>=0.1 or last_minimal!=hud.minimal:
 		elapsed=0
 		refresh()
+	elif game.player.hp!=meters.hp.value or game.player.max_hp!=meters.hp.max_value:
+		# 受击或切回游戏时立即更新气血，其余状态仍按原间隔汇总。
+		VitalBar.sync_player_hp(game.player,meters.hp,meter_labels.hp)
 
 func refresh() -> void:
 	if game.player==null or game.fog==null or identity==null: return
@@ -138,15 +142,12 @@ func refresh() -> void:
 	identity.text=game.character_name+" · "+p.aperture.realm()
 	identity.tooltip_text=identity.text
 	world_time.text="青茅历  "+game.timeline.date_at(game.timeline.clock)
-	portrait.appearance.texture=p.appearance.texture
-	portrait.appearance.data=p.appearance.data
-	meters.hp.value=p.hp/p.max_hp*100
+	VitalBar.sync_player_hp(p,meters.hp,meter_labels.hp)
 	meters.yuan.value=p.aperture.fill_ratio()*100
 	meters.stamina.value=p.gu_effects.stamina
-	meter_labels.hp.text="%.0f / %.0f"%[p.hp,p.max_hp]
 	meter_labels.yuan.text=p.aperture.amount_text() if p.aperture.is_open() else "未开窍"
 	meter_labels.stamina.text="%.0f / 100"%p.gu_effects.stamina
-	portrait_button.tooltip_text="%s\n气血 %.1f / %.0f · 真元 %s · 体力 %.1f / 100\n点击查看完整属性（C）"%[identity.text,p.hp,p.max_hp,p.aperture.amount_text(),p.gu_effects.stamina]
+	portrait_button.tooltip_text="%s\n气血 %s · 真元 %s · 体力 %.1f / 100\n点击查看完整属性（C）"%[identity.text,meter_labels.hp.text,p.aperture.amount_text(),p.gu_effects.stamina]
 	var data:=PlayerStatus.snapshot(game)
 	var signature:=""
 	for item in data.effects: signature+=item.id+":"+str(item.good)+";"

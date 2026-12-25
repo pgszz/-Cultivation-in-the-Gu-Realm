@@ -90,7 +90,7 @@ func _check_area(world:World) -> void:
 		suite.expect(expected==actual and actual.is_empty()==(pos==empty_square),"area contacts and order at "+str(pos))
 	var door:Vector2=World.HOUSE_DATA[0].pos-Vector2(0,16)
 	var building:String="house:"+World.HOUSE_DATA[0].id
-	d.hit_area(door,2,276,1,"",Vector2.ZERO,-1,building)
+	d.hit_area(door,2,780,1,"",Vector2.ZERO,-1,building)
 	suite.expect(world.obstacles.blocking_house(d,door,0)=="" and world.obstacles.blocking_house(d,door-Vector2(40,0),0)==building,"live breach only opens the center bay")
 	d.load_data({},[],{},{},false)
 	suite.expect(world.obstacles.blocking_house(d,door,0)==building,"restoring the same building closes the breach")

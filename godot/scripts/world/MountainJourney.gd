@@ -339,8 +339,7 @@ func _fall(id:String,reason:String) -> void:
 	p.dead=true
 	p.impact.clear()
 	p.target=null
-	p.attack_target=null
-	p.strike_left=0
+	p.cancel_attack()
 	p.activity="已死亡"
 	p.animation.play("death",p.facing)
 	p.social.record(p,"death",reason)

@@ -124,9 +124,9 @@ func _interior() -> void:
 	game.paused=false
 	p.atk_cd=0
 	game.basic_attack(mark)
-	suite.expect(d.health(board)<36 and d.health(board)>0,"empty melee reaches exactly one plank")
+	suite.expect(d.health(board)<72 and d.health(board)>0,"empty melee reaches exactly one plank")
 	suite.expect(d.nearby(mark,"home").any(func(it): return it.id==board) and d.salvage_yield(board).is_empty(),"worn plank can be repaired but not farmed")
-	game.spawn_projectile(p.position,Vector2(460,0),40,"none","player",{"target":mark})
+	game.spawn_projectile(p.position,Vector2(460,0),108,"none","player",{"target":mark})
 	game._update_projectiles(0.18)
 	game.paused=true
 	suite.expect(d.broken(board) and not d.broken(board.replace(":home:",":shop:")),"aimed projectile finishes one room's plank")
@@ -136,18 +136,18 @@ func _interior() -> void:
 	var target:Vector2=origin+HouseInterior.FIXTURES.storage.get_center()
 	game.spawn_projectile(target-Vector2(90,0),Vector2(460,0),39,"none","player",{"target":target})
 	game._update_projectiles(0.26)
-	suite.expect(d.health("interior:home:storage")==21 and d.health(room.plank_at(target))==36,"furniture intercepts the projectile without damaging its floor")
-	game.strike_world(gap,1,32,"none",Vector2.ZERO,-1,false,wall,false)
+	suite.expect(d.health("interior:home:storage")==82 and d.health(room.plank_at(target))==72,"furniture intercepts the projectile without damaging its floor")
+	game.strike_world(gap,1,132,"none",Vector2.ZERO,-1,false,wall,false)
 	for id in ["desk","bed"]:
-		game.strike_world(origin+HouseInterior.FIXTURES[id].get_center(),1,39,"none",Vector2.ZERO,-1,false,"interior:home:"+id,false)
+		game.strike_world(origin+HouseInterior.FIXTURES[id].get_center(),1,126,"none",Vector2.ZERO,-1,false,"interior:home:"+id,false)
 	await _frame("room_wear")
-	game.spawn_projectile(gap+Vector2(84,0),Vector2(-460,0),32,"none","player",{"target":gap})
+	game.spawn_projectile(gap+Vector2(84,0),Vector2(-460,0),126,"none","player",{"target":gap})
 	game._update_projectiles(0.28)
 	suite.expect(not d.broken(wall) and not game.world.collides(gap.x,gap.y,12) and game.world.collides(gap.x,gap.y-64,12),"only the struck vertical wall section opens")
 	suite.expect(game.world.attack_clear(gap+Vector2(44,0),gap-Vector2(44,0)) and not game.world.attack_clear(gap+Vector2(44,-64),gap-Vector2(44,64)),"wall opening and neighbouring cover agree for attacks")
-	game.strike_world(origin+Vector2(0,-209),1,55,"none",Vector2.ZERO,-1,false,"interior:home:wall_n",false)
+	game.strike_world(origin+Vector2(0,-209),1,258,"none",Vector2.ZERO,-1,false,"interior:home:wall_n",false)
 	for id in ["desk","bed","storage"]:
-		game.strike_world(origin+HouseInterior.FIXTURES[id].get_center(),1,39,"none",Vector2.ZERO,-1,false,"interior:home:"+id,false)
+		game.strike_world(origin+HouseInterior.FIXTURES[id].get_center(),1,126,"none",Vector2.ZERO,-1,false,"interior:home:"+id,false)
 	game.fx.clear_transients()
 	for i in 16:
 		for effect in room.fixture_effects.values(): effect.elapsed=i/15.0
@@ -156,7 +156,7 @@ func _interior() -> void:
 		await game.get_tree().process_frame
 		await suite.shot("room_fall_%02d"%i)
 	room.fixture_effects[wall].elapsed=0.19
-	game.strike_world(gap-Vector2(0,64),1,64,"none",Vector2.ZERO,-1,false,wall,false)
+	game.strike_world(gap-Vector2(0,64),1,254,"none",Vector2.ZERO,-1,false,wall,false)
 	var ages:Dictionary=room.fixture_effects[wall].ages
 	suite.expect(ages.size()==2 and ages.get(4)==0.19 and ages.get(3)==0.0,"successive wall breaches keep independent animation ages")
 	var saved:Dictionary=JSON.parse_string(JSON.stringify(game._snapshot()))

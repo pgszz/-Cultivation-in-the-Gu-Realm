@@ -38,6 +38,7 @@ static func use_relic(game: Node, gu: GuVirtual) -> void:
 		hunger.load_data(food_state)
 		game._action_message("保存失败，舍利消耗与升阶已撤回。")
 		return
+	p.gu_bar.vacate(gu.id)
 	p.utility_gu.cancel(gu.id)
 	p.animation.cast(gu.template_id,p.dir,0.6)
 	game.fx.ring(p.position.x,p.position.y-18,GameData.GU[gu.template_id].color,8,70,0.8)

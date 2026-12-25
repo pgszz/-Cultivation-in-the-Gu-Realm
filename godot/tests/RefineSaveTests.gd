@@ -30,7 +30,7 @@ func _run() -> void:
 	gus.active_gu_changed.connect(func(gu:GuVirtual): activated.append(gu.id if gu!=null else ""))
 	await _exercise(false)
 	if test.failures.is_empty():
-		for id in ["little_light","jade_skin"]:
+		for id in ["little_light","jade_skin","white_boar","black_boar","copper_skin","iron_skin","stone_skin","yellow_camel"]:
 			var gu:=gus.add_gu(id)
 			player.owned.append(id)
 			player.skill_slots[gus.owned_gus.size()-1]=gu.id
@@ -100,7 +100,7 @@ func _exercise(full:bool) -> void:
 	var expected_hunger:=hunger.save_data()
 	for id in expected_hunger:
 		expected_hunger[id].current_hunger-=hunger.gu_data[id].hunger_rate*0.5
-	test.expect((full and old_gu.size()==3 and not old_slots.has("") and vital==old_gu[0].id) or (not full and old_gu.is_empty() and vital=="" and old_slots==["","",""]),"initial bindings "+label)
+	test.expect((full and old_gu.size()==GuBar.WIDTH and not old_slots.has("") and vital==old_gu[0].id) or (not full and old_gu.is_empty() and vital=="" and old_slots.count("")==GuBar.WIDTH),"initial bindings "+label)
 	test.expect(game.save_game(),"persist three distinct unrefined rows "+label)
 	var hash_before:=FileAccess.get_sha256(path)
 	added.clear()
@@ -150,6 +150,8 @@ func _exercise(full:bool) -> void:
 		vital=gu.id
 		old_slots[0]=gu.id
 	test.expect(player.vital_gu_id==vital and player.skill_slots==old_slots,"first binding or preserved full slots "+label)
+	if full:
+		test.expect(player.gu_bar.page_count()==2 and game.equipped_gu(GuBar.WIDTH)==gu,"tenth refined Gu automatically appears on the next page")
 	expected_hunger[gu.id]={"current_hunger":100.0,"starving_seconds":0.0,"dead":false}
 	test.expect(hunger.save_data()==expected_hunger and hunger.gu_data[gu.id].preferred_food=="moon_petals","one new supply record with the correct food "+label)
 	var committed:=_roster()

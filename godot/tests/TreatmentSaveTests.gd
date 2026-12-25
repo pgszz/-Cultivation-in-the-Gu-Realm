@@ -71,12 +71,27 @@ func _part() -> void:
 	test.expect(game._load_save() and body.parts.leg_l.hp==18 and body.parts.leg_l.bandaged and not inv.has_item("bandage"),"one 12-point repair and consumption persist")
 	test.expect(body.total_bleed_rate()==0 and body.blood==68 and player.hp==73,"local dressing does not replenish blood or general HP")
 
+func _check_vitals(stage:String) -> void:
+	var ui:BodyUI=game.body_ui
+	var hud:PlayerHUD=game.hud.player_panel
+	var hp:Label=ui.hp_label
+	var bar:ProgressBar=ui.hp_bar
+	test.expect(hp.is_visible_in_tree() and bar.is_visible_in_tree() and hp.text=="73 / 100" and hp.text==hud.meter_labels.hp.text,stage+" body and HUD show the same HP")
+	test.expect(is_equal_approx(bar.ratio,0.73) and is_equal_approx(bar.ratio,hud.meters.hp.ratio),stage+" both bars show current HP relative to maximum")
+	test.expect(ui._vitals["血液余量"][0].text=="68%" and ui._vitals["血液余量"][1].value==68,stage+" circulating blood remains separately visible")
+
 func _body_page() -> void:
 	# 颈部也在出血，H 应尊重手点的左腿，不能改为营地的自动选择。
 	_wounds(true)
 	var ui:BodyUI=game.body_ui
-	await test.key(KEY_B)
 	await process_frame
+	await RenderingServer.frame_post_draw
+	test.expect(root.get_texture().get_image().save_png("res://shot_treatment_hud.png")==OK,"capture HP before opening body")
+	await test.key(KEY_B)
+	_check_vitals("injured")
+	await process_frame
+	await RenderingServer.frame_post_draw
+	test.expect(root.get_texture().get_image().save_png("res://shot_treatment_body.png")==OK,"capture separate HP and blood immediately after opening body")
 	var diagram:=ui.diagram
 	if diagram.hit_regions.has("leg_l"):
 		await test.pointer(diagram.global_position+diagram.hit_regions.leg_l.get_center(),MOUSE_BUTTON_LEFT)
@@ -87,6 +102,7 @@ func _body_page() -> void:
 	var before:=_fail_save()
 	await test.key(KEY_H)
 	_rollback(before,"body page H")
+	_check_vitals("rollback")
 	test.expect(removed.is_empty() and not ui.treat_button.disabled,"failed H sends no item removal and permits retry")
 	var footer:Label=game.journal.footer
 	test.expect(footer.is_visible_in_tree() and footer.text.contains("保存失败") and not ui.advice.text.contains("已止血"),"body page reports failure without a success receipt")
@@ -96,11 +112,16 @@ func _body_page() -> void:
 	test.expect(image.save_png("res://shot_treatment_body_retry_%d.png"%image.get_width())==OK,"capture body page retry prompt")
 	await test.key(KEY_H)
 	inv.item_removed.disconnect(record)
+	_check_vitals("bandaged")
 	test.expect(removed==[["bandage",1]] and not inv.has_item("bandage") and ui.treat_button.disabled,"successful H notifies the bag exactly once")
 	var change:="%s → %s"%[String.num(6,2),String.num(18,2)]
 	test.expect(footer.text==JournalUI.PAGE_HINTS["body"] and ui.advice.text.contains("已止血") and ui.advice.text.contains(change),"retry restores the footer and reports the actual durability change")
 	await test.key(KEY_ESCAPE)
 	test.expect(game._load_save() and body.parts.leg_l.hp==18 and body.parts.leg_l.bandaged and body.neck_timer==1.75 and body.part_bleed_rate("neck")>0 and not inv.has_item("bandage"),"H saves just the selected wound and the last bandage")
+	await process_frame
+	await test.key(KEY_B)
+	_check_vitals("reloaded")
+	await test.key(KEY_ESCAPE)
 
 func _camp() -> void:
 	var ui:VillageUI=game.village_ui

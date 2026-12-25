@@ -5,7 +5,7 @@ config_version=5
 [application]
 
 config/name="蛊道修仙"
-; 沿用改名前的 user:// 目录，保留角色、外观和设置。
+; 沿用改名前的 user:// 目录，保留角色和设置。
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/蛊道修仙：青茅山"
 config/custom_user_dir_name.linux="godot/app_userdata/蛊道修仙：青茅山"

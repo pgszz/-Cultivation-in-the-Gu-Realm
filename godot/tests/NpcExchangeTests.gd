@@ -274,6 +274,8 @@ func run(main: Node) -> void:
 	player_hp=game.player.hp
 	game.player.iframes=0
 	person.tick(0.01,game)
+	test.expect(person.preparing_attack() and game.player.hp==player_hp,"fixed retaliation warns before the hit")
+	person.tick(0.30,game)
 	test.expect(game.player.hp<player_hp,"fixed victim actually attacks through ordinary NPC combat")
 	game._load_save()
 	person=game.npc

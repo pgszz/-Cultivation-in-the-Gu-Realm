@@ -73,7 +73,7 @@ func run(main: Node) -> void:
 	var house: WorldProp=d.objects["house:home"].visual
 	await _check_sections(house,home)
 	# Bring the same side down, then finish the weakened structure through the doorway.
-	game.strike_world(home+Vector2(-42,-20),1,206,"none",Vector2.ZERO,-1,false)
+	game.strike_world(home+Vector2(-42,-20),1,730,"none",Vector2.ZERO,-1,false)
 	house.advance_visual(1)
 	game.strike_world(home+Vector2(0,-20),1,45,"none",Vector2.ZERO,-1,false)
 	expect(house.hit_time>0 and not house.broken,"nonlethal impact shakes intact facade")
@@ -113,7 +113,9 @@ func run(main: Node) -> void:
 	expect(house.collapse_elapsed==0,"rebuilt building can animate another collapse")
 	expect(d.salvage_yield("house:home").is_empty(),"animation replay cannot renew salvage")
 	game.npc.take_damage(1,game)
-	expect(game.npc.animation.action=="hurt","resident damage starts original recoil pose")
+	expect(game.npc.animation.action!="hurt" and game.npc.hp==game.npc.max_hp-1,"fixed cultivator takes light damage without recoil")
+	game.npc.take_damage(CombatBalance.INTERRUPT,game)
+	expect(game.npc.animation.action=="hurt","a hard hit starts the resident recoil pose")
 	game.npc.take_damage(9999,game)
 	expect(game.npc.dead and game.npc.animation.action=="death","resident lethal hit starts falling")
 	await wait(0.2)
@@ -170,16 +172,18 @@ func _check_sections(house: WorldProp, home: Vector2) -> void:
 	p.position=home+Vector2(-10,50)
 	game.paused=false
 	p.atk_cd=0
+	p.gu_effects.brute_left=1.0
 	game.basic_attack(left)
+	p.gu_effects.brute_left=0
 	p.position=home+Vector2(108,62)
 	expect(structure.hp[0]<structure.capacity and structure.hp[1]==structure.capacity and structure.hp[2]==structure.capacity,"aimed melee hits the left support, not the nearest door")
-	game.strike_world(left,1,105,"none",Vector2.ZERO,-1,false)
+	game.strike_world(left,1,380,"none",Vector2.ZERO,-1,false)
 	game.paused=true
 	house.advance_visual(1)
 	game.fx.clear_transients()
 	await shot("house_cracks")
 	var wood:=inv.get_item_count("timber")
-	game.strike_world(left,1,90,"none",Vector2.ZERO,-1,false)
+	game.strike_world(left,1,330,"none",Vector2.ZERO,-1,false)
 	expect(structure.hp[0]==0 and not house.broken and structure.hp[2]==structure.capacity,"local breach preserves the far wall")
 	expect(inv.get_item_count("timber")==wood and not d.salvaged.has(id) and game.service_available("home"),"partial collapse keeps service and defers salvage")
 	game.fx.clear_transients()
@@ -230,7 +234,7 @@ func _check_sections(house: WorldProp, home: Vector2) -> void:
 	game.world.environment.tick(0.55,game)
 	expect(house.hp==wet_hp,"water extinguishes the burning support")
 	expect(game.repair_world_object(id),"scorched facade repairs before collapse test")
-	game.projectile_terrain_hit({"pos":left,"el":"fire","gu_id":"ember_moth","dmg":198.0},{"id":id,"block":false})
+	game.projectile_terrain_hit({"pos":left,"el":"fire","gu_id":"ember_moth","dmg":730.0},{"id":id,"block":false})
 	var after_breach:=house.hp
 	game.world.environment.tick(0.55,game)
 	expect(house.hp==after_breach and structure.hp[0]==0,"a burnt-out bay does not spread fire damage across the opening")
@@ -292,12 +296,12 @@ func _check_injuries(p: Player) -> void:
 	for row in 4:
 		for extra in [true,false]:
 			for frame in (6 if extra else 5):
-				var left:=ActorInjuries.anchor("leg_l",row,frame,extra,p.appearance)
-				var right:=ActorInjuries.anchor("leg_r",row,frame,extra,p.appearance)
+				var left:=ActorInjuries.anchor("leg_l",row,frame,extra)
+				var right:=ActorInjuries.anchor("leg_r",row,frame,extra)
 				expect(left!=right and ((left.x>right.x)==(row in [0,1])),"Distinct legs follow facing %d frame %d"%[row,frame])
 				var sheet:Image=sheets[1 if extra else 0]
 				for part in BodyComponent.PARTS:
-					var mark:=ActorInjuries.anchor(part,row,frame,extra,p.appearance)
+					var mark:=ActorInjuries.anchor(part,row,frame,extra)
 					var pixel:=Vector2i((mark+Vector2(32,52))*4)+Vector2i(frame,row)*256
 					expect(sheet.get_pixelv(pixel).a>0.6,"Wound on painted silhouette %s row %d frame %d extra %s"%[part,row,frame,extra])
 	p.position=old_position

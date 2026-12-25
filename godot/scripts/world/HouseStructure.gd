@@ -1,7 +1,7 @@
 class_name HouseStructure
 extends RefCounted
 
-## Exterior bays and individual stretches of interior wall share the original HP budget.
+## 外墙三段承重，室内墙按实际长度分段。
 const NAMES := ["左墙", "门梁", "右墙"]
 var capacity: float
 var hp := PackedFloat64Array()
@@ -9,12 +9,13 @@ var vertical := false
 var wall := false
 var last_hit := 1
 
+static func section_count(rect: Rect2) -> int:
+	return maxi(3,2*floori(maxf(rect.size.x,rect.size.y)/144.0)+1)
+
 func _init(total: float, wall_rect: Rect2 = Rect2()) -> void:
 	wall=wall_rect.has_area()
 	vertical=wall_rect.size.y>wall_rect.size.x
-	var count:=3
-	if wall: count=2*floori(maxf(wall_rect.size.x,wall_rect.size.y)/144.0)+1
-	hp.resize(maxi(3,count))
+	hp.resize(section_count(wall_rect))
 	capacity=total/hp.size()
 	restore(total)
 

@@ -25,7 +25,7 @@ func cast(id: String, point: Vector2) -> void:
 	game.player.aperture.rank=2 if id=="moon_glow" else 1
 	game.player.utility_gu.cooldowns.clear()
 	game.equip_gu(instances[id].id,0)
-	game.player.cast_cds[0]=0
+	game.equipped_gu(0).cast_left=0
 	game.projectiles.clear()
 	var injected:=await aim(point)
 	var screen:Vector2=game.get_viewport().get_canvas_transform()*point
@@ -91,7 +91,7 @@ func run(main: Node) -> void:
 		test.expect(game.projectiles.is_empty(),"projectile terminates at aim point: "+id)
 	# Zero resources must never damage terrain or start reactions.
 	game.player.yuan=0
-	game.player.cast_cds[0]=0
+	game.equipped_gu(0).cast_left=0
 	game.player.utility_gu.cooldowns.clear()
 	var unchanged:Dictionary=game.world.blocks.save_data().duplicate(true)
 	game.cast_skill(0)

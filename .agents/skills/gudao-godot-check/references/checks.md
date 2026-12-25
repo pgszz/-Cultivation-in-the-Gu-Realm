@@ -14,18 +14,22 @@
 
 | 入口 | 范围 |
 | --- | --- |
-| `uilayouttest` | 窗口模式。首页与 QQ 群号、弹窗焦点、导航遮挡、修行录八页、15 处人像与标签点击、伤势显示、出血定位、包扎、再伤和痊愈、元石与蛊虫按钮、检索、图鉴关闭恢复操作和商铺。含截图与边界断言，分别检查 1280×720 和 960×540 的 `project/shot_ui_*.png` |
+| `uilayouttest` | 窗口模式。首页与 QQ 群号、弹窗焦点、导航遮挡、修行录九页切换时面板位置与页签等宽检查、15 处人像与标签点击、伤势显示、出血定位、包扎、再伤和痊愈、元石与蛊虫按钮、检索、图鉴关闭恢复操作和商铺。含截图与边界断言，分别检查 1280×720 和 960×540 的 `project/shot_ui_*.png` |
 | `journeytest` | 新角色按 L、翻阅《人祖传》与书签、人物追踪和 E 传话、三批狼潮与巡卫包扎返岗、山口失守和跨层掉落、冰隙受困、塌方后进洞、酒虫归属与传话失败回滚、无人干预和改道与提前死亡、木魅与血幕、冰爆与回放、冻伤与避难、旧档和读档防重演。测试定点移动并推进游戏时间，含 `project/shot_journey_*.png` 截图断言 |
 | `canontest` | 当前正式规则、真实 GUI 输入、战斗、用养炼、身体、委托、碰撞路线和保存；含山寨专项 |
 | `awakeningtest` | 凡人创建、固定潜力、限制、Q 导航/E 花海、仪式完成/中断/死亡/离场、写盘失败回滚、旧档与希望蛊图鉴 |
-| `charactertest` | 新建/选择/删除、多角色隔离、死亡锁、旧档一次迁入、损坏档和写盘失败；运行器追加 `characterrestart` |
-| `customizetest` | 内置外观、PNG 导入/验证、模板与真实角色保存；追加 `customizerestart` 检查重启和死亡锁 |
+| `charactertest` | 新建/选择/删除、多角色隔离、死亡锁、旧档一次迁入、旧版角色图片缺失时读写进度、损坏档和写盘失败；运行器追加 `characterrestart` |
 | `guupgradetest` | 二转冲窍、材料多实例、实际合炼按钮、失败扣费、身份/快捷/口粮继承、月芒/白玉/月霓裳能力与保存；三档缩放下鼠标庇护、持续绘制与 NPC 真实减伤 |
 | `utilitygutest` | 十三种用途蛊三寨购买、炼化、施法/治疗/控制/冷却/采集/视野及保存；全表专用口粮按实际总价采购，四种肉身口粮真实按钮、余额不足与伪造价格 |
 | `sixtygutest` | 31 种原创蛊及此前名录，资源原子结算、转数门槛、互斥、弹道/中毒/环境/凿岩与保存 |
 | `hundredgutest` | 40 种新增蛊、同转舍利各小阶消费、失败回滚、资质上限/中断/存档及一至五转修行 |
+| `dueltest` | 商家城单人练习与双方独立输入。检查换边、同拍双倒、反击、位移、体力、双方配蛊、五套合催、全部弹道换边、固定步回放和正式角色隔离。查看 `project/shot_shang_training_loadout.png` 和 `project/shot_shang_training_clash.png`，实战弹道由 `guvfxtest` 覆盖。查看 `project/shot_shang_training_melee.png`、`project/shot_shang_training_moon.png`、`project/shot_shang_training_evade.png` 和 `project/shot_shang_training_review.png`。日志 `DUEL pressure` 对照五种固定操作，`DUEL set=` 对照十套预设互打，结果只代表本地脚本对局。 |
+| `combattest` | 凡人实战、右键架招、时机与朝向、反击命中、追打、强盗遗物、妖兽猎获、濒危包扎和音效。核对 `project/shot_counter.png` 与 `project/shot_spoils.png` |
+| `balancetest` | 凡人开局与开窍、三连拳、普通反击与突进预警、侧移与打断、月刃实伤、身份参数、建筑分段与东门、旧伤和破口换算。检查 `project/shot_rush.png` 和 `project/shot_combo.png` |
 | `bodygutest` | 20 种肉身蛊、120 种总名录、永久改造/限时状态、实际部位伤害、禁止再生、费用预算/消费事务及保存 |
+| `limbtest` | Shift 准星、定点拳击和刃击、拦截与对波、玩家及人员离断、包扎回滚、止血蛊、双臂收蛊、实际移动、读档兼容及倒地。检查 `project/shot_limb_*.png` 的瞄准、查看、身体、包扎、场景和倒地表现 |
 | `southwildstest` | 凡人逐格行走，检查南境多个入口、过桥、采集、营地、防重复和存读档。全图截图临时揭示迷雾。长路线冻结主循环，西岸另测正常按键、停步和时钟，不评估全程生存时间 |
+| `multigutest` | 旧三键迁移、九个常用位与自动分页、多蛊并用、跨页冷却、Q 定位同名实例、消耗及失败回滚。窗口截图在 `project/shot_multigu_*.png` |
 | `gulocationsavetest` | 两只同名蛊绑定快捷位与变更居处，Q 和 I 原页重试、供养、辅光、冷却和读档 |
 | `southapproachtest` | 四处入口揭雾、山志提示、E 踏查、木料和冷却、失败回滚与读档，远端迷雾保持 |
 | `southlandmarktest` | 四座桥及四条支路的单格揭雾、图标、索引和导航。检查枯松径与枯松坳分别定位 |

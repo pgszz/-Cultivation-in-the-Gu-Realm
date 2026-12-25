@@ -93,7 +93,7 @@ func absorb_damage(amount: float, p: Player, gus: GuManager) -> float:
 		return amount
 	return amount*(1.0-float(skill.reduction))
 
-func cast(game: Node, gu: GuVirtual, slot: int, target: Vector2) -> bool:
+func cast(game: Node, gu: GuVirtual, target: Vector2) -> bool:
 	var sk:Dictionary=GameData.GU[gu.template_id].skill
 	if sk.kind not in ["skin_guard","brute_force","endurance","cricket_leap"]: return false
 	var p:Player=game.player
@@ -123,7 +123,10 @@ func cast(game: Node, gu: GuVirtual, slot: int, target: Vector2) -> bool:
 					guard_id=""
 			p.animation.cast(gu.template_id,p.dir,0.32)
 			game._action_message("%s正在庇护%s；持续与受击耗元，超出 180 像素会消散。" % [gu.name,ward_target.npc_name] if ward_target!=null else "%s护体开启；持续与受击耗元，其他护体不叠加。" % gu.name)
-		p.cast_cds[slot]=0.3
+		gu.cast_left=0.3
+		return true
+	if sk.kind=="brute_force" and not p.body.has_arm():
+		game._action_message("双臂失用，无法借蛮力天牛蛊出拳。")
 		return true
 	if sk.kind=="brute_force" and brute_left>0:
 		game._action_message("蛮力仍在生效，不能叠加或提前续时。")
@@ -159,6 +162,7 @@ func cast(game: Node, gu: GuVirtual, slot: int, target: Vector2) -> bool:
 		"brute_force":
 			brute_id=gu.id
 			brute_left=5.0
+			p.utility_gu.prime(gu)
 			strain=minf(100,strain+35.0*(1.0-p.boar_cultivation.progress*0.4)*p.body_gu.modifier("strain_gain"))
 			if strain>65:
 				for id in ["hand_l","hand_r"]:
@@ -179,7 +183,7 @@ func cast(game: Node, gu: GuVirtual, slot: int, target: Vector2) -> bool:
 			p.dir=(destination-origin).angle()
 			game.fx.gu.emit("leap",destination,gu.template_id,0.45,{"from":origin})
 			game._action_message("借蛐蛐蛊腾跃闪避；碰到障碍会停下。")
-	p.cast_cds[slot]=float(sk.cd)
+	gu.cast_left=float(sk.cd)
 	p.cast_flash=0.25
 	p.animation.cast(gu.template_id,p.dir,0.28)
 	return true

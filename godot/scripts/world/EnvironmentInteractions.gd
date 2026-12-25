@@ -159,7 +159,7 @@ func react_actor(game: Node, actor: Node2D, projectile: Dictionary) -> void:
 			s.frozen=2.0
 			reaction(game,actor.position,"湿身冻结",Color("b8e5f5"))
 	else: s.burn=maxf(s.burn,float(projectile.get("burn",0)))
-	for effect in ["slow","bind","poison"]: s[effect]=maxf(s[effect],float(projectile.get(effect,0)))
+	for effect in ["wet","slow","bind","poison"]: s[effect]=maxf(s[effect],float(projectile.get(effect,0)))
 	if actor is Npc: game.player.utility_gu.person_status[actor.resident_id]=s
 
 func reaction(game: Node, pos: Vector2, title: String, color: Color) -> void:

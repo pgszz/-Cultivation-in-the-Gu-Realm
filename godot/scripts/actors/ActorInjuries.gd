@@ -93,42 +93,31 @@ const POSES := [
 	],
 ]
 
-static func anchor(id: String, row: int, frame: int, extra: bool, look: CharacterAppearance) -> Vector2:
+static func anchor(id: String, row: int, frame: int, extra: bool) -> Vector2:
 	var right:=id.ends_with("_l") != (row in [2,3])
 	var sign_x:=1.0 if right else -1.0
-	if look.texture==PaintedArt.HERO:
-		var pose:Array=POSES[row][frame+(5 if extra else 0)]
-		var point:Vector2=pose[0]
-		match id:
-			"torso": pass
-			"pelvis": point.y+=28
-			"groin": point.y+=48
-			"hand_l","hand_r","leg_l","leg_r":
-				var pair:Vector4=pose[2] if id.begins_with("hand") else pose[3]
-				point=Vector2(pair.z,pair.w) if right else Vector2(pair.x,pair.y)
-			"neck": point=point.lerp(pose[1],0.55)
-			_:
-				point=pose[1]
-				if id.ends_with("_l") or id.ends_with("_r"): point.x+=sign_x*7
-		return point*0.25-Vector2(32,52)
-	# 自定义外观按编辑器的身高与体宽映射到标准动作格。
-	var side:=row in [1,3]
-	var point:=Vector2(0,-40)
+	var pose:Array=POSES[row][frame+(5 if extra else 0)]
+	var point:Vector2=pose[0]
 	match id:
-		"torso": point.y=-28
-		"hand_l","hand_r": point=Vector2(sign_x*(3.0 if side else 7.3),-27)
-		"pelvis": point.y=-21
-		"groin": point.y=-16
-		"leg_l","leg_r": point=Vector2(sign_x*(1.7 if side else 3.7),-10)
-		"neck": point.y=-34
-	return point*Vector2(look.data.width,look.data.height*0.94)
+		"torso": pass
+		"pelvis": point.y+=28
+		"groin": point.y+=48
+		"hand_l","hand_r","leg_l","leg_r":
+			var pair:Vector4=pose[2] if id.begins_with("hand") else pose[3]
+			point=Vector2(pair.z,pair.w) if right else Vector2(pair.x,pair.y)
+		"neck": point=point.lerp(pose[1],0.55)
+		_:
+			point=pose[1]
+			if id.ends_with("_l") or id.ends_with("_r"): point.x+=sign_x*7
+	return point*0.25-Vector2(32,52)
 
-func draw_actor(canvas: CanvasItem, transform: Transform2D, look: CharacterAppearance, row: int, frame: int, extra: bool, clock: float) -> void:
+func draw_actor(canvas: CanvasItem, transform: Transform2D, row: int, frame: int, extra: bool, clock: float, cut: Dictionary = {}) -> void:
 	var origin:=Vector2.ZERO
 	for id in _body.parts:
 		var part:Dictionary=_body.parts[id]
 		if part.hp>=part.max_hp: continue
-		var point:=anchor(id,row,frame,extra,look)
+		var point:=anchor(id,row,frame,extra)
+		if part.severed and not cut.is_empty(): point=Vector2(cut.joints[id])*64-Vector2(32,52)
 		var cloth:bool=id in ["torso","pelvis","groin","hand_l","hand_r","leg_l","leg_r"]
 		var extent:=Vector2(9,9) if cloth else Vector2(7,6)
 		if id=="torso": extent=Vector2(15,12)

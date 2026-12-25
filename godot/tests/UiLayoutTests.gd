@@ -24,6 +24,13 @@ func capture(key: String, root: Node) -> void:
 	test.expect(outside.is_empty(), key + " controls outside viewport: " + str(outside))
 	test.expect(viewport.get_texture().get_image().save_png("res://shot_ui_" + key + ".png") == OK, key + " capture")
 
+func journal_bounds() -> Array[Rect2]:
+	var ui:JournalUI=game.journal
+	var bounds:Array[Rect2]=[ui.panel.get_global_rect(),ui.header.get_global_rect(),ui.pages[ui.active_page].get_global_rect()]
+	for tab in ui.tabs.values():
+		bounds.append(tab.get_global_rect())
+	return bounds
+
 func check_home(screen: StartScreen) -> void:
 	var group:=screen.community
 	var rect:=group.get_global_rect()
@@ -102,17 +109,18 @@ func run(main: Node) -> void:
 	screen.create_cancel.grab_focus()
 	await test.key(KEY_TAB)
 	test.expect(screen.name_input.has_focus(), "Tab wraps inside create dialog")
-	await test.click(screen.new_appearance_button)
-	await capture("studio", screen.appearance_editor)
-	screen.appearance_editor.confirm_button.grab_focus()
 	await test.key(KEY_TAB)
-	test.expect(screen.appearance_editor.is_ancestor_of(game.get_viewport().gui_get_focus_owner()), "Tab stays in studio")
+	test.expect(screen.create_confirm.has_focus(), "Tab moves directly from the name to creation")
 	await test.key(KEY_ESCAPE)
-	test.expect(screen.new_overlay.visible and not screen.appearance_editor.visible, "Esc dismisses only top dialog")
+	test.expect(not screen.new_overlay.visible and screen.create_button.has_focus(), "Esc returns to the new character button")
+	await test.click(screen.create_button)
 	screen.name_input.text = "烟雨行舟"
 	await test.click(screen.create_confirm)
 	await capture("roster", screen)
 	check_home(screen)
+	screen.create_button.grab_focus()
+	await test.key(KEY_TAB)
+	test.expect(screen.delete_button.has_focus(), "Tab goes directly from create to delete in the roster")
 	await test.click(screen.delete_button)
 	screen.delete_confirm.grab_focus()
 	await test.key(KEY_TAB)
@@ -143,6 +151,8 @@ func run(main: Node) -> void:
 	await test.key(KEY_ESCAPE)
 	await test.key(KEY_Q)
 	await capture("mortal",game.journal)
+	var frame:=journal_bounds()
+	var tab_size:Vector2=game.journal.tabs.character.size
 	await test.key(KEY_ESCAPE)
 	CanonTests.prepare_cultivator(game)
 	await test.key(KEY_Q)
@@ -150,10 +160,12 @@ func run(main: Node) -> void:
 	test.expect(aperture.absorb_button.disabled and aperture.bind_button.disabled and aperture.move_buttons.bag.disabled, "Full sea and empty Gu list disable unavailable actions")
 	game.get_node("/root/Gus").add_gu("moon_blade")
 	await test.key(KEY_C)
-	for key in ["character", "aperture", "body", "refinement", "inventory", "elements", "journey", "map"]:
+	for key in ["character", "aperture", "body", "refinement", "inventory", "elements", "journey", "pilgrimage", "map"]:
 		await test.click(game.journal.tabs[key])
 		test.expect(game.paused and game.journal.active_page==key, "Activate " + key)
 		await capture(key,game.journal)
+		test.expect(journal_bounds()==frame, "Journal panel, header, content and tabs stay in place on " + key)
+		test.expect(game.journal.tabs[key].size==tab_size, "Uniform journal tab size on " + key)
 		if key=="body": await check_body()
 		if key=="aperture":
 			test.expect(not aperture.bind_button.disabled and aperture.move_buttons.aperture.disabled, "Only valid destinations and bindings are enabled")

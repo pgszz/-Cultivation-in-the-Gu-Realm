@@ -248,7 +248,7 @@ func effect_tests() -> void:
 			"sinew_spring":
 				expect(is_equal_approx(b.get_attack_speed_multiplier(),1.3),"spring modifies melee speed")
 				game.basic_attack(p.position+Vector2(500,0))
-				expect(is_equal_approx(p.atk_cd,0.38/1.3),"real melee cooldown uses body effect")
+				expect(is_equal_approx(p.atk_cd,0.46/1.3),"real melee cooldown uses body effect")
 				u.tick(2,game)
 				expect(p.gu_effects.stamina==38,"spring pays stamina")
 			"feather_marrow", "ballast_bone", "scar_crust":
@@ -396,8 +396,11 @@ func persistence_tests() -> void:
 	for id in ["iron_bone","jade_bone","vitality_leaf"]:
 		var gu:GuVirtual=instances[id]
 		var original:String=game.character_id
+		# 先提交绑定，确保失败的是消耗事务而非快捷位事务。
+		expect(game.equip_gu(gu.id,0),"bind before failed consumption "+id)
+		gu.cast_left=0
 		game.character_id="invalid"
-		cast(id)
+		game.cast_skill(0)
 		expect(gus.get_gu_by_id(gu.id)==gu and hunger.gu_data.has(gu.id) and p.skill_slots.has(gu.id) and u.bone=="" and p.hp==70 and b.pain==10 and p.yuan==44,"failed save rolls back full body consumption "+id)
 		game.character_id=original
 	fixture()

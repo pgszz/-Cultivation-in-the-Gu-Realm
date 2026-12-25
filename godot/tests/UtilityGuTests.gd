@@ -42,12 +42,12 @@ func reset() -> void:
 	game.player.aperture.rank=1
 	game.player.aperture.stage=0
 	game.player.yuan=44
-	game.player.cast_cds=[0.0,0.0,0.0]
+	for instance in instances.values(): instance.cast_left=0
 	game.projectiles.clear()
 
 func cast(id: String, slot: int = 0, target: Vector2 = Vector2.INF) -> void:
 	game.equip_gu(instances[id].id,slot)
-	game.player.cast_cds[slot]=0
+	instances[id].cast_left=0
 	game.cast_skill(slot,target)
 
 func render(path: String) -> void:
@@ -160,7 +160,7 @@ func run(main: Node) -> void:
 	expect(p.body.parts.leg_l.hp==24 and p.hp==76 and p.body.blood==55 and p.yuan==30,"mending changes only selected living part and health")
 	var duplicate:GuVirtual=gus.add_gu("mending_silk")
 	p.skill_slots[1]=duplicate.id
-	p.cast_cds[1]=0
+	duplicate.cast_left=0
 	game.cast_skill(1)
 	expect(p.yuan==30 and p.body.parts.leg_l.hp==24,"second instance cannot bypass template cooldown")
 	reset()

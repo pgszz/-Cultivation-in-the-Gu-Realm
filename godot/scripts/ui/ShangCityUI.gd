@@ -12,6 +12,7 @@ var mode := "travel"
 var buttons: Dictionary={}
 var stone_view: ShangStoneView
 var last_result: Dictionary={}
+var practice: DuelPractice
 
 func _ready() -> void:
 	UIStyle.fill(self)
@@ -81,7 +82,23 @@ func open(page: String = "travel") -> void:
 	refresh()
 	scroll.scroll_vertical=0
 
+func start_practice() -> void:
+	if practice!=null or not visible or mode!="arena" or not city.available("arena"): return
+	panel.hide()
+	practice=DuelPractice.new()
+	practice.game=city.game
+	practice.finished.connect(end_practice)
+	add_child(practice)
+
+func end_practice() -> void:
+	if practice==null: return
+	remove_child(practice)
+	practice.queue_free()
+	practice=null
+	panel.show()
+
 func close() -> void:
+	end_practice()
 	visible=false
 	if city.game.running and not city.game.player.dead: city.game.paused=false
 
@@ -114,7 +131,7 @@ func refresh() -> void:
 	match mode:
 		"travel":
 			paragraph("商量山 · 商家城\n山外商街与山内五区。当前开放缩尺外城商区和第五内城演武坪；随商队往返青茅山，不要求推进小说剧情。")
-			paragraph("WASD / 方向键行走，E 在门前办理服务，左键和蛊术可破坏建筑，F 检查 / 重建。演武场内用同一套战斗与人体规则，死亡仍会永久封存角色。",UIStyle.DIM)
+			paragraph("WASD / 方向键行走，E 在门前办理服务，左键和蛊术可破坏建筑，F 检查 / 重建。报名演武沿用野外战斗与人体规则，死亡仍会永久封存角色。单人对练可安全试招，开窍后按 G 配蛊。",UIStyle.DIM)
 			if not city.active:
 				action("随商队前往商家城 · 免费试玩交通", "EnterCity",func():
 					if city.enter(): close()
@@ -128,13 +145,16 @@ func refresh() -> void:
 			paragraph("原著参考：分层山城、演武净胜场、购买原石后解石及空石 / 死蛊 / 活蛊。城镇布局、费用、概率、NPC 和订单为游戏改编；未开放内城资格与完整演武排名。",UIStyle.DIM)
 		"arena":
 			paragraph("战绩 %d 胜 / %d 负 · 净胜 %d 场\n每净胜 10 场提升一档对手，最多三档；当前仍在第五内城试玩演武场。"%[city.wins,city.losses,city.wins-city.losses])
-			paragraph("报名 20 元石，胜出获 50 元石；180 秒未决、认输或中途退出游戏记负。暂停不计时。胜利不增加修为。气血不足一半不能报名；一旦死亡，角色存档永久作废。",UIStyle.DIM)
+			paragraph("报名 20 元石，三档胜奖依次为 50 / 80 / 120 元石。180 秒未决、认输或中途退出游戏记负。暂停不计时。胜利不增加修为。气血不足一半不能报名；一旦死亡，角色存档永久作废。",UIStyle.DIM)
 			if city.bout:
 				paragraph("本场已进行 %.0f / 180 秒 · 当前对手：%s"%[city.bout_time,ShangCityData.OPPONENTS[city.bout_level].name],UIStyle.RED)
 				action("继续战斗", "ResumeBout",close)
 				action("认输离场 · 记一负", "Surrender",func(): city.finish_bout(false); refresh())
-			else: action("报名上场 · 20 元石", "StartBout",func():
-				if not city.start_bout(): refresh(),city.available("arena"))
+			else:
+				action("报名上场 · 20 元石", "StartBout",func():
+					if not city.start_bout(): refresh(),city.available("arena"))
+				paragraph("单人对练 · 凡人只练拳脚，开窍后按 G 为双方配蛊，1 到 9 催蛊。独立气血，免费，无奖励，不记战绩。",UIStyle.JADE)
+				action("与陪练切磋 · 单人练习","Practice",start_practice,city.available("arena"))
 		"stones":
 			paragraph("先买石，再解石。原石编号、封存内容与解石运数随角色保存，重新打开面板或读档不会重抽。",UIStyle.DIM)
 			for tier in ShangCityData.STONES:

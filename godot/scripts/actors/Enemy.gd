@@ -125,6 +125,10 @@ func is_creature() -> bool:
 	return is_animal or is_monster
 
 
+func furious() -> bool:
+	return is_monster and hp>0 and hp<=max_hp*CombatBalance.DESPERATE_HP and growth_ratio()>=1 and tide_id.is_empty()
+
+
 func growth_ratio() -> float:
 	return clampf(age_seconds/float(data.get("mature",600.0)),0,1)
 

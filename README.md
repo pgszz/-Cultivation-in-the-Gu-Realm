@@ -27,11 +27,13 @@
 | 地表与地下 | 480×480 格地表、25 处建筑入口、44 处野外探索点，白家与熊家各九处建筑。黄龙江沙洲、白骨山枯松径与石板隘、三叉山花径可双向步行。地下有两层 128×96 洞网 | [地图设计](docs/design/地图设计.md)、[南境步行路线](docs/design/地图设计.md#南境步行路线) |
 | 探索与交互 | 随行小地图、山志就近定位、可拖动概览、分类搜索与跨层标点。支持攀山、横凿山洞、游泳、挖连片浅坑、砍倒树竹、[击飞撞物](docs/design/环境破坏系统设计.md#人物击飞与碰撞)、破墙通行和房屋地板修缮，水火霜可联动破岩 | [地图设计](docs/design/地图设计.md#地图交互)、[环境破坏](docs/design/环境破坏系统设计.md)、[元素反应](docs/design/元素碰撞反应.md) |
 | 南疆与商家城 | 29 处山川、23 家族的地理志；商家城独立商区可行走，提供演武、赌石、交易和订单 | [南疆地理志](docs/design/南疆地图与家族.md)、[商家城](docs/design/商家城与演武赌石.md) |
+| 单人对练 | 商家城演武场可练拳脚、险避反击和蛊术对波。开窍后按 G 为自己和电脑陪练配蛊，可试五套杀招与拆招。[对波短片](docs/screenshots/duel_clash.mp4) | [练习方法](godot/README.md#演武场单人对练)、[对战规则](docs/design/多人联机详细设计.md#双方面对面的切磋规则) |
+| 近战与破防 | 凡人也能右键架招、左键反打。强盗残血追击，成年妖兽受伤狂怒，战后按 G 收取遗物和猎获。连续攻击同一墙段能打开缺口 | [近战与反击](godot/README.md#近战与反击)、[建筑耐久](docs/design/环境破坏系统设计.md#建筑耐久与硬度) |
 | 人物与社交 | 31 名普通移动人员（含南境散商柳禾）及方源、方正、白凝冰、青书。24 套固定形象与 [NPC 分层素材库](docs/development/ART.md#npc-分层素材库)生成的 [28 种不同搭配](docs/screenshots/README.md#npc-分层外观与动作--2026-12-14)，含日程、交流、交易、赠礼、盗窃和伤亡记录 | [人员系统](docs/design/人员活动系统设计.md)、[关键人物](docs/design/青茅山关键人物.md) |
 | 开窍与修行 | 凡人开局，希望蛊开窍；创建时固定随机资质，一至五转温养/冲关、同转舍利与四五转原创资质蛊 | [开窍](docs/design/希望蛊开窍系统.md)、[资质与舍利](docs/design/百蛊扩充.md) |
-| 用、养、炼 | 120 种正式蛊的独立插画、实例、专属供养与能力；三条二转合炼路线 | [名录总索引](docs/design/蛊虫图鉴.md)、[供养](docs/design/蛊虫饥饿度系统设计.md)、[合炼](docs/design/蛊虫升炼系统.md) |
-| 身体与生态 | [身体页](docs/screenshots/body_overview.png)可点选 15 组部位，查看伤痕、衣物破损和出血，另有 20 种肉身蛊；七种动物、两种独立妖兽及 16 处栖息地 | [人体](docs/design/人体结构系统设计.md)、[肉身蛊](docs/design/肉身状态蛊.md)、[动物](docs/design/动物系统设计.md)、[妖兽](docs/design/妖兽系统设计.md) |
-| 角色与保存 | 外观设计、PNG 图集导入、人物状态明细；独立角色存档 version 8，死亡永久作废 | [外观导入](docs/guides/CHARACTER_ART.md)、[人物状态](docs/guides/PLAYER_STATUS.md)、[存档规则](docs/development/技术方案.md#存档) |
+| 用、养、炼 | 120 种正式蛊的独立插画、实例、专属供养与能力。1–9 催动，Z / X 翻页，Q 定位任一已炼化的体内蛊。另有三条二转合炼路线 | [多蛊操作](godot/README.md#同时使用多只蛊)、[名录总索引](docs/design/蛊虫图鉴.md)、[供养](docs/design/蛊虫饥饿度系统设计.md)、[合炼](docs/design/蛊虫升炼系统.md) |
+| 身体与生态 | [身体页](docs/screenshots/body_overview.png)可点选 15 组部位。按住 Shift 瞄准人物四肢，刃击可造成[断肢](godot/README.md#瞄准四肢与止血)。另有 20 种肉身蛊、七种动物、两种独立妖兽及 16 处栖息地 | [人体](docs/design/人体结构系统设计.md)、[肉身蛊](docs/design/肉身状态蛊.md)、[动物](docs/design/动物系统设计.md)、[妖兽](docs/design/妖兽系统设计.md) |
+| 角色与保存 | 多角色选择、人物状态明细、独立角色存档 version 8，死亡永久作废 | [人物状态](docs/guides/PLAYER_STATUS.md)、[存档规则](docs/development/技术方案.md#存档) |
 
 背包、空窍与快捷位分别管理。击杀不奖励修为，玩家可通过采集、[野外拾取](godot/README.md#野外掉落与拾取)、交易和可选委托维持供养。商家城为单独商区。地理志中的其他远地仍有部分仅供查阅；完整五域、NPC 持蛊修炼、完整野生寄生生态、未炼化蛊供养、多人及专服尚未开放。
 
@@ -67,7 +69,7 @@ python -X utf8 tools/check_game.py --godot 'C:/Tools/Godot/Godot_v4.3-stable_win
 | [godot/tests](godot/tests) | 隔离测试场景、回归脚本和演示夹具 |
 | [docs/design](docs/design) | 世界、人物、修行与生态设计 |
 | [docs/development](docs/development) | 架构、验收、素材接入与发布说明 |
-| [docs/guides](docs/guides) | 人物外观导入与状态说明 |
+| [docs/guides](docs/guides) | 人物状态说明 |
 | [docs/screenshots](docs/screenshots/README.md) 与 [docs/validation](docs/validation) | 历史截图、演示和检查记录 |
 | [tools](tools) 与 [.agents/skills](.agents/skills) | 启动、检查、打包与协作流程 |
 
@@ -77,5 +79,5 @@ python -X utf8 tools/check_game.py --godot 'C:/Tools/Godot/Godot_v4.3-stable_win
 
 ## 交流与反馈
 
-- QQ 交流群：**568395119**，[游戏首页](docs/screenshots/home_roster.png)左下角也显示群号。可在 QQ 中搜索加入，交流玩法或反馈问题。
+- QQ 交流群：**568395119**，[游戏首页](docs/screenshots/character_roster.png)左下角也显示群号。可在 QQ 中搜索加入，交流玩法或反馈问题。
 - 联系邮箱：[3079231146@qq.com](mailto:3079231146@qq.com)。

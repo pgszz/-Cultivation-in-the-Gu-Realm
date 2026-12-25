@@ -67,7 +67,7 @@ static func run(game: Node, test: CanonTests) -> void:
 	for id in ["night_firefly","far_sight","horizon_owl_moth"]:
 		var gu:=gus.add_gu(id)
 		game.equip_gu(gu.id,0)
-		game.player.cast_cds[0]=0
+		gu.cast_left=0
 		test.expect(guard.gu_arts.report(guard).gu=="未探明","possession or binding alone reveals no information "+id)
 		game.cast_skill(0,guard.position)
 		game.inspect_person(guard)

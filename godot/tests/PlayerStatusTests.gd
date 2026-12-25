@@ -17,7 +17,7 @@ func shot(name: String) -> void:
 func cast(id: String) -> void:
 	game.player.yuan=44
 	game.equip_gu(instances[id].id,0)
-	game.player.cast_cds[0]=0
+	instances[id].cast_left=0
 	game.cast_skill(0)
 
 func stat(name: String) -> Dictionary:
@@ -30,6 +30,32 @@ func find_effect(id: String) -> Dictionary:
 		if item.id==id: return item
 	return {}
 
+func check_hp_display() -> void:
+	var p:Player=game.player
+	var hud:PlayerHUD=game.hud.player_panel
+	var body:BodyUI=game.body_ui
+	game.hud.minimal=false
+	p.body.reset_full()
+	p.iframes=0
+	p.hp=p.max_hp
+	# settle() 在本帧节点处理结束后返回。等下一帧开始再受击，让 HUD 正常处理这一帧。
+	await game.get_tree().process_frame
+	game.damage_player(7)
+	await RenderingServer.frame_post_draw
+	test.expect(p.hp==93 and p.body.blood==100,"hit costs seven HP before any bleeding tick")
+	test.expect(hud.meter_labels.hp.is_visible_in_tree() and hud.meter_labels.hp.text=="93 / 100","damage updates HUD on the next draw: "+hud.meter_labels.hp.text)
+	await test.key(KEY_B)
+	test.expect(body.hp_label.text==hud.meter_labels.hp.text and body._vitals["血液余量"][0].text=="100%","B shows lost HP separately from a full blood supply")
+	await test.key(KEY_ESCAPE)
+	p.max_hp=120
+	p.hp=0.25
+	await RenderingServer.frame_post_draw
+	await test.key(KEY_B)
+	test.expect(body.hp_label.text=="<1 / 120" and body.hp_label.text==hud.meter_labels.hp.text and is_equal_approx(body.hp_bar.ratio,0.25/120.0),"positive fractional HP and a non-default maximum agree")
+	await test.key(KEY_C)
+	test.expect(game.character_ui.overview.text.contains("气血 "+body.hp_label.text),"character overview shares the body and HUD health value")
+	await test.key(KEY_ESCAPE)
+
 func run(main: Node) -> void:
 	game=main
 	test.game=game
@@ -39,7 +65,7 @@ func run(main: Node) -> void:
 	var hud:PlayerHUD=game.hud.player_panel
 	await settle()
 	test.expect(hud.is_visible_in_tree() and game.get_viewport_rect().encloses(hud.get_global_rect()),"portrait HUD fits viewport")
-	test.expect(hud.portrait.appearance.texture==p.appearance.texture,"HUD uses actual customized character texture")
+	test.expect(hud.portrait.is_visible_in_tree() and hud.portrait.figure.animation.facing_row()==0,"HUD portrait shows the hero facing forward")
 	for compact in [false,true]:
 		game.hud.minimal=compact
 		hud.refresh()
@@ -86,7 +112,7 @@ func run(main: Node) -> void:
 	cast("yellow_camel")
 	cast("wind_moth")
 	cast("night_firefly")
-	test.expect(is_equal_approx(stat("徒手攻击").value,38.5),"permanent +5.5 and temporary +22 sum once")
+	test.expect(is_equal_approx(stat("徒手攻击").value,33.5),"permanent +5.5 and temporary +22 sum once")
 	test.expect(stat("徒手攻击").value==p.melee_attack(),"display attack equals combat damage input")
 	test.expect(is_equal_approx(stat("移动速度").value,226.8),"actual haste shows +35 percent")
 	test.expect(is_equal_approx(stat("疾步体力消耗").value,10),"endurance shows 25 to 10")
@@ -119,7 +145,7 @@ func run(main: Node) -> void:
 	p.body.blood=70
 	p.body.pain=65
 	test.expect(is_equal_approx(stat("精准度").value,46),"eye pain and blood penalties display final 46 percent")
-	test.expect(find_effect("wound").detail.contains("身体血量") and find_effect("poison").detail.contains("每次基础"),"bleeding and probabilistic HP damage use distinct units")
+	test.expect(find_effect("wound").detail.contains("血液余量") and find_effect("poison").detail.contains("每次基础"),"bleeding and probabilistic HP damage use distinct units")
 	game.character_ui.refresh()
 	test.expect(game.character_ui.attributes.text.contains("永久进度") and game.character_ui.attributes.text.contains("蛮力负担"),"unified sheet preserves cultivation and stamina details")
 	game.exit_house(false)
@@ -203,5 +229,6 @@ func run(main: Node) -> void:
 		p.status.wet=3
 		expected=p.speed*game.world.blocks.speed_multiplier(p.position,Vector2.RIGHT)
 		test.expect(absf(stat("移动速度").value-expected)<0.01 and find_effect("wet").detail.contains("无额外"),"attached wet status does not invent an inactive speed penalty")
+	await check_hp_display()
 	print("STATUSTEST checked=%d failures=%s"%[test.checked,str(test.failures)])
 	game.get_tree().quit(0 if test.failures.is_empty() else 1)

@@ -1,12 +1,13 @@
 class_name JournalUI
 extends Control
 
+const PANEL_SIZE := Vector2(1232,680)
 const PAGE_HINTS := {
 	"pilgrimage":"P 返回游戏　·　地理见闻可随意翻阅。按 M 查看脚下的地图，按 L 查看山中实际发生的变化。",
 	"journey":"翻阅时暂停。人物标记会随行踪移动，阵亡后指向遗体。时间与分歧为游戏改编。",
 	"character":"点击状态明细查看增减来源和剩余时间。",
-	"aperture":"已炼化的蛊可在空窍、身体和背包之间转移。快捷位 1 / 2 / 3 用于催动。",
-	"body":"点选人像或部位名称查看伤势。左右以角色自身为准。按 H 包扎选中部位。",
+	"aperture":"1–9 催动本页蛊虫，Z / X 翻页，0 回常用页。收入空窍或寄居掌心后，无需绑定也可在备选页使用。",
+	"body":"点选人像或部位名称查看伤势。左右以角色自身为准。出血会减少血液余量，按 H 包扎止血，不直接恢复气血。",
 	"inventory":"选择物品查看用途。放下的物品留在脚边，按 G 拾回。",
 	"refinement":"合炼会消耗材料蛊。要炼化单只未炼化蛊，请返回游戏按 R。",
 	"elements":"按蛊名或蛊术检索，查看消耗、效果和食性。",
@@ -49,7 +50,8 @@ func _ready()->void:
 	close_button.custom_minimum_size.x=112
 	top.add_child(close_button)
 	var nav:=HBoxContainer.new()
-	nav.add_theme_constant_override("separation",8)
+	# 扣除左右各 14 的内边距和 8 处间隔，九个页签正好各宽 124。
+	nav.add_theme_constant_override("separation",11)
 	layout.add_child(nav)
 	for item in [["character","人物 / C"],["aperture","空窍 / Q"],["refinement","炼蛊"],["body","身体 / B"],["inventory","背包 / I"],["map","山志 / M"],["elements","蛊术 / V"],["journey","世界 / L"],["pilgrimage","见闻 / P"]]:
 		var button:=UIStyle.button(item[1],open_page.bind(item[0]))
@@ -93,16 +95,15 @@ func _ready()->void:
 	game.inventory_ui=inventory
 	game.minimap_ui=map
 	footer=UIStyle.label("",13,UIStyle.DIM)
+	# 纯中文和带快捷键的提示行高相差 1 像素，预留同一行高度。
+	footer.custom_minimum_size.y=19
 	layout.add_child(footer)
 	visible=false
 
 func _layout_panel() -> void:
 	if panel==null: return
-	var limit:=Vector2(1080,580)
-	if active_page in ["map","body","journey","pilgrimage"]: limit=Vector2(1232,680)
-	elif active_page in ["aperture","elements"]: limit=Vector2(1160,680)
-	var margin_x:=maxf(18,(size.x-limit.x)*0.5)
-	var margin_y:=maxf(18,(size.y-limit.y)*0.5)
+	var margin_x:=maxf(18,(size.x-PANEL_SIZE.x)*0.5)
+	var margin_y:=maxf(18,(size.y-PANEL_SIZE.y)*0.5)
 	panel.offset_left=margin_x
 	panel.offset_right=-margin_x
 	panel.offset_top=margin_y
@@ -116,7 +117,6 @@ func open_page(key:String)->void:
 	game._world_attack_held=false
 	active_page=key
 	footer.text="按 E 在地下溶洞的月兰花海引动希望蛊。" if key=="aperture" and not game.player.aperture.is_open() else PAGE_HINTS[key]
-	_layout_panel()
 	visible=true
 	game.paused=true
 	for name in pages:

@@ -13,6 +13,7 @@ var impacts: Array = []
 var low_quality := false
 var _had_fx := false
 var gu := GuVfx.new()
+var clashes:=ClashVfx.new()
 
 
 func clear_transients() -> void:
@@ -22,6 +23,7 @@ func clear_transients() -> void:
 	hazards.clear()
 	chunks.clear()
 	impacts.clear()
+	clashes.clear()
 	gu.clear(game.player.position if game!=null and game.player!=null else Vector2.ZERO)
 	queue_redraw()
 
@@ -49,6 +51,17 @@ func eject_blocks(pos: Vector2, direction: Vector2, force: float, color: Color) 
 		var angle:=direction.angle()+randf_range(-0.45,0.45)
 		chunks.append({"pos":pos,"vel":Vector2.from_angle(angle)*(clampf(force*4,40,260)+i*12),"z":8.0,"vz":150.0 if strong else 70.0,"life":1.4,"size":15.0 if strong else 6.0,"angle":0.0,"spin":randf_range(-6,6),"color":color})
 	while chunks.size()>48: chunks.pop_front()
+
+func sever(actor: Node2D, id: String) -> void:
+	var piece:=LimbArt.fragment(actor.get_appearance() if actor is Npc else "",id)
+	var side:=1.0 if id.ends_with("_l") else -1.0
+	if LimbArt.reversed_sides(actor): side*=-1
+	var pos:=actor.position+Vector2(absf(piece.joint.x)*side,0)
+	var height:float=maxf(4,-piece.joint.y)+actor.impact.height
+	chunks.append({"pos":pos,"vel":Vector2(side*76,18),"z":height,"vz":83.0,"life":2.4,
+		"size":10.0,"angle":0.0,"spin":side*7.0,"piece":piece})
+	while chunks.size()>48: chunks.pop_front()
+	burst(pos.x,pos.y-height,Color("ad4741"),8,74,0.28)
 
 
 func text(x: float, y: float, s: String, color: Color = Color("#d8e6d2"), size: int = 12) -> void:
@@ -78,6 +91,7 @@ func _process(delta: float) -> void:
 		if game.paused:
 			queue_redraw()
 			return
+	clashes.advance(delta)
 	for i in range(particles.size() - 1, -1, -1):
 		var p: Dictionary = particles[i]
 		p["life"] -= delta
@@ -103,6 +117,7 @@ func _process(delta: float) -> void:
 		block.z=maxf(0,block.z+block.vz*delta)
 		if block.z<=0:
 			block.vel*=pow(0.03,delta)
+			if block.has("piece"): block.spin*=pow(0.001,delta)
 			block.vz=-block.vz*0.25 if block.vz<-30 else 0.0
 		block.angle+=block.spin*delta
 
@@ -162,6 +177,12 @@ func _draw() -> void:
 		var alpha:=minf(1,block.life*3)
 		draw_circle(block.pos,block.size*0.4,Color(0.02,0.04,0.04,alpha*0.4))
 		draw_set_transform(block.pos-Vector2(0,block.z),block.angle)
+		if block.has("piece"):
+			var piece:Dictionary=block.piece
+			draw_texture_rect_region(piece.texture,Rect2(-piece.size*0.5,piece.size),piece.region,Color(1,1,1,alpha))
+			InjuryArt.stamp(self,InjuryArt.STAIN,Vector2(0,-piece.size.y*0.38),Vector2(8,5),Color(1,1,1,alpha))
+			draw_set_transform(Vector2.ZERO)
+			continue
 		draw_rect(Rect2(Vector2.ONE*-block.size*0.5,Vector2.ONE*block.size),Color(block.color,alpha))
 		draw_rect(Rect2(Vector2.ONE*-block.size*0.5,Vector2(block.size,3)),Color(Color(block.color).lightened(0.3),alpha))
 		draw_set_transform(Vector2.ZERO)

@@ -6,7 +6,6 @@ var game: Node
 var selected_slot_index := 0
 var overview: RichTextLabel
 var attributes: RichTextLabel
-var portrait: CharacterPreview
 var effects: RichTextLabel
 var detail_scroll: ScrollContainer
 var status_heading: Label
@@ -22,7 +21,8 @@ func _ready() -> void:
 	left.get_parent().size_flags_horizontal=SIZE_FILL
 	var identity:=HBoxContainer.new()
 	left.add_child(identity)
-	portrait=CharacterPreview.new()
+	var portrait:=CharacterPreview.new()
+	portrait.body=player.body
 	portrait.custom_minimum_size=Vector2(70,90)
 	identity.add_child(portrait)
 	identity.add_child(UIStyle.label("人物总览\n身份 · 身体 · 修行",17,UIStyle.GOLD))
@@ -68,14 +68,11 @@ func _ready() -> void:
 
 func refresh() -> void:
 	if overview==null or player==null: return
-	# Share the actual world texture: panel refresh never re-imports an image.
-	portrait.appearance.texture=player.appearance.texture
-	portrait.appearance.data=player.appearance.data
 	var b:=player.body
-	overview.text="[color=#d8bc7c]%s[/color]\n%s · %s资质\n空窍容量 %.0f%% · 温养 %.1f%%\n\n气血 %.1f / %.0f\n真元 %s\n体力 %.1f / 100\n身体血量 %.1f / 100\n疼痛 %.1f · 意识 %.1f\n\n随身元石 %d\n外部未炼化蛊 %d" % [game.character_name.replace("[","［").replace("]","］"),player.aperture.realm(),player.aperture.aptitude(),player.max_yuan,player.xiuwei,player.hp,player.max_hp,player.aperture.amount_text(),player.gu_effects.stamina,b.blood,b.pain,b.consciousness,player.crystals,player.captured.size()]
+	overview.text="[color=#d8bc7c]%s[/color]\n%s · %s资质\n空窍容量 %.0f%% · 温养 %.1f%%\n\n气血 %s\n真元 %s\n体力 %.1f / 100\n血液余量 %.1f%%\n疼痛 %.1f · 意识 %.1f\n\n随身元石 %d\n外部未炼化蛊 %d" % [game.character_name.replace("[","［").replace("]","］"),player.aperture.realm(),player.aperture.aptitude(),player.max_yuan,player.xiuwei,VitalBar.amount(player.hp,player.max_hp),player.aperture.amount_text(),player.gu_effects.stamina,b.blood,b.pain,b.consciousness,player.crystals,player.captured.size()]
 	var data:=PlayerStatus.snapshot(game)
 	if not player.aperture.is_open():
-		overview.text="[color=#d8bc7c]%s[/color]\n凡人 · 资质未觉醒\n尚无空窍、元海和真元\n希望蛊开窍后方可修行\n\n气血 %.1f / %.0f\n体力 %.1f / 100\n身体血量 %.1f / 100\n疼痛 %.1f · 意识 %.1f\n\n随身元石 %d\n外部未炼化蛊 %d"%[game.character_name.replace("[","［").replace("]","］"),player.hp,player.max_hp,player.gu_effects.stamina,b.blood,b.pain,b.consciousness,player.crystals,player.captured.size()]
+		overview.text="[color=#d8bc7c]%s[/color]\n凡人 · 资质未觉醒\n尚无空窍、元海和真元\n希望蛊开窍后方可修行\n\n气血 %s\n体力 %.1f / 100\n血液余量 %.1f%%\n疼痛 %.1f · 意识 %.1f\n\n随身元石 %d\n外部未炼化蛊 %d"%[game.character_name.replace("[","［").replace("]","］"),VitalBar.amount(player.hp,player.max_hp),player.gu_effects.stamina,b.blood,b.pain,b.consciousness,player.crystals,player.captured.size()]
 	var text:=PlayerStatus.attributes_text(data)
 	text+="\n\n[color=#93a99f]移动速度按当前位置与朝向计算，包含环境倍率；各乘算来源依次结算。精准度显示最终值，最低 15%%。[/color]\n疾步：%s · 催蛊：%s"%["可用" if b.can_dash() and not player.dead else "伤势或意识受限","可用" if b.can_cast() and not player.dead else "意识或生命状态受限"]
 	var training:=player.boar_cultivation

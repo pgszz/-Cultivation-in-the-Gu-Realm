@@ -15,6 +15,13 @@ static func amount(hp: float, maximum: float) -> String:
 	var current:="<1" if hp>0 and hp<1 else str(roundi(hp))
 	return current+" / "+str(roundi(maximum))
 
+# 战斗界面和身体页都读角色气血。BodyComponent.blood 只表示血液余量。
+static func sync_player_hp(p: Player, bar: ProgressBar, label: Label) -> void:
+	bar.step=0.0
+	bar.max_value=p.max_hp
+	bar.value=p.hp
+	label.text=amount(p.hp,p.max_hp)
+
 static func draw_meter(canvas: CanvasItem, rect: Rect2, ratio: float, flash: float = 0.0) -> void:
 	canvas.draw_rect(rect.grow(1),INK)
 	canvas.draw_rect(rect,Color("3c4744"))

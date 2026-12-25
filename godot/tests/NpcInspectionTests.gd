@@ -46,7 +46,7 @@ func run(main: Node) -> void:
 	await pointer(person,false)
 	test.expect(game.get_viewport_rect().encloses(ui.panel.get_global_rect()),"person panel fits viewport")
 	test.expect(ui.panel.get_global_rect().encloses(ui.talk_button.get_global_rect()),"talk action stays within panel")
-	test.expect(ui.details.text.contains("修为    未探明") and ui.details.text.contains("基础攻击    7"),"attributes show known combat values without inventing cultivation")
+	test.expect(ui.details.text.contains("修为    一转（试玩设定）") and ui.details.text.contains("基础攻击    10"),"attributes show the sandbox rank and actual attack")
 	await test.click(ui.tabs.relations)
 	test.expect(ui.active_tab=="relations" and ui.details.text.contains("中立") and ui.details.text.contains("古月山寨"),"real relations tab reads neutral attitude and faction")
 	await test.click(ui.tabs.status)
@@ -227,7 +227,7 @@ func injury_tests() -> void:
 		actor.facing=PI/2
 		actor.animation.advance(0.1,false,actor.facing)
 	fixed.load_data({"hp":78})
-	merchant.receive_hit(54,bandit)
+	merchant.receive_hit(merchant.max_hp-11,bandit)
 	game.fx.clear_transients()
 	merchant.impact.clear()
 	merchant.flee_left=0
@@ -509,7 +509,7 @@ func vitals_tests() -> void:
 		_check_plates("house %.2f"%zoom,[clinic])
 		await _vitals_frame(away,"restored" if zoom>1 else "")
 		test.expect(vitals.hovered==null and clinic.hp==clinic.max_hp and vitals.plates.has(clinic) and not vitals.amounts.has(clinic),"moving off the house restores the short plaque at zoom %.2f"%zoom)
-	game.world.destruction.hit_area(clinic.position+Vector2.UP*20,2,276,1,"",Vector2.ZERO,-1,"house:clinic")
+	game.world.destruction.hit_area(clinic.position+Vector2.UP*20,2,780,1,"",Vector2.ZERO,-1,"house:clinic")
 	clinic.advance_visual(1)
 	test.expect(clinic.structure.breached() and not clinic.broken,"real damaged clinic with an open bay")
 	var group:Array[Npc]=[]

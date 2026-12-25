@@ -49,11 +49,9 @@ func launch(actor: Node2D, game: Node, push: Vector2, amount: float, from_player
 	if actor is Player:
 		actor.dash_t=0
 		game.pending_melee.clear()
-	elif actor is WorldPerson:
-		actor.path.clear()
-		actor.strike_left=0
-	elif actor is ShangOpponent:
-		actor.windup=0
+	elif actor is Npc:
+		if actor is WorldPerson: actor.path.clear()
+		actor.cancel_attack()
 	actor.animation.play("hurt",(-direction).angle(),_flight+LAND_TIME)
 	actor.queue_redraw()
 

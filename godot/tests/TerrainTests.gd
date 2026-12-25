@@ -221,7 +221,7 @@ func _check_occlusion() -> void:
 	var floor_hp:float=blocks.info(floor_cell,0).hp
 	game.player.atk_cd=0
 	game.basic_attack(villager.position)
-	test.expect(villager.hp<100 and blocks.info(floor_cell,0).hp==floor_hp,"hitting a person does not also excavate the ground beneath them")
+	test.expect(villager.hp==villager.max_hp-game.player.melee_attack() and blocks.info(floor_cell,0).hp==floor_hp,"hitting a person does not also excavate the ground beneath them")
 	villager.position=villager_pos
 	villager.load_data(saved_villager)
 

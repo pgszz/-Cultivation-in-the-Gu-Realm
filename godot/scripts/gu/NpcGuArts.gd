@@ -63,7 +63,7 @@ func report(person: Npc) -> Dictionary:
 # 由有效命中帧调用。首次单蛊，下一次合催，恢复期间只结算徒手基础伤害。
 func strike(person: Npc, base: float, point: Vector2) -> Dictionary:
 	var game:=person.game
-	var result:={"damage":base,"element":"none"}
+	var result:={"damage":base,"element":"none","blade":false}
 	var key:=style(person)
 	if key=="" or person.dead or game.social_time<next_cast: return result
 	var art:Dictionary=ARTS[key]
@@ -74,6 +74,7 @@ func strike(person: Npc, base: float, point: Vector2) -> Dictionary:
 	var bonus:=maxf(2,roundf(float(main.skill.dmg)*0.12))
 	result.damage+=bonus*(2 if combo else 1)
 	result.element=main.skill.get("element","none")
+	result.blade=art.main in BodyComponent.BLADES or (combo and key=="briar")
 	# 爱好探索的玩家可在旁观时辨认出招。离屏、隔墙、异层、暂停与迷雾外都不记录。
 	if game.paused or not visible_to_player(person): return result
 	var canvas:=person.get_viewport().get_canvas_transform()

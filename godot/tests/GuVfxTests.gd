@@ -27,6 +27,7 @@ func reset() -> void:
 	p.hp=100
 	p.dead=false
 	p.iframes=0
+	p.impact.clear()
 	p.shield=0
 	p.jade_guard=false
 	p.light_support_id=""
@@ -47,9 +48,26 @@ func reset() -> void:
 
 func cast(id:String,slot:int=0) -> void:
 	game.player.skill_slots[slot]=instances[id].id
-	game.player.cast_cds[slot]=0
+	instances[id].cast_left=0
 	game.cast_skill(slot,aim_point)
 	game.fx.gu.advance(0,game)
+
+# active_enemies() only includes surface actors. Find an unobstructed outdoor lane.
+func outdoor_lane() -> Vector2:
+	game.exit_house(false)
+	for y in range(30,43):
+		for x in range(7,22):
+			var start:=TerrainLayers.center(Vector2i(x,y))
+			var end:=start+Vector2(124,0)
+			if not game.world.attack_clear(start,end): continue
+			var clear:=true
+			for person in game.active_npcs():
+				if person.position.distance_to(Geometry2D.get_closest_point_to_segment(person.position,start,end))<32: clear=false
+			for dx in range(0,130,4):
+				if game.world.collides(start.x+dx,start.y,14): clear=false
+			if clear: return start
+	expect(false,"surface lane for projectile tests")
+	return game.player.position
 
 func aim(at:Vector2) -> void:
 	game.shake=0
@@ -132,13 +150,14 @@ func run(main:Node) -> void:
 	cast("moon_blade")
 	game._update_projectiles(0.12)
 	expect(npc.hp<hp and count("moon_hit")==1,"actual NPC damage gets a single crescent impact")
-	game.enter_house(World.HOUSE_DATA[2])
 	reset()
-	await aim(p.position+Vector2(200,0))
+	p.position=outdoor_lane()
+	await aim(p.position+Vector2(124,0))
 	var enemy:Enemy=game.spawn_enemy("moon_blade",p.position+Vector2(65,0))
 	cast("moon_blade")
 	game._update_projectiles(0.15)
 	expect(enemy.dead and count("moon_hit")==1,"lethal enemy hit still emits exactly one impact")
+	game.enter_house(World.HOUSE_DATA[2])
 
 	for id in ["jade_skin","copper_skin","iron_skin","stone_skin","beast_skin"]:
 		reset()
@@ -276,6 +295,7 @@ func run(main:Node) -> void:
 	game.low_quality=false
 	await motion_preview()
 	await projectile_styles()
+	await _clashes()
 	if OS.get_environment("GUDAO_MOTION_PREVIEW")=="1": await record_moves()
 	print("GUVFXTEST checked=%d failures=%s"%[checked,str(failures)])
 	game.get_tree().quit(0 if failures.is_empty() else 1)
@@ -321,7 +341,7 @@ func launch(id: String, from: Vector2, distance: float) -> void:
 	p.aperture.stage=3
 	p.utility_gu.cooldowns.clear()
 	p.skill_slots[0]=instances[id].id
-	p.cast_cds[0]=0
+	instances[id].cast_left=0
 	game.fx.gu.advance(0,game)
 	game.cast_skill(0,from+Vector2.RIGHT*distance)
 
@@ -360,6 +380,7 @@ func projectile_styles() -> void:
 		expect(casts==23 and styles.size()==9,"23 ranged Gu and 9 visual families in each quality mode")
 	game.low_quality=false
 	reset()
+	base=outdoor_lane()
 	var target:Enemy=game.spawn_enemy("moon_blade",base+Vector2(68,0))
 	launch("frost_midge",base,124.0)
 	game._update_projectiles(0.25)
@@ -368,6 +389,7 @@ func projectile_styles() -> void:
 	for event in game.fx.gu.events:
 		if event.kind=="element_hit" and not event.surface: contacts+=1
 	expect(contacts==1,"only terrain hits produce a ground accent")
+	game.enter_house(World.HOUSE_DATA[2])
 
 # Optional fixed-step recordings use the actual viewport, player, attack and projectile handlers.
 func record_moves() -> void:
@@ -413,3 +435,84 @@ func record_moves() -> void:
 			await render(path+id+"_%03d.png"%frame,GameData.GU[id].name)
 	objects.merge(boards)
 	game.world.interior.queue_redraw()
+
+func _clashes() -> void:
+	var p:Player=game.player
+	var start:=HouseInterior.ORIGIN+Vector2(-62,24)
+	var end:=start+Vector2(124,0)
+	var moon:={"gu_id":"moon_blade","color":Color("92dcf4")}
+	for low in [false,true]:
+		game.low_quality=low
+		launch("moon_blade",start,180)
+		game.spawn_projectile(end,Vector2.LEFT*460,20,"moon","enemy",moon)
+		if low: game.projectiles.reverse()
+		game._update_projectiles(0.25)
+		expect(game.projectiles.is_empty() and p.hp==100 and count("moon_hit")==0 and game.fx.clashes.bursts.size()==1,"opposed crescents cancel once without a terrain or actor impact")
+		if not game.fx.clashes.bursts.is_empty():
+			expect(game.fx.clashes.bursts[0].pos.distance_to((start+end)*0.5)<0.15,"swept collision midpoint")
+		game.fx._process(0.08)
+		await render("res://shot_guvfx_clash"+("_low" if low else "")+".png","实战对波 · 月刃相消")
+		game.fx._process(0.7)
+		expect(game.fx.clashes.bursts.is_empty(),"clash removes itself")
+	game.low_quality=false
+	launch("stream_gu",start,180)
+	game.spawn_projectile(end,Vector2.LEFT*370,20,"fire","enemy",{"gu_id":"ember_moth"})
+	game._update_projectiles(0.17)
+	expect(game.projectiles.size()==1 and game.projectiles[0].weakened and game.projectiles[0].dmg==9 and game.projectiles[0].terrain_damage==9,"water crosses fire with half damage in main game")
+	launch("moon_blade",start,180)
+	game.spawn_projectile(end,Vector2.LEFT*460,20,"moon","player",moon)
+	game._update_projectiles(0.16)
+	expect(game.projectiles.size()==2 and game.fx.clashes.bursts.is_empty(),"friendly shots do not cancel")
+	launch("moon_blade",start,26)
+	game.spawn_projectile(end,Vector2.LEFT*460,20,"moon","enemy",moon)
+	game._update_projectiles(0.16)
+	expect(game.projectiles.size()==1 and game.projectiles[0].owner=="enemy" and count("moon_hit")==1 and game.fx.clashes.bursts.is_empty(),"earlier ground contact wins")
+	launch("moon_blade",start,180)
+	game.spawn_projectile(end,Vector2.LEFT*460,20,"moon","enemy",moon)
+	game.projectiles[1].height+=1
+	game._update_projectiles(0.16)
+	expect(game.projectiles.size()==2 and game.fx.clashes.bursts.is_empty(),"no cross-floor cancellation")
+	launch("moon_blade",start,180)
+	game.spawn_projectile(end+Vector2.DOWN*24,Vector2.LEFT*460,20,"moon","enemy",moon)
+	game._update_projectiles(0.16)
+	expect(game.projectiles.size()==2 and game.fx.clashes.bursts.is_empty(),"parallel offset is a clean miss")
+	var wall_start:=HouseInterior.ORIGIN+Vector2(190,24)
+	launch("moon_blade",wall_start,480)
+	var wall_shot:Dictionary=game.projectiles[0]
+	game.spawn_projectile(wall_start+Vector2.RIGHT*370,Vector2.LEFT*460,20,"moon","enemy",moon)
+	game._update_projectiles(0.7)
+	expect(wall_shot.life<=0 and wall_shot.travel<180 and count("moon_hit")>=1 and game.fx.clashes.bursts.is_empty(),"a wall between opposing casts takes the shot first")
+	launch("moon_blade",start,180)
+	p.position=end-Vector2.RIGHT*32
+	game.spawn_projectile(end,Vector2.LEFT*460,20,"moon","enemy",moon)
+	game._update_projectiles(0.15)
+	expect(p.hp<100 and game.projectiles.size()==1 and game.fx.clashes.bursts.is_empty(),"a player hit before the crossing cannot retroactively block it")
+	for pair in NpcGuArts.ARTS.values():
+		reset()
+		p.position=start
+		p.aperture.rank=5
+		p.aperture.stage=3
+		p.utility_gu.clear_active()
+		p.utility_gu.cooldowns.clear()
+		aim_point=end
+		cast(pair.support,0)
+		expect(p.utility_gu.ready_art(game,pair.main)==pair.name,"HUD preview before consuming support "+pair.name)
+		cast(pair.main,1)
+		if pair.main!="moon_blade": expect(p.utility_gu.ready_art(game,pair.main)=="","one trigger per support "+pair.name)
+		var amount:=int(GameData.GU[pair.main].skill.get("count",1))
+		var matching:=0
+		for pr in game.projectiles:
+			if pr.gu_id==pair.main and pr.art==pair.name: matching+=1
+		expect(matching==amount,"main game paid combination "+pair.name)
+	reset()
+	p.utility_gu.clear_active()
+	launch("wind_shear",start,180)
+	instances.wind_shear.location="bag"
+	cast("ember_moth",1)
+	expect(game.projectiles.size()==2 and game.projectiles[-1].art=="","cannot combine with a support in the bag")
+	reset()
+	launch("wind_shear",start,180)
+	p.utility_gu.tick(3.1,game)
+	cast("ember_moth",1)
+	expect(game.projectiles.size()==2 and game.projectiles[-1].art=="","expired field primer")
+	reset()

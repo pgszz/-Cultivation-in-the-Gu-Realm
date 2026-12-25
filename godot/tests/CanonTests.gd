@@ -122,8 +122,8 @@ func run(main: Node) -> void:
 		p.captured.append({"id":"moon_blade","rank":1,"quality":"normal","progress":100.0})
 		game.refine_target=p.captured.size()-1
 		game._finish_refine()
-	expect(gus.owned_gus.size()==5,"five refined Gu coexist despite only three hotkeys")
-	expect(p.skill_slots.size()==3,"hotkeys are a separate fixed array")
+	expect(gus.owned_gus.size()==5,"five refined Gu coexist")
+	expect(p.skill_slots.size()==9 and game.equipped_gu(4)==gus.owned_gus[4],"fifth Gu automatically gets a separate shortcut")
 	expect(p.vital_gu_id==gus.owned_gus[0].id,"first refined Gu becomes vital Gu")
 	var gu:GuVirtual=gus.owned_gus[0]
 	var second:GuVirtual=gus.owned_gus[1]
@@ -305,12 +305,12 @@ func _check_live_systems() -> void:
 	a.stage=0
 	a.essence=44
 	a.refined_essence=0
-	p.cast_cds[0]=0
+	game.equipped_gu(0).cast_left=0
 	game.cast_skill(0)
 	expect(is_equal_approx(a.essence,34) and not game.projectiles.is_empty(),"moonlight produces real projectile for ten initial-stage essence")
 	a.stage=1
 	a.essence=44
-	p.cast_cds[0]=0
+	game.equipped_gu(0).cast_left=0
 	game.cast_skill(0)
 	expect(is_equal_approx(a.essence,39),"mid-stage moonlight consumes five percent")
 	game.projectiles.clear()
@@ -338,7 +338,7 @@ func _check_live_systems() -> void:
 	game.equip_gu(jade.id,1)
 	a.essence=44
 	a.refined_essence=0
-	p.cast_cds[1]=0
+	jade.cast_left=0
 	game.cast_skill(1)
 	game._update_owned_gu(2)
 	expect(p.jade_guard and a.essence==42,"jade defense continuously drains essence")
@@ -496,8 +496,9 @@ func _check_exploration() -> void:
 		await click(game.inventory_ui.slots[capture_index])
 		expect(game.inventory_ui.portrait.visible and game.inventory_ui.portrait.texture!=null,"bag selection shows Gu portrait")
 	var viewport:Rect2=game.get_viewport_rect()
-	expect(viewport.encloses(game.journal.panel.get_global_rect()),"compact journal remains inside viewport")
-	expect(game.journal.panel.size.x<=1080 and game.journal.panel.size.y<=580,"journal has bounded readable size")
+	var panel:Rect2=game.journal.panel.get_global_rect()
+	expect(viewport.grow(-18).encloses(panel),"journal keeps a margin inside the viewport")
+	expect(panel.size==JournalUI.PANEL_SIZE and panel.get_center().distance_to(viewport.get_center())<1,"bag uses the centered journal frame")
 	await key(KEY_ESCAPE)
 	await key(KEY_K)
 	expect(game.compendium_ui.visible and game.compendium_ui.portrait.texture!=null,"K opens illustrated compendium")
@@ -742,7 +743,7 @@ func _check_destruction_repairs() -> void:
 	game._process(1)
 	expect(p.aperture.wall_progress==wall_progress and p.atk_cd==0.5,"repair menu does not advance attack cooldown or cultivation")
 	await click(ui.repair_button)
-	expect(destruct.health(storage_id)==60 and inv.get_item_count("timber")==wood-4,"real repair button charges four timber and restores furniture")
+	expect(destruct.health(storage_id)==108 and inv.get_item_count("timber")==wood-4,"real repair button charges four timber and restores furniture")
 	expect(game.world.collides(storage.get_center().x,storage.get_center().y,1) and ui.repair_button.disabled,"repair restores collision and disables duplicate action")
 	wood=inv.get_item_count("timber")
 	expect(not game.repair_world_object(storage_id) and inv.get_item_count("timber")==wood,"already repaired object cannot be charged again")
@@ -757,7 +758,7 @@ func _check_destruction_repairs() -> void:
 	expect(saved.world_salvaged.has(storage_id) and not saved.world_damage.has(storage_id),"fully repaired object's salvage history is saved independently of damage")
 	destruct.salvaged.clear()
 	game._load_save()
-	expect(destruct.health(storage_id)==60 and destruct.salvaged.has(storage_id),"save/load retains repaired health and spent salvage")
+	expect(destruct.health(storage_id)==108 and destruct.salvaged.has(storage_id),"save/load retains repaired health and spent salvage")
 	wood=inv.get_item_count("timber")
 	game.strike_world(storage.get_center(),1,9999,"none",Vector2.ZERO,-1,false)
 	expect(destruct.broken(storage_id) and inv.get_item_count("timber")==wood,"repair then reload then demolish cannot farm materials")
@@ -780,11 +781,11 @@ func _check_destruction_repairs() -> void:
 	expect(not game.repair_world_object(wall_id) and inv.get_item_count("timber")==wood and destruct.broken(wall_id),"missing stone does not partially charge the wall's timber cost")
 	inv.items.rubble=100
 	expect(game.repair_world_object(wall_id) and inv.get_item_count("timber")==wood-2 and inv.get_item_count("rubble")==94,"wall rebuild charges both material types exactly")
-	expect(game.world.collides(wall.get_center().x,wall.get_center().y,1) and destruct.health("interior:shop:wall_w")==200,"wall collision returns without changing another room")
+	expect(game.world.collides(wall.get_center().x,wall.get_center().y,1) and destruct.health("interior:shop:wall_w")==588,"wall collision returns without changing another room")
 	game.projectiles.clear()
 	game.spawn_projectile(HouseInterior.ORIGIN+Vector2(-300,150),Vector2(-460,0),26,"none","player",{})
 	game._update_projectiles(0.2)
-	expect(game.projectiles.is_empty() and is_equal_approx(destruct.health(wall_id),187),"fast projectile hits thin wall once instead of tunnelling through")
+	expect(game.projectiles.is_empty() and is_equal_approx(destruct.health(wall_id),588-26.0/3.0),"fast projectile hits thin wall once instead of tunnelling through")
 	# A resident occupying rubble blocks rebuilding without resurrecting anyone.
 	game.exit_house(false)
 	game.enter_house(World.HOUSE_DATA[1])
@@ -848,14 +849,14 @@ func _check_destruction_repairs() -> void:
 	var strength_before:=p.boar_cultivation.progress
 	p.boar_cultivation.progress=0.5
 	ui.show_destruction(desk_id)
-	expect(ui.description.text.contains("普攻 16.5"),"destruction preview includes permanent trained strength")
+	expect(ui.description.text.contains("普攻 7.7"),"destruction preview includes permanent trained strength")
 	var support:GuVirtual=game.get_node("/root/Gus").add_gu("little_light")
 	p.light_support_id=support.id
 	ui.show_destruction(desk_id)
-	expect(ui.description.text.contains("辅光月刃 52.0"),"destruction preview includes active light support")
+	expect(ui.description.text.contains("辅光月刃 34.7"),"destruction preview includes active light support")
 	support.location="bag"
 	ui.show_destruction(desk_id)
-	expect(ui.description.text.contains("月刃 26.0") and not ui.description.text.contains("辅光月刃"),"unavailable support is excluded from destruction preview")
+	expect(ui.description.text.contains("月刃 17.3") and not ui.description.text.contains("辅光月刃"),"unavailable support is excluded from destruction preview")
 	p.boar_cultivation.progress=strength_before
 	p.light_support_id=""
 	ui.close()

@@ -218,16 +218,16 @@ func _show_detail(id: String) -> void:
 		"jiu_chong":"青竹酒 · 一坛供四天\n取得：带酒探索后山巨石缝隙内的密洞。",
 		"jade_skin":"玉石 · 二两供十天\n取得：古月商铺，500 元石。",
 		"little_light":"专用供养 · 暂按一日份模拟，具体食材未核实\n取得：古月商铺，60 元石。需先炼化，再开启辅光并催月刃。",
-		"white_boar":"猪肉 · 一头成年猪的肉供五天\n取得：古月商铺，600 元石。静处绑定快捷位催动养力；C 查看永久力量。",
+		"white_boar":"猪肉 · 一头成年猪的肉供五天\n取得：古月商铺，600 元石。在静处按对应数字催动养力；C 查看永久力量。",
 		"black_boar":"猪肉 · 一头成年猪的肉供五天\n取得：古月商铺，600 元石，仅一只。与白豕共用身体进度与每日安全量，不可换蛊绕过。",
 	}
 	var care_text:String=care.get(id,"")
 	if GameData.is_utility_gu(id):
-		care_text="%s · 一游戏日一份，三寨商铺均售 1 元石。\n蛊虫取得：%s · %d 元石；先购买放入行囊，再 R 炼化、Q 绑定。\n%s；食性、外形与数值为本作设计，非原著配方。" % [FoodSystem.GRAINS[g.preferred_food].name,GameData.shop_name(id),GameData.GU_SHOP[id],g.origin]
+		care_text="%s · 一游戏日一份，三寨商铺均售 1 元石。\n蛊虫取得：%s · %d 元石；先购买放入行囊，再按 R 炼化，Q 查看键位。\n%s；食性、外形与数值为本作设计，非原著配方。" % [FoodSystem.GRAINS[g.preferred_food].name,GameData.shop_name(id),GameData.GU_SHOP[id],g.origin]
 	if GameData.GU_SHOP.has(id): care_text+="\n本版商铺总库存 %d 只；含升炼备料，不代表原著稀有度。" % int(GuProgression.SHOP_LIMITS.get(id,1))
 	if GuProgression.RECIPES.has(id): care_text="修行录 → 炼蛊，按已核对路线合炼取得。白玉食玉每二十日八两；月芒、月霓裳暂用专用供养，古月商铺出售。"
 	if GameData.EXPANSION_GU.has(id):
-		care_text="专用供养 · 一日份（模拟）\n具体食材尚待原著核实。古月商铺售价 %d 元石，每种一只；先放背包，再 R 炼化、Q 绑定。供养每份 1 元石。" % int(GameData.GU_SHOP[id])
+		care_text="专用供养 · 一日份（模拟）\n具体食材尚待原著核实。古月商铺售价 %d 元石，每种一只；先放背包，再按 R 炼化，Q 查看键位。供养每份 1 元石。" % int(GameData.GU_SHOP[id])
 	detail.text+="\n\n[color=#d8bc7c]供养与取得[/color]\n"+care_text
 	if id in ["beast_skin","dragon_cricket"]: detail.text+="\n\n[color=#93a99f]外形细节为同系或名称基础上的美术推导，不是完整原文描述。[/color]"
 

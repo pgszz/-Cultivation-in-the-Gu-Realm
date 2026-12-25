@@ -37,8 +37,9 @@ func _run() -> void:
 	player.owned.assign(["little_light","little_light","moon_blade"])
 	player.captured.clear()
 	player.vital_gu_id=vital
-	player.skill_slots.assign([first,chosen,vital])
-	player.cast_cds=[0.15,1.25,2.75]
+	for i in 3:
+		player.skill_slots[i]=[first,chosen,vital][i]
+		gus.owned_gus[i].cast_left=[0.15,1.25,2.75][i]
 	test.expect(first!=chosen and game.save_game(),"save two separately bound little lights and a vital moon Gu")
 	await _bind_and_move()
 	await _take_out()
@@ -46,9 +47,12 @@ func _run() -> void:
 	print("GULOCATIONSAVETEST checked=%d failures=%s"%[test.checked,str(test.failures)])
 	quit(0 if test.failures.is_empty() else 1)
 
+func _cooldowns() -> Array:
+	return gus.owned_gus.map(func(g:GuVirtual): return g.cast_left)
+
 func _state() -> Array:
 	return [gus.save_data(),gus.active_gu.id if gus.active_gu!=null else "",player.owned,player.vital_gu_id,
-		player.skill_slots,player.cast_cds,player.light_support_id,player.aperture.save_data(),
+		player.skill_slots,_cooldowns(),player.light_support_id,player.aperture.save_data(),
 		root.get_node("Hunger").save_data(),FileAccess.get_sha256(game.SAVE_PATH)].duplicate(true)
 
 func _capture(label:String) -> void:
@@ -88,16 +92,16 @@ func _bind_and_move() -> void:
 	await _open_selected()
 	await _fail_q(ui.bind_button,"binding")
 	await test.click(ui.bind_button)
-	test.expect(player.skill_slots==[chosen,"",vital] and player.cast_cds==[0.8,1.25,2.75] and not ui.feedback.text.contains("保存失败"),"retry replaces slot one, releases slot two and changes only the target cooldown")
+	test.expect(player.skill_slots.slice(0,3)==[chosen,"",vital] and player.skill_slots.count("")==GuBar.WIDTH-2 and _cooldowns()==[0.15,1.25,2.75] and not ui.feedback.text.contains("保存失败"),"retry replaces slot one, releases slot two and retains the longer instance cooldown")
 	await _fail_q(ui.move_buttons.body,"palm")
 	await test.click(ui.move_buttons.body)
 	test.expect(_locations("aperture","body") and ui.move_buttons.body.disabled and ui.selected_id==chosen and not ui.feedback.text.contains("保存失败"),"only the selected little light moves to the palm")
 	await test.key(KEY_ESCAPE)
-	test.expect(game._load_save() and _locations("aperture","body") and player.skill_slots==[chosen,"",vital] and game.equipped_gu(0)==gus.get_gu_by_id(chosen),"palm and binding survive reload")
+	test.expect(game._load_save() and _locations("aperture","body") and player.skill_slots.slice(0,3)==[chosen,"",vital] and player.skill_slots.count("")==GuBar.WIDTH-2 and game.equipped_gu(0)==gus.get_gu_by_id(chosen),"palm and binding survive reload")
 
 func _take_out() -> void:
 	# 主循环在测试中暂停，显式让绑定冷却结束，再从实际快捷键启动辅光。
-	player.cast_cds[0]=0.0
+	game.equipped_gu(0).cast_left=0.0
 	await test.key(KEY_1)
 	test.expect(player.light_support_id==chosen and game.active_light_gu()==gus.get_gu_by_id(chosen),"the selected palm Gu supplies active light")
 	await _open_selected()
@@ -105,10 +109,10 @@ func _take_out() -> void:
 	test.expect(_locations("aperture","body") and game.active_light_gu()==gus.get_gu_by_id(chosen) and game.equipped_gu(0)==game.active_light_gu(),"failed withdrawal preserves active light and its binding")
 	await _capture("aperture")
 	await test.click(ui.move_buttons.bag)
-	test.expect(_locations("aperture","bag") and player.skill_slots==["","",vital] and player.light_support_id.is_empty() and game.active_light_gu()==null,"only successful withdrawal cancels support and releases its slot")
+	test.expect(_locations("aperture","bag") and player.skill_slots[2]==vital and player.skill_slots.count("")==GuBar.WIDTH-1 and player.light_support_id.is_empty() and game.active_light_gu()==null,"only successful withdrawal cancels support and releases its slot")
 	test.expect(ui.bind_button.disabled and ui.move_buttons.bag.disabled and not ui.feedback.text.contains("保存失败"),"Q reflects the new external location")
 	await test.key(KEY_ESCAPE)
-	test.expect(game._load_save() and _locations("aperture","bag") and player.skill_slots==["","",vital],"withdrawal and empty slots persist")
+	test.expect(game._load_save() and _locations("aperture","bag") and player.skill_slots[2]==vital and player.skill_slots.count("")==GuBar.WIDTH-1,"withdrawal and empty slots persist")
 
 func _bag_slot(id:String) -> int:
 	for i in bag._entries.size():
@@ -135,4 +139,4 @@ func _put_back() -> void:
 	await test.click(bag.detail_use)
 	test.expect(_locations("bag","aperture") and _bag_slot(first)>=0 and _bag_slot(chosen)==-1 and not bag.status_label.text.contains("保存失败"),"retry returns only the chosen Gu and removes its bag entry")
 	await test.key(KEY_ESCAPE)
-	test.expect(game._load_save() and _locations("bag","aperture") and player.skill_slots==["","",vital] and game.active_light_gu()==null,"reload keeps the other Gu outside without auto-binding or reactivating either")
+	test.expect(game._load_save() and _locations("bag","aperture") and player.skill_slots[2]==vital and player.skill_slots.count("")==GuBar.WIDTH-1 and game.active_light_gu()==null,"reload keeps the other Gu outside without auto-binding or reactivating either")

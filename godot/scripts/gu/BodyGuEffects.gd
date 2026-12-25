@@ -103,6 +103,7 @@ func consume(game: Node, gu: GuVirtual) -> void:
 		hunger.load_data(food_state)
 		game._action_message("保存失败，身体变化、真元与蛊虫消耗已全部撤回。")
 		return
+	p.gu_bar.vacate(gu.id)
 	p.body.state_changed.emit()
 	p.animation.cast(gu.template_id,p.dir,0.5)
 	game.fx.burst(p.position.x,p.position.y-20,GameData.GU[gu.template_id].color,18,55,0.8)
@@ -233,7 +234,7 @@ func rejection(game: Node, gu: GuVirtual) -> String:
 	if float(sk.get("stamina_drain",0))>0 and p.gu_effects.stamina<=0: return "体力不足，无法维持身体状态。"
 	return ""
 
-func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
+func cast(game: Node, gu: GuVirtual) -> bool:
 	if not GameData.BODY_GU.has(gu.template_id): return false
 	var p:Player=game.player
 	if game.paused or p.dead or not p.body.can_cast(): return true
@@ -253,7 +254,7 @@ func cast(game: Node, gu: GuVirtual, slot: int) -> bool:
 	if sk.get("selected",false): state["part"]=game.body_ui.selected_part
 	active[String(sk.group)]=state
 	cooldowns[gu.template_id]=float(sk.cd)
-	p.cast_cds[slot]=float(sk.cd)
+	gu.cast_left=float(sk.cd)
 	p.animation.cast(gu.template_id,p.dir,0.45)
 	game.fx.ring(p.position.x,p.position.y-18,GameData.GU[gu.template_id].color,8,45,0.65)
 	game._action_message(gu.name+" · "+GameData.GU[gu.template_id].hint)

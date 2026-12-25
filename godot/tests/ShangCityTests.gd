@@ -130,13 +130,18 @@ func run(main: Node) -> void:
 	game.player.position=ShangCityData.ORIGIN+Vector2(430,595)
 	game.player.atk_cd=0
 	game.basic_attack(ShangCityData.ORIGIN+Vector2(430,540))
-	test.expect(game.world.destruction.health("shang:stones")<360,"actual attack damages city building")
+	test.expect(game.world.destruction.health("shang:stones")==1080,"ordinary fists cannot demolish a city shop")
+	game.player.atk_cd=0
+	game.player.gu_effects.brute_left=1
+	game.basic_attack(ShangCityData.ORIGIN+Vector2(430,540))
+	test.expect(game.world.destruction.health("shang:stones")==1073,"strengthened melee overcomes city masonry")
+	game.player.gu_effects.brute_left=0
 	var prop:WorldProp=city.props[0]
 	var left:=ShangCityData.ORIGIN+Vector2(370,535)
-	game.spawn_projectile(left+Vector2(0,60),Vector2(0,-520),175,"none","player",{})
+	game.spawn_projectile(left+Vector2(0,60),Vector2(0,-520),1440,"none","player",{})
 	game._update_projectiles(0.2)
 	test.expect(prop.structure.hp[0]==0 and city.available("stones") and not city.collides(left,12),"city projectile opens one bay while the shop remains usable")
-	game.strike_world(game.player.position,85,1000,"none",Vector2.UP,-1,false,"shang:stones")
+	game.strike_world(game.player.position,85,3000,"none",Vector2.UP,-1,false,"shang:stones")
 	test.expect(prop.broken and prop.collapse_elapsed==0 and not city.available("stones"),"collapse starts and service closes")
 	test.expect(not game.world.collides(ShangCityData.ORIGIN.x+430,ShangCityData.ORIGIN.y+540,12),"collapsed building releases collision")
 	cash=game.player.crystals
@@ -199,6 +204,21 @@ func run(main: Node) -> void:
 	cash=game.player.crystals
 	test.expect(not city.finish_bout(true) and game.player.crystals==cash,"victory cannot pay twice")
 	city.ui.close()
+	for level in [1,2]:
+		approach("arena")
+		city.wins=level*10
+		cash=game.player.crystals
+		test.expect(city.start_bout() and city.bout_level==level and game.combat.receipt_left==0,"new tier shows no stale winnings")
+		var prize:=80 if level==1 else 120
+		city.opponent.take_damage(999,game)
+		var old_id:String=game.character_id
+		game.character_id="missing_profile"
+		test.expect(not city.finish_bout(true) and city.bout and game.player.crystals==cash-20 and game.combat.receipt_left==0,"failed payout rolls back")
+		game.character_id=old_id
+		await game.get_tree().process_frame
+		test.expect(not city.bout and city.wins==level*10+1 and game.player.crystals==cash-20+prize and game.combat.money==prize,"tier pays one prize after successful retry")
+		test.expect(not city.finish_bout(true) and game.player.crystals==cash-20+prize,"tier cannot pay twice")
+		city.ui.close()
 	approach("arena")
 	game.player.hp=game.player.max_hp
 	test.expect(city.start_bout(),"second match starts")

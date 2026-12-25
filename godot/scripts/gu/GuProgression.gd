@@ -39,7 +39,7 @@ static func ingredients(recipe: String) -> String:
 	return " + ".join(out)
 
 static func routes(id: String) -> String:
-	if GameData.BODY_GU.has(id): return "获取："+GameData.shop_name(id)+"购买未炼化蛊，用 R 炼化后寄居空窍或身体、绑定快捷键使用。本批未开放合炼方，催动与杀敌不会自动升转；详情见肉身状态蛊专题。"
+	if GameData.BODY_GU.has(id): return "获取："+GameData.shop_name(id)+"购买未炼化蛊，按 R 炼化入窍，按 Q 查看所在页与键位。本批未开放合炼方，催动与杀敌不会自动升转；详情见肉身状态蛊专题。"
 	if GameData.HUNDRED_GU.has(id): return "获取："+GameData.shop_name(id)+"购买未炼化蛊，再用 R 炼化；本批尚未开放合炼方。舍利五种分别取得，不能靠使用或杀敌把青铜舍利升成赤铁舍利。" if GameData.GU[id].skill.kind=="relic" else "获取："+GameData.shop_name(id)+"购买，再用 R 炼化；本批尚未开放合炼方，催动和杀敌不会让蛊自动升转。"
 	var lines:Array[String]=[]
 	if RECIPES.has(id):

@@ -92,6 +92,7 @@ func progress() -> float:
 
 func frame(resident: bool = false) -> int:
 	match action:
+		"brace": return 4
 		"death": return 5 if progress()>=0.5 else (4 if resident else 0)
 		"strike":
 			var p:=progress()
@@ -116,11 +117,11 @@ func frame(resident: bool = false) -> int:
 		"hurt": return 4 if resident else 0
 	return [1,0,2,0][int((walk_distance+0.0001)/16.0)%4] if moving else 0
 
-# Additional paintings are exclusive to the original costume. Imported and
-# layered sheets keep their own silhouettes throughout the same choreography.
+# Extra poses belong to the painted hero. NPCs use their own sheets.
 func extra_pose(dash: bool = false) -> int:
 	var p:=progress()
 	match action:
+		"brace": return 2
 		"strike":
 			if p<0.14 and beat==0: return 2
 			if p<0.18 and beat==1: return 5
@@ -160,16 +161,13 @@ func extra_pose(dash: bool = false) -> int:
 				return 0 if step<20.0 else 1
 	return -1
 
-func draw(canvas: CanvasItem, resident: bool = false, role: int = 0, dash: bool = false, appearance: String = "", player_look: CharacterAppearance = null, water_depth: float = 0.0, low: bool = false, injuries: ActorInjuries = null, impact: ActorImpact = null) -> void:
+func draw(canvas: CanvasItem, resident: bool = false, role: int = 0, dash: bool = false, appearance: String = "", water_depth: float = 0.0, low: bool = false, injuries: ActorInjuries = null, impact: ActorImpact = null) -> void:
 	var row:=role
 	if not resident:
 		row=facing_row()
 	var texture: Texture2D=PaintedArt.RESIDENTS if resident else PaintedArt.HERO
 	var region:=PaintedArt.actor_region(row,frame(resident))
-	if not resident and player_look!=null:
-		texture=player_look.texture
-		region=player_look.region(row,frame(false))
-	if not resident and texture==PaintedArt.HERO and water_depth<=0.0:
+	if not resident and water_depth<=0.0:
 		var pose:=extra_pose(dash)
 		if pose>=0:
 			texture=EXTRA
@@ -182,6 +180,19 @@ func draw(canvas: CanvasItem, resident: bool = false, role: int = 0, dash: bool 
 		region=NpcAppearance.region(appearance,frame(not layered),facing_row())
 	var rect:=Rect2(-32,-52,64,64)
 	if resident and appearance!="": rect=NpcAppearance.actor_rect(appearance)
+	var limbs:Dictionary={}
+	if canvas is Player: limbs=canvas.body.parts
+	elif canvas is Npc: limbs=canvas.limbs
+	var cut:={}
+	var pose_row:=facing_row()
+	var pose_frame:=frame(not layered) if resident else int(region.position.x/region.size.x)
+	if not limbs.is_empty() and LimbArt.missing(limbs):
+		# 原倒地格的四肢互相遮住。沿用已裁过的正面格完成倒地，读档也保留同一终态。
+		if action=="death":
+			pose_row=0
+			pose_frame=0
+			region=NpcAppearance.region(appearance,0) if resident else PaintedArt.actor_region(0,0)
+		cut=LimbArt.layout(appearance,pose_row,pose_frame,texture==EXTRA)
 	var p:=progress()
 	var offset:=Vector2.ZERO
 	var rotation:=0.0
@@ -207,7 +218,7 @@ func draw(canvas: CanvasItem, resident: bool = false, role: int = 0, dash: bool 
 				var brake:=sin(PI*stop_left/0.14)
 				rotation+=cos(direction)*brake*0.045
 				offset.y+=brake*0.7
-	if action in ["strike","cast"]:
+	if action in ["strike","cast","brace"]:
 		var motion:=ActorMotion.transform(action,p,direction,manner,beat,form,style)
 		offset=motion.origin
 		rotation=motion.get_rotation()
@@ -216,13 +227,20 @@ func draw(canvas: CanvasItem, resident: bool = false, role: int = 0, dash: bool 
 		offset=-Vector2.from_angle(direction)*sin(p*PI)*5
 		rotation=sin(p*PI)*-0.15
 		tint=Color.WHITE.lerp(Color("f19c85"),sin(p*PI)*0.7)
-	if action=="death" and p<0.5:
+	if action=="death" and not cut.is_empty():
+		var fall:=smoothstep(0.0,0.78,p)
+		rotation=fall*PI*0.5
+		scale_vector.y=1.0-0.15*fall
+		offset=Vector2(-17,3)*fall
+	elif action=="death" and p<0.5:
 		rotation=p*1.0
 		scale_vector.y=1.0-p*0.6
 		offset=Vector2(p*9,p*5)
 	if water_depth>0.0:
 		offset.y+=water_depth+sin(clock*4.0)*1.2
 	var ground:=Vector2(0,9)
+	if not cut.is_empty() and action!="death" and limbs.leg_l.severed and limbs.leg_r.severed:
+		offset.y+=rect.size.y*(0.95-float(cut.shin))
 	var airborne:=impact!=null and impact.active and action!="death"
 	if airborne:
 		# Turn about the torso so the head stays close to the contact plane.
@@ -241,14 +259,17 @@ func draw(canvas: CanvasItem, resident: bool = false, role: int = 0, dash: bool 
 	canvas.draw_circle(Vector2.ZERO,13 if action!="death" else 20,Color(0.03,0.09,0.07,0.32))
 	var pose_transform:=Transform2D(rotation,scale_vector,0,offset)
 	canvas.draw_set_transform_matrix(pose_transform)
-	if dash and action!="death" and not low:
+	if dash and action!="death" and not low and cut.is_empty():
 		for i in range(3,0,-1):
 			canvas.draw_texture_rect_region(texture,Rect2(rect.position-Vector2.from_angle(direction)*i*7,rect.size),region,Color(0.7,0.9,0.83,0.1))
-	canvas.draw_texture_rect_region(texture,rect,region,tint)
-	if injuries!=null and action!="death":
-		injuries.draw_actor(canvas,pose_transform,player_look,row,int(region.position.x/region.size.x),texture==EXTRA,clock)
-	elif resident and canvas is Npc and canvas.hp<canvas.max_hp:
-		canvas.wounds.draw_pose(canvas,canvas,rect,facing_row(),frame(not layered),pose_transform)
+	if cut.is_empty():
+		canvas.draw_texture_rect_region(texture,rect,region,tint)
+	else:
+		LimbArt.draw(canvas,texture,rect,region,tint,limbs,cut)
+	if injuries!=null and (action!="death" or not cut.is_empty()):
+		injuries.draw_actor(canvas,pose_transform,pose_row,pose_frame,texture==EXTRA,clock,cut)
+	elif resident and canvas is Npc and (canvas.hp<canvas.max_hp or not cut.is_empty()):
+		canvas.wounds.draw_pose(canvas,canvas,rect,pose_row,pose_frame,pose_transform,cut)
 	canvas.draw_set_transform(Vector2.ZERO)
 	if action=="cast": ActorMotion.cast_marks(canvas,form,cast_id,direction,p,low,style,texture==EXTRA)
 	if action=="strike" and p>0.12 and p<0.78:

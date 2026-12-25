@@ -50,11 +50,13 @@ static func snapshot(game: Node) -> Dictionary:
 	if p.boar_cultivation.attack_bonus()>0: attack_sources.append("豕蛊永久养力 +%.1f"%p.boar_cultivation.attack_bonus())
 	if p.atk_bonus!=0: attack_sources.append("临时效果 %+.1f"%p.atk_bonus)
 	if g.attack_bonus()>0: attack_sources.append("蛮力天牛 +%.1f"%g.attack_bonus())
+	if not b.has_arm(): attack_sources=["双臂失用，无法出拳或架招。"]
 	rows.append(row("徒手攻击",p.atk,p.melee_attack(),"",attack_sources))
 	var move:=movement(game,Vector2.from_angle(p.dir))
 	rows.append(row("移动速度",p.speed,move.value,"像素/秒",move.sources))
-	var attack_speed:=maxf(0.5,b.get_attack_speed_multiplier())*100
-	rows.append(row("攻击速度",100,attack_speed,"%",["身体伤势与肉身蛊效；普攻间隔 %.2f 秒"%(0.38/(attack_speed/100))] if not is_equal_approx(attack_speed,100) else []))
+	var attack_speed:=maxf(0.5,b.get_attack_speed_multiplier())*100 if b.has_arm() else 0.0
+	var rhythm:="普攻间隔 %.2f 秒，连续命中第三拳 +%.0f"%[p.melee_interval(),p.atk] if b.has_arm() else "无法出拳，掌心寄居蛊已收回空窍。"
+	rows.append(row("攻击速度",100,attack_speed,"%",[rhythm]))
 	rows.append(row("精准度",100,b.get_accuracy()*100,"%",["眼伤、疼痛和失血合计 %+.0f 个百分点"%((b.get_accuracy()-1)*100)] if b.get_accuracy()<1 else []))
 	var vision_base:=FogOfWar.BASE_RADIUS if game.fog.layer==0 else 320.0
 	var vision_sources:Array[String]=[]
@@ -131,7 +133,7 @@ static func snapshot(game: Node) -> Dictionary:
 	if not p.dead and not b.dead and b.recovery_delay<=0 and b.total_bleed_rate()<=0:
 		var recovery:Array[String]=[]
 		if p.hp<p.max_hp and b.blood>=50 and float(p.status.get("burn",0))<=0 and float(p.status.get("poison",0))<=0 and float(p.status.get("bleed",0))<=0: recovery.append("气血 +0.15/秒")
-		if b.blood<100: recovery.append("身体血量 +0.25/秒")
+		if b.blood<100: recovery.append("血液余量 +0.25/秒")
 		if b.consciousness<100: recovery.append("意识 +1/秒")
 		for part in b.parts.values():
 			if not part.destroyed and float(part.hp)<float(part.max_hp):
@@ -142,7 +144,11 @@ static func snapshot(game: Node) -> Dictionary:
 		var parts:Array[String]=[]
 		for id in ["pelvis","leg_l","leg_r","hand_l","hand_r"]:
 			if b.parts[id].destroyed or float(b.parts[id].hp)<=float(b.parts[id].max_hp)*0.3: parts.append(String(b.parts[id].name)+b.part_status(id))
-		effects.append(effect("injury","肢体伤势","移速 %+.0f%%"%((b.get_move_multiplier()-1)*100),"%s\n伤势移动倍率 %+.0f%%；实际攻击速度 %+.0f%%。%s"%["、".join(parts),(b.get_move_multiplier()-1)*100,attack_speed-100,"无法疾步。" if not b.can_dash() else ""],false))
+		var short_text:="移速 %+.0f%%"%((b.get_move_multiplier()-1)*100) if b.get_move_multiplier()<1 else "攻速 %+.0f%%"%(attack_speed-100)
+		if not b.has_arm(): short_text="无法出拳"
+		var limits:="无法疾步。" if not b.can_dash() else ""
+		if not b.has_arm(): limits+="无法出拳或架招。"
+		effects.append(effect("injury","肢体伤势",short_text,"%s\n伤势移动倍率 %+.0f%%，实际攻击速度 %+.0f%%。%s"%["、".join(parts),(b.get_move_multiplier()-1)*100,attack_speed-100,limits],false))
 	var eye_accuracy:=0.0
 	var lost:=0
 	for id in ["eye_l","eye_r"]:
@@ -155,8 +161,8 @@ static func snapshot(game: Node) -> Dictionary:
 		effects.append(effect("eyes","眼部伤势","视野 %+.0f%%"%((b.get_vision_multiplier()-1)*100),"视野 %+.0f%%；精准度 -%.0f 个百分点（再结算疼痛、失血与下限）。"%[(b.get_vision_multiplier()-1)*100,eye_accuracy],false))
 	if b.pain>=60: effects.append(effect("pain","剧痛","精准 -20%","精准度 -20 个百分点；疼痛每秒自然下降 3。",false))
 	if b.blood<100:
-		effects.append(effect("blood","失血","血量 %.0f"%b.blood,"血量 %.1f / 100；每缺少 10 点血量，精准度 -3 个百分点；当前 -%.0f 个百分点。"%[b.blood,floorf((100-b.blood)/10)*3],false))
-	if b.total_bleed_rate()>0: effects.append(effect("wound","伤口出血","失血 -%.1f/s"%b.total_bleed_rate(),"身体血量 -%.1f/秒；气血与身体血量分别结算。包扎可止血，B 查看出血部位。"%b.total_bleed_rate(),false))
+		effects.append(effect("blood","失血","血液 %.0f%%"%b.blood,"血液余量 %.1f%%。每失血 10 点，精准度降低 3 个百分点，当前降低 %.0f 个百分点。"%[b.blood,floorf((100-b.blood)/10)*3],false))
+	if b.total_bleed_rate()>0: effects.append(effect("wound","伤口出血","失血 -%.1f/s"%b.total_bleed_rate(),"血液余量 -%.1f/秒。按 B 查看出血部位，包扎可止血，不直接恢复气血。"%b.total_bleed_rate(),false))
 	if b.unconscious: effects.append(effect("unconscious","昏迷","无法行动","无法移动、普攻、疾步或催蛊；部位受伤 +50%，精准度再减 30 个百分点。",false))
 	if not b.parts.head.destroyed and float(b.parts.head.hp)<=float(b.parts.head.max_hp)*0.3: effects.append(effect("head","头部重伤","意识 -1/s","意识 -1/秒；若满足休息恢复条件，会同时结算意识 +1/秒。",false))
 	if b.neck_timer>=0: effects.append(effect("neck","颈部致命伤","急需止血","死亡倒计时 %.1f 秒；及时包扎颈部可止血。"%b.neck_timer,false,b.neck_timer))

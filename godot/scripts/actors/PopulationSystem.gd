@@ -190,6 +190,7 @@ func tick(delta: float) -> void:
 		var previous:=person.position
 		person.replan_left=maxf(0,person.replan_left-delta)
 		person.attack_timer=maxf(0,person.attack_timer-delta)
+		person.rush_cd=maxf(0,person.rush_cd-delta)
 		person.flee_left=maxf(0,person.flee_left-delta)
 		person.scan_left-=delta
 		if person.impact.active:
@@ -254,7 +255,7 @@ func find_target(person: WorldPerson) -> void:
 			best=distance
 
 func can_fight(person: WorldPerson) -> bool:
-	if person.ice_trapped(): return false
+	if person.ice_trapped() or person.arm_speed()<=0: return false
 	return person.role in ["guard","escort","bandit","cultivator"] or (person.hostile and person.social.theft_retaliation)
 
 func update_person(person: WorldPerson, delta: float) -> void:
@@ -263,16 +264,28 @@ func update_person(person: WorldPerson, delta: float) -> void:
 		return
 	if float(game.player.utility_gu.person_status.get(person.resident_id,{}).get("frozen",0))>0:
 		person.activity="冻结中"
-		person.strike_left=0
+		person.cancel_attack()
 		return
 	if person.hurt_timer>0:
-		person.strike_left=0
+		person.cancel_attack()
 		person.activity="受伤后退"
 		return
+	if person.rush_left>0:
+		_advance_rush(person,delta)
+		return
 	if person.strike_left>0:
-		var before:=person.strike_left
-		person.strike_left=maxf(0,person.strike_left-delta)
-		if before>0.27 and person.strike_left<=0.27: resolve_strike(person)
+		if person.advance_strike(delta): resolve_strike(person)
+		# 残血强盗收招后重新瞄准一次。两击各有起手，离开范围、破招或阻挡均可脱身。
+		if person.strike_left<=0 and person.follow_up:
+			person.follow_up=false
+			var gap:Vector2=game.player.position-person.position
+			if (person.arm_speed()==1.0 and person.attack_target==game.player and person.target==game.player and valid_target(person,game.player)
+					and gap.length()<=CombatBalance.STRIKE_REACH and clear_line(person.position,game.player.position)
+					and game.world.attack_clear(person.position,game.player.position)):
+				person.facing=gap.angle()
+				person.start_strike(game.player)
+				person.activity="拼死追打"
+				game.fx.text(person.position.x-16,person.position.y-84,"追打",UIStyle.RED,15)
 		return
 	if valid_target(person,person.target):
 		if not can_fight(person):
@@ -284,13 +297,27 @@ func update_person(person: WorldPerson, delta: float) -> void:
 			person.activity="因失窃反击" if person.social.theft_retaliation and person.target==game.player else ("近身自卫" if person.role=="cultivator" else ("劫道追击" if person.role=="bandit" else "迎敌护卫"))
 			var offset:Vector2=person.target.position-person.position
 			person.facing=offset.angle()
-			if offset.length()>42 or not clear_line(person.position,person.target.position): navigate(person,person.target.position,delta,1.25)
-			elif person.attack_timer<=0:
-				person.strike_left=0.55
-				person.attack_timer=1.3
-				person.attack_target=person.target
+			var distance:=offset.length()
+			var sight:=clear_line(person.position,person.target.position)
+			if (person.target==game.player and person.combat_rank>0 and sight and person.leg_speed()==1.0
+					and distance>=CombatBalance.RUSH_MIN and distance<=CombatBalance.RUSH_RANGE
+					and person.rush_cd<=0 and person.attack_timer<=0
+					and game.player.utility_gu.person_speed(person)>0
+					and game.world.attack_clear(person.position,game.player.position)):
+				person.rush_left=CombatBalance.RUSH_WINDUP+CombatBalance.RUSH_TIME
+				person.rush_cd=CombatBalance.RUSH_COOLDOWN
 				person.attack_direction=offset.normalized()
-				person.play_strike(0.55)
+				person.rush_distance=distance-32.0
+				game.combat.engage()
+				person.activity="蓄势突进"
+				person.path.clear()
+			elif distance>42 or not sight: navigate(person,person.target.position,delta,person.combat_speed/person.speed)
+			elif person.attack_timer<=0:
+				person.start_strike(person.target)
+				person.follow_up=person.target==game.player and person.role=="bandit" and person.arm_speed()==1.0 and person.hp<=person.max_hp*CombatBalance.DESPERATE_HP
+				if person.follow_up:
+					game.combat.sound("warn")
+					game.fx.text(person.position.x-30,person.position.y-84,"拼死连击",UIStyle.RED,15)
 		return
 	person.target=null
 	if person.flee_left>0 and not can_fight(person):
@@ -403,15 +430,53 @@ func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplie
 	if person.path_index>=person.path.size(): person.path.clear()
 	return person.position.distance_to(goal)<6
 
+# 只沿预告方向冲刺，落点不追踪。逐步检查障碍，命中或撞墙都结束本次冲刺。
+func _advance_rush(person: WorldPerson, delta: float) -> void:
+	var mobility:float=game.player.utility_gu.person_speed(person)
+	if person.target!=game.player or not valid_target(person,game.player) or mobility<=0 or person.leg_speed()<1 or not can_fight(person) or not game.world.on_surface():
+		person.cancel_attack()
+		return
+	var before:=person.rush_left
+	person.rush_left=maxf(0,before-delta)
+	if person.rush_left>CombatBalance.RUSH_TIME: return
+	if before>CombatBalance.RUSH_TIME:
+		person.play_strike(0.42)
+		game.fx.burst(person.position.x,person.position.y,Color("cfb185"),8,78,0.26)
+	person.activity="突进抢攻"
+	var travel:=minf(person.rush_distance,(minf(before,CombatBalance.RUSH_TIME)-person.rush_left)*CombatBalance.RUSH_SPEED*mobility)
+	while travel>0.001:
+		var step:=minf(travel,4.0)
+		var next:=person.position+person.attack_direction*step
+		if not game.world.can_step(person,next,person.radius) or (person.role=="bandit" and peaceful_area(next)):
+			person.rush_left=0
+			break
+		person.position=next
+		person.rush_distance-=step
+		travel-=step
+		var gap:Vector2=game.player.position-next
+		var ahead:=gap.dot(person.attack_direction)
+		if ahead>=0 and ahead<=34 and absf(gap.cross(person.attack_direction))<=CombatBalance.RUSH_WIDTH and game.world.attack_clear(next,game.player.position):
+			var hit:=person.gu_arts.strike(person,person.damage+CombatBalance.RUSH_BONUS,game.player.position)
+			game.combat.receive(person,hit.damage,hit.element,person.attack_direction,hit.blade)
+			person.rush_left=0
+			break
+	if person.rush_left<=0 or person.rush_distance<=0.001:
+		person.rush_left=0
+		if person.hurt_timer>0: return
+		person.attack_timer=CombatBalance.RUSH_RECOVERY
+		person.strike_left=CombatBalance.STRIKE_RECOVERY
+
 func resolve_strike(person: WorldPerson) -> void:
 	var victim:=person.attack_target
 	if person.dead or game.paused or not can_fight(person): return
 	if not valid_target(person,victim) or not game.world.on_surface() or not game.world.attack_clear(person.position,victim.position): return
 	var offset:Vector2=victim.position-person.position
-	if offset.length()>55 or (offset.length()>1 and offset.normalized().dot(person.attack_direction)<0.4) or not clear_line(person.position,victim.position): return
+	if not person.in_strike_arc(offset) or not clear_line(person.position,victim.position): return
 	var hit:=person.gu_arts.strike(person,person.damage,victim.position)
-	if victim==game.player: game.damage_player(hit.damage,hit.element,offset)
-	elif victim is WorldPerson: victim.receive_hit(hit.damage,person)
+	if victim==game.player: game.combat.receive(person,hit.damage,hit.element,offset,hit.blade)
+	elif victim is WorldPerson:
+		var limb:=CombatFlow.exposed_arm(victim,offset) if hit.blade else ""
+		victim.receive_hit(hit.damage,person,limb,hit.blade)
 
 func alert_assault(victim: WorldPerson) -> void:
 	if victim.role=="bandit": return

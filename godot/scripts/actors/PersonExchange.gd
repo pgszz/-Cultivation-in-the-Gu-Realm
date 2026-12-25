@@ -17,7 +17,7 @@ static func initial_possessions(person: Npc) -> Dictionary:
 			"porter": return {"items":{"bandage":1,"timber":3},"crystals":6}
 			"guard","escort": return {"items":{"bandage":3,"bamboo_wine":1},"crystals":12}
 			"gatherer": return {"items":{"timber":6} if person.resident_id=="bamboo_gatherer" else {"rubble":6},"crystals":5}
-			"bandit": return {"items":{"bandage":1,"boar_meat":2},"crystals":8}
+			"bandit": return {"items":{"bandage":2,"boar_meat":2,"bamboo_wine":1},"crystals":12}
 			"traveler": return {"items":{"bandage":2,"bamboo_wine":1},"crystals":10}
 		return {"items":{"bandage":1},"crystals":4}
 	if "clinic" in person.resident_id: return {"items":{"bandage":4},"crystals":12}
@@ -221,4 +221,10 @@ static func loot(game: Node, person: Npc, id: String = "", amount: int = 1, all_
 	if moved==0: return reject(game,"没有可收取的物品，或你的背包已达携带上限。")
 	game.last_action_message="已搜刮，物品与元石已放入行囊。" if person.carried_items.is_empty() and person.carried_crystals==0 else "已收取物品；遗体仍有余物，可继续搜刮。"
 	person.social.record(person,"loot","遗物被你收取。","player")
-	return _commit(game,person,inv,before)
+	if not _commit(game,person,inv,before): return false
+	var taken:={}
+	for item in ids:
+		var count:int=inv.get_item_count(item)-int(before.bag.get(item,0))
+		if count>0: taken[item]=count
+	game.combat.collected(taken,game.player.crystals-before.money)
+	return true

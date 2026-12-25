@@ -6,16 +6,38 @@ var active: Dictionary = {}
 var cooldowns: Dictionary = {}
 var person_status: Dictionary = {}
 var clock := 0.0
+var primed:={}
+
+# 只有已成功支付、仍寄居身上的辅蛊能引出下一招。窗口只走游戏时间，不随存档恢复。
+func prime(gu:GuVirtual) -> void:
+	primed[gu.template_id]={"id":gu.id,"until":clock+3.0}
+
+func ready_art(game:Node,main:String,consume:=false) -> String:
+	if main=="moon_blade" and game.active_light_gu()!=null:
+		return GuClash.art(main,"little_light")
+	for support in primed.keys():
+		var art:=GuClash.art(main,support)
+		if art=="": continue
+		var token:Dictionary=primed[support]
+		if consume: primed.erase(support)
+		var gu:GuVirtual=game.player.gu_effects.usable(game.get_node("/root/Gus"),token.id)
+		if token.until<=clock or gu==null or gu.template_id!=support: continue
+		if support=="brute_longhorn" and game.player.gu_effects.brute_id!=gu.id: continue
+		return art
+	return ""
 
 func has(kind: String) -> bool:
 	return active.has(kind) and float(active[kind].left)>0
 
 func cancel(id: String) -> void:
+	for support in primed.keys():
+		if primed[support].id==id: primed.erase(support)
 	for kind in active.keys():
 		if active[kind].id==id: active.erase(kind)
 
 func clear_active() -> void:
 	active.clear()
+	primed.clear()
 
 func break_veil() -> void:
 	active.erase("veil")
@@ -54,7 +76,7 @@ static func status_speed(state: Dictionary) -> float:
 	return 0.55 if float(state.get("slow",0))>0 else 1.0
 
 func person_speed(person: Npc) -> float:
-	return status_speed(person_status.get(person.resident_id,{}))
+	return person.leg_speed()*status_speed(person_status.get(person.resident_id,{}))
 
 func tick_distant_movement(id: String, delta: float) -> void:
 	# 仅由异场景的纪事行人调用。燃烧、中毒及其未结算伤害留给当前场景逻辑。
@@ -79,6 +101,8 @@ func tick(delta: float, game: Node) -> void:
 		if p.dead or p.gu_effects.usable(game.get_node("/root/Gus"),active[kind].id)==null: active.erase(kind)
 	if game.paused or game.refining or p.dead: return
 	clock+=delta
+	for id in primed.keys():
+		if primed[id].until<=clock: primed.erase(id)
 	for id in cooldowns.keys():
 		cooldowns[id]=maxf(0,float(cooldowns[id])-delta)
 		if cooldowns[id]<=0: cooldowns.erase(id)
@@ -146,7 +170,7 @@ func survey_available(game: Node, reach: float = 850.0) -> bool:
 			if pos.distance_to(Vector2(x*32+16,y*32+16))<reach and not game.fog.explored.has(y*GameData.MAP_W+x): return true
 	return false
 
-func cast(game: Node, gu: GuVirtual, slot: int, aim_position: Vector2 = Vector2.INF) -> bool:
+func cast(game: Node, gu: GuVirtual, aim_position: Vector2 = Vector2.INF, focus: Dictionary = {}) -> bool:
 	if not GameData.is_utility_gu(gu.template_id): return false
 	var p:Player=game.player
 	var sk:Dictionary=GameData.GU[gu.template_id].skill
@@ -225,7 +249,7 @@ func cast(game: Node, gu: GuVirtual, slot: int, aim_position: Vector2 = Vector2.
 		game._action_message("真元不足。")
 		return true
 	cooldowns[gu.template_id]=float(sk.cd)
-	p.cast_cds[slot]=float(sk.cd)
+	gu.cast_left=float(sk.cd)
 	if not aim_position.is_finite(): aim_position=game.get_global_mouse_position()
 	var aim:float=(aim_position-p.position).angle()
 	p.dir=aim
@@ -247,11 +271,19 @@ func cast(game: Node, gu: GuVirtual, slot: int, aim_position: Vector2 = Vector2.
 			break_veil()
 			var projectile:=sk.duplicate(true)
 			projectile["gu_id"]=gu.template_id
+			var art:=ready_art(game,gu.template_id,true)
+			if art!="":
+				projectile["art"]=art
+				projectile.dmg*=1.25
+				game.fx.text(p.position.x-36,p.position.y-75,art,UIStyle.GOLD,16)
+				game.fx.ring(p.position.x,p.position.y-16,sk.color,5,45,0.32)
+			if gu.template_id in ["wind_shear","ice_lance"]: prime(gu)
 			projectile["target"]=aim_position
+			projectile["focus"]=focus
 			var count:=int(sk.get("count",1))
 			for index in count:
 				var angle:=aim+(index-(count-1)*0.5)*float(sk.get("spread",0))
-				game.spawn_projectile(p.position,Vector2.from_angle(angle)*float(sk.speed),float(sk.dmg),String(sk.element),"player",projectile)
+				game.spawn_projectile(p.position,Vector2.from_angle(angle)*float(sk.speed),float(projectile.dmg),String(sk.element),"player",projectile)
 		"mend":
 			var part:Dictionary=p.body.parts[target_part]
 			part.hp=minf(float(part.max_hp),float(part.hp)+float(sk.get("part_amount",14)))
@@ -303,6 +335,7 @@ func save_data() -> Dictionary:
 
 func load_data(raw: Variant) -> void:
 	active.clear()
+	primed.clear()
 	cooldowns.clear()
 	person_status.clear()
 	if not raw is Dictionary: return

@@ -26,6 +26,10 @@ const WOUNDS := {
 	"leg_r":Vector4(410,920,171,167), "leg_l":Vector4(604,920,171,167)
 }
 const FACE := ["eye_l","eye_r","nose","mouth","ear_l","ear_r"]
+const STUMPS := {
+	"hand_r":Vector2(344,427), "hand_l":Vector2(669,427),
+	"leg_r":Vector2(414,934), "leg_l":Vector2(600,934)
+}
 const SIDES := [
 	["head","eye_r","ear_r","nose","torso","hand_r","groin","leg_r"],
 	["neck","eye_l","ear_l","mouth","pelvis","hand_l","next","leg_l"]
@@ -72,14 +76,17 @@ func _layout() -> void:
 			b.position=Vector2(10 if side==0 else size.x-width-10,10+row*step).round()
 			b.size=Vector2(width,step-8).round()
 			if id=="next": continue
-			var point:Vector2=_origin+POINTS[id]*_scale
+			var point:Vector2=_origin+_anchor(id)*_scale
 			var extent:=Vector2(8,8) if id in FACE else Vector2(22,22)
 			hit_regions[id]=Rect2(point-extent/2,extent)
 	queue_redraw()
 
+func _anchor(id: String) -> Vector2:
+	return STUMPS[id] if body!=null and body.parts[id].severed else POINTS[id]
+
 static func status_color(status: String) -> Color:
 	match status:
-		"毁损","重伤": return UIStyle.RED
+		"离断","毁损","重伤": return UIStyle.RED
 		"受伤","轻伤": return UIStyle.GOLD
 	return UIStyle.JADE
 
@@ -87,6 +94,34 @@ func highlight(id: String) -> void:
 	if hovered==id: return
 	hovered=id
 	queue_redraw()
+
+# 在经脉原图的坐标中沿腋下、裤缝裁剪。微弱的原轮廓保留点选位置。
+func _draw_figure() -> void:
+	var rect:=Rect2(_origin,Vector2(1024,1536)*_scale)
+	var p:=body.parts
+	var missing:=false
+	for id in STUMPS:
+		hit_regions[id]=Rect2(_origin+_anchor(id)*_scale-Vector2(11,11),Vector2(22,22))
+		if p[id].severed: missing=true
+	if not missing:
+		draw_texture_rect(_figure,rect,false)
+		return
+	draw_texture_rect(_figure,rect,false,Color(0.55,0.72,0.69,0.11))
+	var edge:=PackedVector2Array([Vector2.ZERO,Vector2(1024,0)])
+	if p.hand_l.severed:
+		edge.append_array([Vector2(1024,463),Vector2(648,421),Vector2(638,438),Vector2(617,548),Vector2(681,742),Vector2(714,877)])
+	var left_y:=945 if p.leg_l.severed else 1536
+	var right_y:=945 if p.leg_r.severed else 1536
+	edge.append(Vector2(1024,left_y))
+	if left_y!=right_y:
+		edge.append(Vector2(509,left_y))
+		edge.append(Vector2(509,right_y))
+	edge.append(Vector2(0,right_y))
+	if p.hand_r.severed:
+		edge.append_array([Vector2(300,877),Vector2(331,742),Vector2(398,548),Vector2(374,438),Vector2(366,421),Vector2(0,463)])
+	var uv:=PackedVector2Array()
+	for point in edge: uv.append(point/Vector2(1024,1536))
+	draw_colored_polygon(Transform2D(0,Vector2.ONE*_scale,0,_origin)*edge,Color.WHITE,uv,_figure)
 
 func _draw() -> void:
 	if hit_regions.is_empty() or body==null: return
@@ -97,13 +132,19 @@ func _draw() -> void:
 	for i in 72:
 		var direction:=Vector2.from_angle(i*TAU/72)
 		draw_line(center+direction*radius,center+direction*(radius+(8 if i%6==0 else 3)),Color("c0bb8433"),1,true)
-	draw_texture_rect(_figure,Rect2(_origin,Vector2(1024,1536)*_scale),false)
+	_draw_figure()
 	for id in WOUNDS:
 		if body.part_status(id)=="完好": continue
 		var area:Vector4=WOUNDS[id]
 		var side:=1.0 if id.ends_with("_l") else -1.0
 		var angle:=-side*0.33 if id.begins_with("hand") else 0.0
 		var cloth:bool=id.begins_with("leg") or id in ["pelvis","groin"]
+		if body.parts[id].severed:
+			var joint:Vector2=STUMPS[id]
+			var width:=144 if cloth else 74
+			draw_set_transform(_origin+joint*_scale,0.0 if cloth else side*0.12,Vector2.ONE*_scale)
+			InjuryArt.draw_wound(self,body,id,Vector2(width,55),cloth,_blood_clock,true)
+			continue
 		var point:=_origin+Vector2(area.x,area.y)*_scale
 		draw_set_transform(point,angle,Vector2(-side,1)*_scale)
 		InjuryArt.draw_wound(self,body,id,Vector2(area.z,area.w),cloth,_blood_clock,true)
@@ -135,6 +176,8 @@ func _marker(id: String, tint: Color) -> void:
 # 五官按最近落点判定。其余区域在原画坐标中划分，臂和腿的宽度随轮廓变化。
 func part_at(local: Vector2) -> String:
 	var p:=(local-_origin)/_scale
+	for id in STUMPS:
+		if body!=null and body.parts[id].severed and p.distance_to(STUMPS[id])<34: return id
 	if p.y<7 or p.y>1530 or p.x<0 or p.x>=1024: return ""
 	if not _silhouette.get_bit(int(p.x),int(p.y)): return ""
 	var x:=absf(p.x-509)

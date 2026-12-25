@@ -159,9 +159,22 @@ func _ready() -> void:
 	hide()
 
 func _draw_wounds() -> void:
-	if not is_instance_valid(person) or person.hp>=person.max_hp: return
+	if not is_instance_valid(person): return
 	var side:=Vector2.ONE*minf(portrait.size.x,portrait.size.y)
-	person.wounds.draw_pose(portrait,person,Rect2((portrait.size-side)*0.5,side),0,5 if person.dead else 0)
+	var rect:=Rect2((portrait.size-side)*0.5,side)
+	var cut:={}
+	var motion:=Transform2D.IDENTITY
+	var frame:=5 if person.dead else 0
+	if LimbArt.missing(person.limbs):
+		var appearance:=person.get_appearance()
+		frame=0
+		if person.dead:
+			motion=Transform2D(PI*0.5,Vector2.ZERO)
+			motion.origin=rect.get_center()-motion*rect.get_center()
+			portrait.draw_set_transform_matrix(motion)
+		cut=LimbArt.layout(appearance,0,0)
+		LimbArt.draw(portrait,NpcAppearance.texture(appearance),rect,NpcAppearance.region(appearance,0),Color.WHITE,person.limbs,cut)
+	person.wounds.draw_pose(portrait,person,rect,0,frame,motion,cut)
 
 func _layout_panel() -> void:
 	if panel==null: return
@@ -209,6 +222,7 @@ func refresh() -> void:
 	if active_tab=="relations": info["bonds"]=person.social.relations(person)
 	info["tab"]=active_tab
 	info["talk_blocker"]=game.person_talk_blocker(person)
+	info["limbs"]=person.limb_snapshot()
 	info["exchange_blocker"]=PersonExchange.blocker(game,person,person.dead)
 	if active_tab=="items":
 		if person.dead:
@@ -228,7 +242,8 @@ func refresh() -> void:
 	_last_snapshot=info
 	name_label.text=info.name
 	role_label.text=info.faction+" · "+info.role
-	portrait.texture=NpcAppearance.portrait(person.get_appearance(),person.dead)
+	portrait.texture=null if LimbArt.missing(person.limbs) else NpcAppearance.portrait(person.get_appearance(),person.dead)
+	portrait.queue_redraw()
 	health_label.text="气血 %.0f / %.0f · %s" % [info.hp,info.max_hp,info.health]
 	if info.wound!="": health_label.text+=" · "+info.wound
 	health_label.add_theme_color_override("font_color",UIStyle.RED if person.is_bleeding() else UIStyle.INK)
@@ -250,7 +265,7 @@ func refresh() -> void:
 	match active_tab:
 		"canon": details.text=CanonPeople.lore(person.resident_id)
 		"attributes":
-			details.text="[color=#d8bc7c]身份与能力[/color]\n\n身份    %s\n职责    %s\n修为    未探明\n持有蛊虫    %s\n杀招    %s\n[color=#93a99f]催动远睛蛊或望野枭蛾蛊可查持蛊。亲眼见过的蛊和杀招会记下。[/color]\n\n[color=#d8bc7c]徒手行动[/color]\n\n基础攻击    %.0f\n出手间隔    %.1f 秒\n追击速度    %.0f 像素/秒\n\n[color=#93a99f]以上为存活时的基础值。人物配蛊与近战杀招为游戏改编。[/color]" % [info.role,info.duty,info.intel.gu,info.intel.combo,info.get("attack",Npc.ATTACK_DAMAGE),info.get("interval",Npc.ATTACK_INTERVAL),info.get("speed",Npc.PURSUIT_SPEED)]
+			details.text="[color=#d8bc7c]身份与能力[/color]\n\n身份    %s\n职责    %s\n修为    %s（试玩设定）\n持有蛊虫    %s\n杀招    %s\n[color=#93a99f]催动远睛蛊或望野枭蛾蛊可查持蛊。亲眼见过的蛊和杀招会记下。[/color]\n\n[color=#d8bc7c]战斗能力[/color]\n\n基础攻击    %.0f\n出手间隔    %.2f 秒\n追击速度    %.0f 像素/秒\n\n[color=#93a99f]以上为存活时的基础值。蛊师受击不足 %.0f 点仍能出招。[/color]" % [info.role,info.duty,["凡人","一转","二转","三转","四转","五转"][person.combat_rank],info.intel.gu,info.intel.combo,info.attack,info.interval,info.speed,CombatBalance.INTERRUPT]
 		"relations":
 			details.text="[color=#d8bc7c]与你的关系[/color]\n\n%s · %s    好感 %+d / 100\n%s\n\n[color=#d8bc7c]人物往来 · %d 人[/color]\n所属势力    %s\n\n" % [info.relationship,person.social.label(person),person.social.affinity,info.relationship_reason,info.bonds.size(),info.faction]
 			for bond in info.bonds:
@@ -273,13 +288,29 @@ func refresh() -> void:
 				tip="交谈时选择「帮忙包扎」，消耗 1 份绷带，最多恢复 18 点气血。"
 				if person.is_bleeding(): tip="包扎可以止血。"+tip
 				if person.bandaged: tip="伤口已包扎，可继续治疗至气血回满。"
-			details.text="[color=#d8bc7c]身体与行动[/color]\n\n生命    %s\n气血    %.0f / %.0f\n伤势    %s\n行动    %s\n\n[color=#d8bc7c]交谈与服务[/color]\n\n%s\n\n[color=#93a99f]%s[/color]" % ["已死亡" if person.dead else "存活",info.hp,info.max_hp,injury,info.activity,info.talk_blocker if info.talk_blocker!="" else "可以交谈",tip]
+			details.text="[color=#d8bc7c]身体与行动[/color]\n生命    %s        气血    %.0f / %.0f\n伤势    %s\n行动    %s\n\n%s[color=#d8bc7c]交谈与服务[/color]\n%s\n[color=#93a99f]%s[/color]" % ["已死亡" if person.dead else "存活",info.hp,info.max_hp,injury,info.activity,_limb_details(),info.talk_blocker if info.talk_blocker!="" else "可以交谈",tip]
 	var reason:String=info.talk_blocker
 	talk_button.disabled=reason!=""
 	talk_button.text="交谈 · "+String(info.duty)
 	context_label.add_theme_color_override("font_color",UIStyle.DIM)
 	context_label.text=reason if reason!="" else "在交谈距离内，可继续办理相关事务。"
 	if active_tab=="items": _refresh_items()
+
+func _limb_details() -> String:
+	var lines:=PackedStringArray()
+	for id in BodyComponent.LIMBS:
+		var part:Dictionary=person.limbs[id]
+		var tint:="#ef9983" if BodyComponent.heavy_wound(part) else ("#edc885" if part.hp<part.max_hp else "#8bcbb2")
+		var state:=BodyComponent.status_of(part)
+		if part.bandaged: state+=" · 已包扎"
+		elif not person.dead and BodyComponent.heavy_wound(part): state+=" · 出血"
+		lines.append("%s   [color=%s]%s[/color]    %s / %d"%[BodyComponent.LIMB_NAMES[id],tint,state,String.num(part.hp,1),part.max_hp])
+	if not person.dead:
+		var arms:=person.arm_speed()
+		var legs:=person.leg_speed()
+		lines.append(("无法近战" if arms<=0 else "近战攻速 %.0f%%"%(arms*100))+"    移速 %.0f%%"%(legs*100)+("    无法突进" if legs<1 else ""))
+		lines.append("[color=#93a99f]按住 Shift 瞄准四肢，月刃等刃击可斩断。包扎不能接回断肢。[/color]")
+	return "[color=#d8bc7c]四肢耐久[/color]\n"+"\n".join(lines)+"\n\n"
 
 func _set_selling(value: bool) -> void:
 	_set_item_mode("sell" if value else "buy")

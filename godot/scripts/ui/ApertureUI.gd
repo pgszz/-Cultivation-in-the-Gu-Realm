@@ -14,6 +14,7 @@ var selected_id := ""
 var selected_slot := 0
 var target: OptionButton
 var bind_button: Button
+var locate_button: Button
 var meditate_button: Button
 var breakthrough_button: Button
 var absorb_button: Button
@@ -313,10 +314,14 @@ func _build_detail(card: VBoxContainer) -> void:
 	var binding:=HBoxContainer.new()
 	card.add_child(binding)
 	target=OptionButton.new()
-	for i in 3: target.add_item("催蛊快捷位 %d" % (i+1))
+	target.fit_to_longest_item=false
+	target.clip_text=true
+	target.custom_minimum_size.x=138
+	for i in GuBar.WIDTH: target.add_item("")
+	target.tooltip_text="绑定到第一页，原来占用该键的蛊会移入备选页。"
 	target.item_selected.connect(func(i:int): selected_slot=i)
 	binding.add_child(target)
-	bind_button=UIStyle.button("绑定快捷位",func():
+	bind_button=UIStyle.button("绑定常用",func():
 		if not game.equip_gu(selected_id,selected_slot):
 			_location_error()
 			return
@@ -324,6 +329,10 @@ func _build_detail(card: VBoxContainer) -> void:
 	)
 	bind_button.size_flags_horizontal=SIZE_EXPAND_FILL
 	binding.add_child(bind_button)
+	locate_button=UIStyle.button("定位并返回",_locate_gu)
+	locate_button.size_flags_horizontal=SIZE_EXPAND_FILL
+	locate_button.tooltip_text="切换到此蛊所在页并返回战场。瞄准后按对应数字催动，不改变常用键。"
+	binding.add_child(locate_button)
 	var moves:=HBoxContainer.new()
 	card.add_child(moves)
 	for row in [["收入空窍","aperture"],["取出携带","bag"],["寄居掌心","body"]]:
@@ -337,6 +346,18 @@ func _build_detail(card: VBoxContainer) -> void:
 		var button:=UIStyle.button(link[0],game.open_journal.bind(link[1]))
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		links.add_child(button)
+
+func _locate_gu() -> void:
+	if not is_visible_in_tree() or locate_button.disabled: return
+	var p:Player=game.player
+	var index:=p.gu_bar.index_of(p,selected_id)
+	var gu:GuVirtual=game.equipped_gu(index)
+	if gu==null or gu.id!=selected_id:
+		refresh()
+		return
+	p.gu_bar.page=floori(float(index)/GuBar.WIDTH)
+	game.journal.close()
+	game._action_message("%s · %s 催动。"%[gu.name,GuBar.label(index)])
 
 func _visibility_changed() -> void:
 	if is_visible_in_tree():
@@ -414,6 +435,10 @@ func refresh() -> void:
 	if not a.is_open():
 		awaken_button.text="引动花海中的希望蛊" if game.world.in_interior and game.current_house_id=="spring_cave" and game.world.interior.interaction_at(p.position)=="spring_cave" else "标记地下溶洞 · 寻找希望蛊"
 		return
+	p.gu_bar.rebuild(p,game.get_node("/root/Gus"))
+	for i in GuBar.WIDTH:
+		var bound:GuVirtual=game.equipped_gu(i)
+		target.set_item_text(i,"%d · %s"%[i+1,bound.name if bound!=null else "空位"])
 	_refresh_guidance(a)
 	var blocker:String=game.stone_absorption_blocker()
 	absorb_button.disabled=not blocker.is_empty()
@@ -646,10 +671,11 @@ func _show_selection(id: String) -> void:
 	var selected:GuVirtual=item.gu if item else null
 	bind_button.disabled=not usable or selected.location=="bag"
 	target.disabled=bind_button.disabled
+	locate_button.disabled=bind_button.disabled
 	bind_button.tooltip_text="蛊虫需收入空窍或寄居身体后才能绑定。" if usable and selected.location=="bag" else ""
 	for location in move_buttons:
-		move_buttons[location].disabled=not usable or location==selected.location or (location=="body" and not selected.can_reside_in_palm())
-	move_buttons.body.tooltip_text="仅月光蛊和小光蛊可寄居掌心。"
+		move_buttons[location].disabled=not usable or location==selected.location or (location=="body" and (not selected.can_reside_in_palm() or not game.player.body.has_arm()))
+	move_buttons.body.tooltip_text="仅月光蛊和小光蛊可寄居掌心。" if game.player.body.has_arm() else "双臂失用，无法寄居掌心。"
 	portrait.visible=item!=null
 	ration.visible=usable and item.fullness>=0
 	feed_button.disabled=true
@@ -663,13 +689,15 @@ func _show_selection(id: String) -> void:
 		stock.text=""
 		feed_button.text="未选择蛊虫"
 		feedback.text=""
-		detail.text="选择已炼化蛊查看供养与居处。\n\n体外携带的蛊仍需供养。收入空窍或寄居掌心后才可绑定快捷位。"
+		detail.text="选择已炼化蛊查看供养与居处。\n\n体外携带的蛊仍需供养。收入空窍或寄居掌心后，按 1–9 催动，按 Z / X 翻页。"
 		return
 	portrait.texture=GuArt.texture(selected.template_id)
 	identity.text=item.title()
 	residence.text="%d 转 · %s"%[selected.rank,LOCATIONS[selected.location]]
-	var slot:int=game.player.skill_slots.find(id)
-	if usable and slot>=0: residence.text+=" · 快捷位 %d"%(slot+1)
+	var slot:int=game.player.gu_bar.index_of(game.player,id)
+	if usable and slot>=0:
+		residence.text+=" · "+GuBar.label(slot)
+		if GuBar.active(game.player,selected): residence.text+=" · 生效中"
 	risk.text=item.state
 	risk.add_theme_color_override("font_color",item.color)
 	ration.value=maxf(0,item.fullness)

@@ -159,9 +159,9 @@ func run(main: Node) -> void:
 	bandit.strike_left=0
 	bandit.attack_timer=0
 	population.update_person(bandit,0.1)
-	bandit.take_damage(1,game)
+	bandit.take_damage(12,game)
 	population.update_person(bandit,0.3)
-	expect(bandit.strike_left==0 and game.player.hp==hit_hp,"hurting a bandit cancels pending damage")
+	expect(bandit.strike_left==0 and game.player.hp==hit_hp,"a heavy blow cancels pending bandit damage")
 	game.player.position=GameData.BONFIRE
 	expect(not population.valid_target(bandit,game.player),"bandits cannot pursue a target into a safe settlement")
 	merchant.position=arena+Vector2(34,0)

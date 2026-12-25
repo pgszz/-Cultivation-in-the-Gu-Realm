@@ -3,7 +3,7 @@ extends RefCounted
 
 func cast(game: Node, gu: GuVirtual, slot: int = 0, target: Vector2 = Vector2.INF) -> void:
 	game.equip_gu(gu.id,slot)
-	game.player.cast_cds[slot]=0
+	gu.cast_left=0
 	game.cast_skill(slot,target)
 
 func run(suite: RefCounted) -> void:

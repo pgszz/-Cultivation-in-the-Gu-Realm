@@ -253,13 +253,15 @@ func tide_checks() -> void:
 	w.trade("bandage")
 	test.expect(game._load_save() and w.balance()==35 and inv.get_item_count("bandage")==bandages+2 and w.purchases.get("bandage")==1,"bandage purchase restores both items and one charge")
 	test.expect(game._load_save(active),"restore alternate patrol")
-	for id in WolfTide.GUARDS: game.population.actors[id].take_wound(120)
+	for id in WolfTide.GUARDS:
+		var patrol:WorldPerson=game.population.actors[id]
+		patrol.take_wound(patrol.hp-WolfTide.RETREAT_HP)
 	game.change_layer(1,TerrainLayers.ENTRANCES[0].landing,false)
-	advance(391)
+	advance(395)
 	test.expect(game.world.walls.hp==0 and game._load_save() and game.world.walls.hp==0,"gate breaks after repeated assaults and remains broken")
-	advance(397)
-	test.expect(w.count("breach")==2 and t.line_name()=="山口失守" and t.orders.guyue_civil_0.place=="古月西巷","underground player does not stop breaches or civilian orders")
-	test.expect(game.population.actors.guyue_civil_0.position.distance_to(t.orders.guyue_civil_0.point)<32,"villagers walk to shelter")
+	advance(403)
+	test.expect(w.count("breach")==2 and t.line_name()=="山口失守" and t.orders.get("guyue_civil_0",{}).get("place")=="古月西巷","underground player does not stop breaches or civilian orders")
+	test.expect(t.orders.has("guyue_civil_0") and game.population.actors.guyue_civil_0.position.distance_to(t.orders.guyue_civil_0.point)<32,"villagers walk to shelter")
 	game.change_layer(0,TerrainLayers.ENTRANCES[0].pos,false)
 	p.position=WolfTide.GATE
 	inv.add_item("timber")

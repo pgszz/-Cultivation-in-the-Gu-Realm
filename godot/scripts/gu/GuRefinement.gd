@@ -141,9 +141,10 @@ static func fuse(game: Node, recipe: String, requested: Variant = null) -> bool:
 		return false
 	for gu in inputs:
 		p.gu_effects.cancel(gu.id)
-		if gu.template_id=="jade_skin": p.jade_guard=false
+		if gu.id==p.jade_guard_id: p.jade_guard=false
 		if p.light_support_id==gu.id: p.light_support_id=""
-	if not carry.slots.is_empty(): p.cast_cds[carry.slots[0]]=0.8
+	if not carry.slots.is_empty(): result.cast_left=0.8
+	p.gu_bar.rebuild(p,gus)
 	game.aperture_ui.selected_id=result.id
 	game.fx.gu.emit("awaken",p.position,recipe,0.8)
 	game._action_message("合炼成功，%s已收入空窍。"%result.name)

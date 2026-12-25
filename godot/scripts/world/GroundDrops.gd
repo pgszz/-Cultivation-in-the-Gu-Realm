@@ -136,7 +136,7 @@ func pick_up() -> bool:
 		return false
 	if not _commit(old_bag,old_piles): return false
 	game._action_message("拾取了%s。"%_summary(taken,2)+("余量留在原地。" if remaining else ""))
-	game._play_tone(740,0.09,0.10)
+	game.combat.collected(taken)
 	return true
 
 func save_data() -> Array:

@@ -10,6 +10,8 @@ var _row_values := {}
 var _row_bars := {}
 var _vitals := {}
 var summary: Label
+var hp_label: Label
+var hp_bar: ProgressBar
 var priority_button: Button
 var supplies: Label
 var part_name: Label
@@ -61,12 +63,22 @@ func _ready() -> void:
 	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	summary.size_flags_horizontal=SIZE_EXPAND_FILL
 	top.add_child(summary)
+	var health:=HBoxContainer.new()
+	health.add_theme_constant_override("separation",12)
+	overview.add_child(health)
+	health.add_child(UIStyle.label("气血",16,UIStyle.INK))
+	hp_bar=UIStyle.meter(0,100,UIStyle.RED)
+	hp_bar.size_flags_horizontal=SIZE_EXPAND_FILL
+	hp_bar.size_flags_vertical=SIZE_SHRINK_CENTER
+	health.add_child(hp_bar)
+	hp_label=UIStyle.label("",16,UIStyle.INK)
+	health.add_child(hp_label)
 	var grid:=GridContainer.new()
 	grid.columns=2
 	grid.add_theme_constant_override("h_separation",22)
 	grid.add_theme_constant_override("v_separation",8)
 	overview.add_child(grid)
-	for spec in [["血量",Color("e78775")],["意识",UIStyle.JADE],["疼痛",UIStyle.GOLD],["视野",Color("93c7dd")]]:
+	for spec in [["血液余量",Color("d78899")],["意识",UIStyle.JADE],["疼痛",UIStyle.GOLD],["视野",Color("93c7dd")]]:
 		var col:=VBoxContainer.new()
 		col.size_flags_horizontal=SIZE_EXPAND_FILL
 		grid.add_child(col)
@@ -200,8 +212,8 @@ func _update_priority(rates: Dictionary, loss: float, bleeding: int) -> void:
 
 func _wound_label(part: Dictionary, bleeding: bool, state: String) -> String:
 	if part.destroyed:
-		if bleeding: return "毁损·出血"
-		return "毁损·止血" if part.bandaged else "毁损"
+		if bleeding: return state+"·出血"
+		return state+"·止血" if part.bandaged else state
 	if bleeding: return "出血"
 	return "已包扎" if part.bandaged and state!="完好" else state
 
@@ -221,7 +233,8 @@ func refresh() -> void:
 	diagram.body=b
 	diagram.selected=selected_part
 	diagram.queue_redraw()
-	_vital("血量",b.blood,"%")
+	VitalBar.sync_player_hp(player,hp_bar,hp_label)
+	_vital("血液余量",b.blood,"%")
 	_vital("意识",b.consciousness,"%")
 	_vital("疼痛",b.pain," / 100")
 	_vital("视野",b.get_vision_multiplier()*100,"%")
@@ -269,6 +282,8 @@ func _update_treatment(part: Dictionary, bleed: float) -> void:
 	if not part.bandaged: _receipt=""
 	advice.add_theme_color_override("font_color",UIStyle.RED if bleed>0 else UIStyle.JADE)
 	if _receipt!="": advice.text=_receipt
+	elif part.severed:
+		advice.text="肢体已离断。立即包扎断口可止血，无法接回。" if needed else "断口已止血。离断的肢体不会自行恢复。"
 	elif part.destroyed:
 		advice.text="包扎只能止血，无法恢复毁损部位。" if needed else "已止血，绷带无法恢复毁损部位。"
 	elif not needed: advice.text="此处完好。"
@@ -292,6 +307,7 @@ func show_treatment(id: String, hp: float, loss: float) -> void:
 	var remaining:=b.total_bleed_rate()
 	if not part.bandaged or (hp==part.hp and loss==remaining): return
 	var effect:="毁损无法修复" if part.destroyed else "耐久 %s → %s"%[String.num(hp,2),String.num(part.hp,2)]
+	if part.severed: effect="断肢未再生"
 	_receipt="已包扎    "+effect
 	if loss>remaining:
 		_receipt="此处已止血    全身失血 %s → %s / 秒    %s"%[String.num(loss,2),String.num(remaining,2),effect]

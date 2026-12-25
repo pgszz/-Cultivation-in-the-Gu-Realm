@@ -19,6 +19,7 @@ func _run(check:String) -> void:
 		"pilgrimagetest": await preload("res://tests/PilgrimageTests.gd").new().run(self)
 		"southwildstest": await preload("res://tests/SouthWildsTests.gd").new().run(self)
 		"uilayouttest": await preload("res://tests/UiLayoutTests.gd").new().run(self)
+		"multigutest": await preload("res://tests/MultiGuTests.gd").new().run(self)
 		"droptest": await GroundDropTests.new().run(self)
 		"shangtest": await ShangCityTests.new().run(self)
 		"guupgradetest": await GuUpgradeTests.new().run(self)
@@ -35,13 +36,16 @@ func _run(check:String) -> void:
 		"controltest": await ControlsSettingsTests.new().run(self)
 		"charactertest": await CharacterSaveTests.new().run(self)
 		"librarytest": await LibraryTests.new().run(self)
-		"customizetest": await CharacterCustomizationTests.new().run(self)
 		"statustest": await PlayerStatusTests.new().run(self)
 		"guvfxtest": await GuVfxTests.new().run(self)
 		"utilitygutest": await UtilityGuTests.new().run(self)
 		"sixtygutest": await SixtyGuTests.new().run(self)
 		"hundredgutest": await HundredGuTests.new().run(self)
+		"dueltest": await preload("res://tests/DuelTests.gd").new().run(self)
+		"combattest": await preload("res://tests/CombatFlowTests.gd").new().run(self)
+		"balancetest": await preload("res://tests/CombatBalanceTests.gd").new().run(self)
 		"bodygutest": await BodyGuTests.new().run(self)
+		"limbtest": await preload("res://tests/LimbTests.gd").new().run(self)
 		"canontest": await CanonTests.new().run(self)
 		"wildlifetest": await WildlifeTests.new().run(self)
 		"wildlifeanimtest": await WildlifeAnimationTests.new().run(self)
@@ -187,7 +191,7 @@ func _take_polish_shot(scenario: String) -> void:
 			enemies_root.add_child(wolf)
 			enemies.append(wolf)
 			target_hint=wolf
-			world.destruction.hit_area(Vector2(320,876),2,276,1,"",Vector2.ZERO,-1,"house:clinic")
+			world.destruction.hit_area(Vector2(320,876),2,780,1,"",Vector2.ZERO,-1,"house:clinic")
 			world.destruction.objects["house:clinic"].visual.advance_visual(1.0)
 			if scenario=="vitalswide": hud.hide()
 			set_camera_zoom(0.65 if scenario=="vitalswide" else 1.25)
@@ -296,7 +300,7 @@ func _take_polish_shot(scenario: String) -> void:
 				if gu.template_id in ["iron_skin","brute_longhorn","yellow_camel"]:
 					var slot:int=["iron_skin","brute_longhorn","yellow_camel"].find(gu.template_id)
 					equip_gu(gu.id,slot)
-					player.cast_cds[slot]=0
+					gu.cast_left=0
 					cast_skill(slot)
 			paused=true
 		if scenario=="commissions":

@@ -186,7 +186,7 @@ func orders() -> void:
 			t._send(GUARDS[i],GATE+Vector2(0,i*64),"古月寨口","清查山道","哨声停了。我再去看一眼山道。")
 
 func _ready_guard(p:WorldPerson) -> bool:
-	return p!=null and not p.dead and p.hp>RETREAT_HP and not p.impact.active and p.hurt_timer<=0 and p.strike_left<=0 and not game.population.valid_target(p,p.target) and game.player.utility_gu.person_speed(p)>0
+	return p!=null and not p.dead and p.arm_speed()>0 and p.hp>RETREAT_HP and not p.impact.active and p.hurt_timer<=0 and p.strike_left<=0 and p.rush_left<=0 and not game.population.valid_target(p,p.target) and game.player.utility_gu.person_speed(p)>0
 
 func _nearest(p:WorldPerson) -> Enemy:
 	var enemy:Enemy
@@ -216,7 +216,7 @@ func _guard_tick(p:WorldPerson,dt:float) -> void:
 	p.facing=(wolf.position-p.position).angle()
 	p.activity="拦截狼群"
 	if recovery[id]>0: return
-	recovery[id]=1.4
+	recovery[id]=1.4/p.arm_speed()
 	p.play_strike(0.48)
 	game.wolf_signs.strike_guard(p.position,wolf.position)
 	var hit:=p.gu_arts.strike(p,p.damage,wolf.position)
@@ -385,11 +385,11 @@ func _advance(e:Enemy,dt:float) -> void:
 		e.dir=PI
 		a.play_attack(Vector2.LEFT)
 		var previous:=wall.hp
-		wall.hit_gate(15)
+		wall.hit_gate(CombatBalance.GATE_HIT)
 		if previous==SettlementWalls.MAX_HP: game.add_log("东门告急 · 靠近按 F，用木料、碎石修补。",UIStyle.RED)
 		if game.world.on_surface() and game.fog.can_see(GATE):
 			game.fx.burst(GATE.x,GATE.y,Color("d09764"),7,70,0.35)
-			game.fx.text(GATE.x-50,GATE.y-40,"东门  %d / 120"%int(wall.hp),UIStyle.RED)
+			game.fx.text(GATE.x-50,GATE.y-40,"东门  %d / %d"%[int(wall.hp),int(SettlementWalls.MAX_HP)],UIStyle.RED)
 	if wall.hp<=0: _remove(e,"breach")
 
 func tick(dt:float) -> bool:

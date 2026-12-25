@@ -10,7 +10,10 @@ var route_names: Array[String] = []
 var route_index := 0
 var wait_left := 0.0
 var speed := 58.0
-var damage := 5.0
+var rush_left := 0.0
+var rush_cd := 0.0
+var follow_up := false
+var rush_distance := 0.0
 var activity := "行走"
 var path := PackedVector2Array()
 var path_index := 0
@@ -19,9 +22,6 @@ var replan_left := 0.0
 var blocked_time := 0.0
 var scan_left := 0.0
 var target: Node2D
-var attack_target: Node2D
-var attack_direction := Vector2.RIGHT
-var strike_left := 0.0
 var flee_left := 0.0
 var attacker_position := Vector2.ZERO
 var caravan := false
@@ -41,16 +41,9 @@ func configure(config: Dictionary, main: Node) -> void:
 	route_index=int(config.get("index",0))%route.size()
 	position=route[route_index]
 	home=route[0]
-	max_hp=160.0 if role in ["guard","escort"] else (85.0 if role=="bandit" else 65.0)
-	hp=max_hp
+	configure_combat(role)
 	speed=76.0 if role in ["guard","escort","bandit"] else 58.0
-	damage=12.0 if role in ["guard","escort"] else (7.0 if role=="bandit" else 3.0)
-	if CanonPeople.has(resident_id):
-		# Shared prototype self-defence parameters, not an invented canon power ranking.
-		max_hp=100.0
-		hp=max_hp
-		speed=68.0
-		damage=Npc.ATTACK_DAMAGE
+	if CanonPeople.has(resident_id): speed=68.0
 	appearance_id=NpcAppearance.restore(config.get("appearance"),resident_id,role,settlement_id)
 	hostile=role=="bandit"
 	radius=12.0
@@ -65,12 +58,20 @@ func _process(_delta: float) -> void:
 func ice_trapped() -> bool:
 	return resident_id==MountainJourney.YUAN and not dead and game!=null and game.timeline.trapped
 
+func cancel_attack() -> void:
+	super.cancel_attack()
+	follow_up=false
+	rush_left=0
+
+func preparing_attack() -> bool:
+	return rush_left>0 or super.preparing_attack()
+
 func hold_in_ice() -> void:
 	# 受困位置沿用冰爆发生时及读档后的实际坐标，不能再跟随原路线走向冰川中心。
 	if impact.active: impact.clear()
 	target=null
-	attack_target=null
-	strike_left=0
+	cancel_attack()
+	rush_cd=0
 	flee_left=0
 	speech_left=0
 	activity="困在冰隙中"
@@ -81,10 +82,31 @@ func hold_in_ice() -> void:
 		animation.direction=facing
 
 func _draw() -> void:
+	if game!=null and not dead and not ice_trapped() and target==game.player:
+		_draw_warning()
 	var sealed:bool=ice_trapped() and game.world.on_surface()
 	if sealed: IceField.draw_prison(self,false)
 	super._draw()
 	if sealed: IceField.draw_prison(self,true)
+
+func _draw_warning() -> void:
+	var red:=Color("ff775d")
+	if rush_left>0:
+		var buildup:=clampf(1.0-(rush_left-CombatBalance.RUSH_TIME)/CombatBalance.RUSH_WINDUP,0,1)
+		var tip:=attack_direction*(rush_distance+34)
+		var side:=attack_direction.orthogonal()*CombatBalance.RUSH_WIDTH
+		draw_colored_polygon(PackedVector2Array([-side,tip-side,tip+side,side]),Color(red,0.12+buildup*0.18))
+		for edge in [side,-side]:
+			draw_line(edge,tip+edge,Color(red,0.80),1.6,true)
+		draw_line(tip-side,tip+side,Color(red,0.7),1.5,true)
+		var head:=tip*buildup
+		var gold:=Color("ffdf98")
+		draw_line(Vector2.ZERO,head,gold,2,true)
+		for i in 2:
+			var front:=head-attack_direction*12*i
+			if front.dot(attack_direction)<16: break
+			var back:=front-attack_direction*8
+			draw_polyline(PackedVector2Array([back+side*0.44,front,back-side*0.44]),gold,2.4,true)
 
 func social_tick(delta: float) -> void:
 	if ice_trapped():
@@ -103,35 +125,40 @@ func color_for_role() -> Color:
 	if caravan: return Color("e5c18b")
 	return Color("99cbd0") if role=="guard" else Color("c8d1a5")
 
-func take_damage(amount: float, main: Node, element: String = "none") -> void:
+func take_damage(amount: float, main: Node, element: String = "none", limb: String = "", blade: bool = false) -> void:
 	if dead or amount<=0 or ice_trapped(): return
 	social.ensure(self)
 	var was_hostile:=hostile
 	hostile=true
-	receive_hit(amount,main.player)
+	var before:=hp
+	receive_hit(amount,main.player,limb,blade)
+	if hp<before: main.combat.wounded_person(self)
 	if not was_hostile: main.add_log(npc_name+"遭到攻击，与你敌对。",UIStyle.RED)
 	main.population.alert_assault(self)
 	main.save_game()
 
-func receive_hit(amount: float, source: Node2D) -> void:
+func receive_hit(amount: float, source: Node2D, limb: String = "", blade: bool = false) -> void:
 	if dead or amount<=0 or ice_trapped(): return
 	amount=game.player.gu_effects.absorb_ally_damage(amount,self,source,game)
 	if amount<=0: return
 	NpcSocial.hit(self,source)
 	ensure_possessions()
-	take_wound(amount)
-	hurt_timer=0.28
-	strike_left=0
-	attack_target=null
+	take_wound(amount,limb,blade)
+	var stagger:=not resists_hit(amount)
+	if stagger:
+		hurt_timer=0.28
+		cancel_attack()
+		animation.play("hurt",facing,0.28)
 	if is_instance_valid(source):
 		attacker_position=source.position
-		target=source
-		facing=(source.position-position).angle()
+		if not preparing_attack():
+			target=source
+			facing=(source.position-position).angle()
 	flee_left=8.0
-	animation.play("hurt",facing,0.28)
-	if source is WorldPerson: impact.launch(self,game,position-source.position,amount)
+	if stagger and source is WorldPerson: impact.launch(self,game,position-source.position,amount)
 	if game.fog.can_see(position): game.fx.text(position.x-60,visual_position().y-60,"-%d"%ceili(amount),UIStyle.RED)
 	if hp<=0:
+		cancel_attack()
 		dead=true
 		impact.clear()
 		NpcSocial.died(self,source)
@@ -154,7 +181,7 @@ func inspection_data() -> Dictionary:
 		"faction":faction,"relationship":"敌对" if hostile else "中立",
 		"relationship_reason":"寨外劫道者，会攻击路过的行人。" if role=="bandit" else (("因你盗窃随身物品而反击，已与你敌对。" if social.theft_retaliation else "你曾袭击此人或其保护的队伍。") if hostile else "目前没有与你发生敌对冲突。"),
 		"health":health_label(),"wound":wound_label(),"activity":current,
-		"hp":hp,"max_hp":max_hp,"dead":dead,"hostile":hostile,"attack":damage if game.population.can_fight(self) else 0.0,"interval":1.3,"speed":speed*1.25,"appearance":get_appearance()}
+		"hp":hp,"max_hp":max_hp,"dead":dead,"hostile":hostile,"attack":damage,"interval":interval,"speed":combat_speed,"appearance":get_appearance()}
 
 func save_data() -> Dictionary:
 	var data:=super.save_data()
@@ -179,8 +206,8 @@ func load_data(data: Dictionary) -> void:
 	if threat is Array and threat.size()==2: attacker_position=Vector2(float(threat[0]),float(threat[1]))
 	activity="已死亡" if dead else ("避险逃离" if flee_left>0 else "继续行程")
 	target=null
-	attack_target=null
-	strike_left=0
+	cancel_attack()
+	rush_cd=0
 	path.clear()
 	path_goal=Vector2.INF
 	trail=PackedVector2Array([position])

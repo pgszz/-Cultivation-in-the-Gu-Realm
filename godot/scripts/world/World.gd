@@ -1276,7 +1276,7 @@ func _build_props() -> void:
 			var kind:="rock" if t==GameData.T_ROCK else ("bamboo" if v>0.35 else "tree")
 			var id:="tile:%d:%d"%[x,y]
 			# Collision and durability stay resident; only the visual is streamed.
-			destruction.register(id,kind,Rect2(x*TILE,y*TILE,TILE,TILE),45.0 if t==GameData.T_TREE else 100.0,1.0 if t==GameData.T_TREE else 2.5,null,Vector2i(x,y))
+			destruction.register(id,kind,Rect2(x*TILE,y*TILE,TILE,TILE),45.0 if t==GameData.T_TREE else 100.0,1.0 if t==GameData.T_TREE else 2.0,null,Vector2i(x,y))
 			var region:=Vector2i(x/PROP_REGION_TILES,y/PROP_REGION_TILES)
 			if not prop_regions.has(region): prop_regions[region]=[]
 			prop_regions[region].append(id)
@@ -1290,7 +1290,7 @@ func _build_props() -> void:
 		house.draw_size = Vector2(186,170) if house.kind=="house" else Vector2(210,185)
 		props.add_child(house)
 		houses.append(house)
-		destruction.register("house:"+h.id,house.kind,SurfaceObstacles.attack_rect(h.pos),320,1.8,house)
+		destruction.register_building("house:"+h.id,house.kind,SurfaceObstacles.attack_rect(h.pos),house)
 
 
 func _sync_prop_views(view: Rect2) -> void:
@@ -1483,19 +1483,19 @@ func flush_terrain_changes() -> void:
 	queue_redraw()
 
 func _register_fixtures() -> void:
-	destruction.register("furnace","furnace",Rect2(GameData.FURNACE-Vector2(18,18),Vector2(36,36)),240,3.0)
-	destruction.register("bonfire","bonfire",Rect2(GameData.BONFIRE-Vector2(14,14),Vector2(28,28)),70,1.0)
+	destruction.register_building("furnace","furnace",Rect2(GameData.FURNACE-Vector2(18,18),Vector2(36,36)))
+	destruction.register_building("bonfire","bonfire",Rect2(GameData.BONFIRE-Vector2(14,14),Vector2(28,28)))
 	for lm in LANDMARKS:
 		var pos: Vector2=Vector2(lm.pos)*TILE
-		destruction.register("landmark:"+lm.type,"landmark",Rect2(pos-Vector2(20,20),Vector2(40,40)),180,2.0)
+		destruction.register_building("landmark:"+lm.type,"landmark",Rect2(pos-Vector2(20,20),Vector2(40,40)))
 	for house in HOUSE_DATA:
 		if not SettlementData.is_cave(house.id):
 			for y in 6:
 				for x in 10:
 					var cell:=Vector2i(x,y)
 					var corner:=HouseInterior.ORIGIN+HouseInterior.FLOOR.position+Vector2(cell)*64
-					destruction.register(HouseInterior.plank_id(house.id,cell),"plank",Rect2(corner,Vector2(64,64)),36,1,null,Vector2i(-1,-1),house.id)
+					destruction.register_building(HouseInterior.plank_id(house.id,cell),"plank",Rect2(corner,Vector2(64,64)),null,house.id)
 		for id in HouseInterior.FIXTURES:
 			if SettlementData.is_cave(house.id) and not id.begins_with("wall"): continue
 			var rect: Rect2=HouseInterior.FIXTURES[id]
-			destruction.register("interior:"+house.id+":"+id,"wall" if id.begins_with("wall") else "furniture",Rect2(rect.position+HouseInterior.ORIGIN,rect.size),200.0 if id.begins_with("wall") else 60.0,2.0 if id.begins_with("wall") else 1.0,null,Vector2i(-1,-1),house.id)
+			destruction.register_building("interior:"+house.id+":"+id,"wall" if id.begins_with("wall") else "furniture",Rect2(rect.position+HouseInterior.ORIGIN,rect.size),null,house.id)

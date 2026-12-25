@@ -239,7 +239,7 @@ func run(main: Node) -> void:
 		await loading_checks(screen,repo)
 		await test.click(screen.create_button)
 		await test.click(screen.create_confirm)
-		test.expect(screen.new_overlay.visible and not screen.name_error.text.is_empty(),"empty name remains in creation UI with error")
+		test.expect(screen.new_overlay.visible and screen.name_error.is_visible_in_tree() and not screen.name_error.text.is_empty(),"empty name remains in creation UI with error")
 		await test.click(screen.create_cancel)
 		state.a=await create("山行客")
 		state.b=await create("听雨人")
@@ -271,7 +271,7 @@ func run(main: Node) -> void:
 		state.gu=gu.id
 		game._sync_owned_gus()
 		game.equip_gu(gu.id,2)
-		test.expect(game.player.skill_slots==["","",state.gu],"moving a binding to key 3 frees key 1 before saving")
+		test.expect(game.player.skill_slots[2]==state.gu and game.player.skill_slots.count("")==GuBar.WIDTH-1,"moving a binding to key 3 frees key 1 before saving")
 		game.visited_sites["test_site"]=true
 		game.claimed_camps["test_camp"]=true
 		game.commissions.states["village_errand"]={"accepted":true,"completed":2,"remaining":10.0}
@@ -317,12 +317,12 @@ func run(main: Node) -> void:
 		screen.start_button.pressed.emit()
 		await watch_loading(screen,"restore")
 		test.expect(game.character_id==state.a and game.player.crystals==321 and inv.items.get("timber")==17,"return button saved first character currency and inventory")
-		test.expect(gus.owned_gus.size()==1 and gus.owned_gus[0].id==state.gu and game.player.skill_slots==["","",state.gu],"gu identity, binding and empty keys survive switching without duplicates")
+		test.expect(gus.owned_gus.size()==1 and gus.owned_gus[0].id==state.gu and game.player.skill_slots[2]==state.gu and game.player.skill_slots.count("")==GuBar.WIDTH-1,"gu identity, binding and empty keys survive switching without duplicates")
 		var incomplete:=repo.load_character(state.a)
 		incomplete.erase("owned")
 		incomplete.skill_slots=[state.gu,"",state.gu]
 		test.expect(game._load_save(incomplete) and game.player.owned==["moon_blade"] and gus.get_gu_by_id(state.gu)!=null and game.get_node("/root/Hunger").gu_data.has(state.gu),"instance and hunger survive a missing legacy template list")
-		test.expect(game.player.skill_slots==[state.gu,"",""],"old duplicate bindings collapse to a single usable shortcut")
+		test.expect(game.player.skill_slots[0]==state.gu and game.player.skill_slots.count("")==GuBar.WIDTH-1,"old duplicate bindings collapse to a single usable shortcut")
 		test.expect(game.player.body.parts.hand_l.hp==state.arm_hp and game.play_time==123,"injury and play time persist")
 		test.expect(game.world.destruction.broken(state.object) and game.visited_sites.has("test_site") and game.claimed_camps.has("test_camp"),"world damage and exploration survive switching")
 		test.expect(game.commissions.states[state.order].completed==2,"commissions survive switching")
@@ -348,6 +348,7 @@ func run(main: Node) -> void:
 		test.expect(repo.entries().is_empty() and screen.start_button.disabled,"all profiles deleted yields usable empty roster")
 		await shot("empty")
 		state.c=await create("新的山行客")
+		test.expect(not repo.load_character(state.c).has("appearance"),"new profiles only use the built-in hero")
 		await test.click(screen.start_button)
 		test.expect(game.player.hp>0 and not game.player.dead and not inv.items.has("timber") and gus.owned_gus.is_empty(),"fresh life does not inherit dead characters")
 		game.player.crystals=1234
@@ -359,6 +360,10 @@ func run(main: Node) -> void:
 		return
 	if phase==4:
 		test.expect(repo.entries().size()==1 and screen.selected_id==state.c,"deleted characters do not return after scene rebuild")
+		var old_save:=repo.load_character(state.c)
+		old_save.appearance={"base":"imported","actor_asset":"a".repeat(64)+".png"}
+		write(repo.path_for(state.c),old_save)
+		screen.refresh()
 		await test.click(screen.start_button)
 		test.expect(game.character_id==state.c and game.player.crystals==1234,"last living character loads saved close state")
 		state.locked=repo.create_character("重启锁档")
@@ -378,6 +383,7 @@ func run(main: Node) -> void:
 		test.expect(CharacterSaves.session_dead.is_empty(),"new engine process has no in-memory death registry")
 		test.expect(repo.is_dead(state.locked) and repo.load_character(state.locked).is_empty(),"process restart rejects healthy snapshot with death marker")
 		test.expect(repo.load_character(state.a).is_empty() and repo.load_character(state.b).is_empty(),"deleted profiles remain absent after process restart")
+		test.expect(not repo.load_character(state.c).has("appearance"),"saving after loading a legacy character drops obsolete player art")
 		game.start_game(state.c)
 		test.expect(game.player.crystals==4321,"OS close notification saved final mutation before process restart")
 		print("CHARACTERTEST checked=%d failures=%s"%[test.checked,str(test.failures)])

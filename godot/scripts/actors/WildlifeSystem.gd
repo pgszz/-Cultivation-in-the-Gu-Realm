@@ -197,7 +197,8 @@ func begin_attack(actor: Enemy) -> void:
 		actor.cultivating=false
 		actor.calm_seconds=0
 		actor.state="attack"
-		actor.atk_cd=maxf(actor.atk_cd,actor.wildlife_animation.duration+0.55)
+		game.combat.engage()
+		actor.atk_cd=maxf(actor.atk_cd,actor.wildlife_animation.duration+(0.30 if actor.furious() else 0.55))
 
 func resolve_attack(actor: Enemy) -> void:
 	if not game.world.on_surface() or not game.world.attack_clear(actor.position,game.player.position): return
@@ -210,7 +211,7 @@ func resolve_attack(actor: Enemy) -> void:
 	for i in range(1,steps):
 		var point:Vector2=actor.position+offset*float(i)/steps
 		if game.world.collides(point.x,point.y,2): return
-	game.damage_player(actor.atk+game._rng.randf_range(0,3),actor.element,offset)
+	game.combat.receive(actor,actor.atk+game._rng.randf_range(0,3),actor.element,offset)
 
 func animate_actor(actor: Enemy, delta: float) -> void:
 	var animation:=actor.wildlife_animation
@@ -279,9 +280,9 @@ func update_ai(actor: Enemy, delta: float) -> void:
 		actor.calm_seconds=0
 		actor.dir=(game.player.position-actor.position).angle()
 		if distance>actor.radius+game.player.radius+14:
-			move_actor(actor,Vector2.from_angle(actor.dir)*speed,delta)
+			move_actor(actor,Vector2.from_angle(actor.dir)*speed*(1.25 if actor.furious() else 1.0),delta)
 		elif actor.atk_cd<=0:
-			actor.atk_cd=1.7
+			actor.atk_cd=1.15 if actor.furious() else 1.7
 			game._enemy_attack(actor)
 		return
 	if actor.cultivating:

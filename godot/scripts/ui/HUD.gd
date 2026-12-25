@@ -94,19 +94,7 @@ func _draw() -> void:
 			_text(Vector2(vp.x-158,136),"M 商家城指南",11,UIStyle.DIM)
 		else:
 			_draw_nearby(map_rect)
-		var start:=Vector2(vp.x-174,vp.y-64)
-		for i in (3 if p.aperture.is_open() else 0):
-			var rect:=Rect2(start+Vector2(i*54,0),Vector2(48,48))
-			_panel(rect)
-			var gu:GuVirtual=game.equipped_gu(i)
-			if gu!=null:
-				draw_texture_rect(GuArt.texture(gu.template_id),GuArt.fitted_rect(gu.template_id,Rect2(rect.position+Vector2(5,5),Vector2(38,38))),false)
-				if p.cast_cds[i]>0:
-					draw_rect(rect,Color(0.02,0.06,0.07,0.7))
-					_text(rect.position+Vector2(2,29),"%.1f"%p.cast_cds[i],14,UIStyle.GOLD,44,HORIZONTAL_ALIGNMENT_CENTER)
-				_text(rect.position+Vector2(23,43),"%d转"%gu.rank,10,UIStyle.INK)
-			else: _text(rect.position+Vector2(3,29),"空",12,UIStyle.DIM,42,HORIZONTAL_ALIGNMENT_CENTER)
-			_text(rect.position+Vector2(4,12),str(i+1),11,UIStyle.GOLD)
+		if p.aperture.is_open(): _draw_gu_bar(p,vp)
 		_draw_logs(vp)
 	if not minimal and not game.meditating and game.timeline.stage>=7 and game.timeline.stage<=8 and game.timeline.alive(MountainJourney.BAI):
 		var left:int=ceili(game.timeline.due(9)-game.timeline.clock)
@@ -148,7 +136,10 @@ func _draw() -> void:
 		_text(rect.position+Vector2(8,17),"气血 "+VitalBar.amount(target.hp,target.max_hp),13,VitalBar.tint(ratio),344,HORIZONTAL_ALIGNMENT_RIGHT)
 		VitalBar.draw_meter(self,Rect2(rect.position+Vector2(8,43),Vector2(344,6)),ratio,target.flash/0.12)
 	var pickup:String=game.ground_drops.hint()
-	if not minimal and hint.is_empty() and pickup.is_empty() and game.target_hint==null and not game.meditating:
+	if pickup.is_empty():
+		var bandit:WorldPerson=game.combat.nearby_bandit()
+		if bandit!=null: pickup="G  搜取%s的遗物"%bandit.npc_name
+	if not minimal and game.combat.alert_left<=0 and not game.combat.danger() and hint.is_empty() and pickup.is_empty() and game.target_hint==null and not game.meditating:
 		var controls:="E 交互   ·   F 检查   ·   Q 开窍指引"
 		if p.aperture.is_open(): controls="F 检查   ·   Q 空窍   ·   R 炼化   ·   J 打坐"
 		var span:=ThemeDB.fallback_font.get_string_size(controls,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+28
@@ -159,7 +150,11 @@ func _draw() -> void:
 		var rect:=Rect2((vp.x-width)*0.5,vp.y-166 if hint!="" or game.target_hint!=null else vp.y-104,width,32)
 		_panel(rect)
 		_text(rect.position+Vector2(8,21),pickup,14,UIStyle.JADE,width-16,HORIZONTAL_ALIGNMENT_CENTER)
-	if minimal: _text(Vector2(12,vp.y-16),"F1 显示界面",11,UIStyle.DIM)
+	if minimal:
+		var info:="F1 显示界面"
+		if p.aperture.is_open() and p.gu_bar.page_count()>1:
+			info+="     催蛊 %d / %d     Z / X 翻页    0 常用"%[p.gu_bar.page+1,p.gu_bar.page_count()]
+		_text(Vector2(12,vp.y-16),info,11,UIStyle.DIM)
 	if not game.reaction_events.is_empty():
 		var top:=maxf(164,game.npc_sight_ui.get_global_rect().end.y+6) if game.npc_sight_ui.visible else 164.0
 		_panel(Rect2(vp.x*0.5-150,top,300,10+game.reaction_events.size()*20))
@@ -168,6 +163,67 @@ func _draw() -> void:
 	var post:=_near_post()
 	if not post.is_empty(): _draw_post(post,vp)
 	_draw_waypoint()
+	if not minimal and p.combo_hits>0 and p.combo_left>0:
+		_draw_combo(p)
+	CombatHUD.draw(self,vp)
+
+func _draw_gu_bar(p: Player, vp: Vector2) -> void:
+	var bar:=p.gu_bar
+	var origin:=vp-Vector2(424,62)
+	var pages:=bar.page_count()
+	_panel(Rect2(origin-Vector2(0,29),Vector2(410,25)))
+	var title:="常用" if bar.page==0 else "备选"
+	_text(origin+Vector2(9,-12),"%s   %d / %d"%[title,bar.page+1,pages],13,UIStyle.GOLD)
+	var hint:="Z / X  翻页     0  常用     Q  选蛊" if pages>1 else "1 – 9  催动     Q  选蛊与改键"
+	_text(origin+Vector2(106,-12),hint,13,UIStyle.DIM,295,HORIZONTAL_ALIGNMENT_RIGHT)
+	for i in GuBar.WIDTH:
+		var rect:=Rect2(origin+Vector2(i*46,0),Vector2(42,48))
+		var gu:GuVirtual=game.equipped_gu(bar.page*GuBar.WIDTH+i)
+		_panel(rect)
+		var pos:=rect.position
+		if gu!=null:
+			var tid:=gu.template_id
+			draw_texture_rect(GuArt.texture(tid),GuArt.fitted_rect(tid,Rect2(pos+Vector2(4,9),Vector2(34,34))),false)
+			var active:=GuBar.active(p,gu)
+			var delay:=maxf(gu.cast_left,maxf(p.utility_gu.cooldowns.get(tid,0.0),p.body_gu.cooldowns.get(tid,0.0)))
+			var locked:=gu.rank>p.rank
+			var sk:Dictionary=GameData.GU[tid].skill
+			if sk.kind=="cricket_leap": delay=maxf(delay,p.gu_effects.leap_cd)
+			var art:=p.utility_gu.ready_art(game,tid)
+			var consumed:bool=sk.kind=="relic" or sk.get("consumed",false)
+			if locked or delay>0:
+				draw_rect(rect,Color("031318be"))
+				_text(pos+Vector2(0,30),"%d转"%gu.rank if locked else "%.1f"%delay,13,UIStyle.RED if locked else UIStyle.GOLD,42,HORIZONTAL_ALIGNMENT_CENTER)
+			if active:
+				draw_style_box(UIStyle.box(Color.TRANSPARENT,UIStyle.JADE),rect)
+				draw_circle(pos+Vector2(34,8),3,UIStyle.JADE)
+			elif art!="" and not locked and delay<=0:
+				draw_rect(rect,UIStyle.GOLD,false,2)
+				_text(pos+Vector2(25,13),"合",12,UIStyle.GOLD)
+			elif consumed:
+				_text(pos+Vector2(25,13),"耗",11,UIStyle.RED)
+			if rect.has_point(_post_cursor):
+				var note:="%s  ·  %s  ·  %d 转"%[gu.name,sk.name,gu.rank]
+				if active: note+="  ·  生效中"
+				if consumed: note+="  ·  用后消耗"
+				if art!="": note+="  ·  "+art
+				_panel(Rect2(origin-Vector2(0,62),Vector2(410,30)))
+				_text(origin+Vector2(8,-41),note,14,UIStyle.INK,394,HORIZONTAL_ALIGNMENT_CENTER)
+		_text(pos+Vector2(4,13),str(i+1),12,UIStyle.GOLD if gu!=null else UIStyle.DIM)
+
+# 跟随脚下位置，缩放镜头时文字大小保持不变。倒计时与出拳判定共用游戏时钟。
+func _draw_combo(p: Player) -> void:
+	var feet:=p.get_global_transform_with_canvas().origin
+	var origin:=(feet+Vector2(-45,18)).round()
+	var ready:=p.combo_hits==2
+	var tint:=UIStyle.GOLD if ready else UIStyle.JADE
+	_panel(Rect2(origin,Vector2(90,25)))
+	for i in 2:
+		var center:=origin+Vector2(10+i*10,10)
+		var points:=PackedVector2Array([center+Vector2.UP*4,center+Vector2.RIGHT*4,center+Vector2.DOWN*4,center+Vector2.LEFT*4])
+		draw_colored_polygon(points,tint if i<p.combo_hits else Color("536866"))
+	_text(origin+Vector2(26,15),"下拳加力" if ready else "连击中",12,tint,59,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(origin+Vector2(6,20),Vector2(78*p.combo_left/CombatBalance.COMBO_WINDOW,2)),tint)
 
 func _near_post() -> Dictionary:
 	if minimal or not game._can_act() or game.meditating or not is_visible_in_tree(): return {}

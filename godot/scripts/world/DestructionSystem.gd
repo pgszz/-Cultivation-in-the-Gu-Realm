@@ -12,6 +12,21 @@ var changed := false
 var salvaged: Dictionary = {}
 
 const REACH := 88.0
+const STRUCTURE_VERSION := 2
+# 墙面按段计耐久，避免长墙反而更薄。旧档中墙面总耐久固定为 200。
+const BUILDINGS := {
+	"house":{"hp":720,"hardness":3.0,"former":320},
+	"hall":{"hp":900,"hardness":3.5,"former":320},
+	"city":{"hp":1080,"hardness":4.0,"former":360},
+	"cave":{"hp":960,"hardness":4.0,"former":320},
+	"cave_wall":{"hp":840,"hardness":4.0,"former":200},
+	"wall":{"hp":84,"hardness":3.0,"former":200},
+	"furniture":{"hp":108,"hardness":1.5,"former":60},
+	"plank":{"hp":72,"hardness":1.5,"former":36},
+	"bonfire":{"hp":90,"hardness":1.5,"former":70},
+	"furnace":{"hp":360,"hardness":3.5,"former":240},
+	"landmark":{"hp":320,"hardness":3.0,"former":180},
+}
 const REPAIR_COSTS := {
 	"plank":{"timber":1}, "house":{"timber":12,"rubble":8}, "wall":{"timber":2,"rubble":6},
 	"furniture":{"timber":4}, "bonfire":{"timber":3}, "furnace":{"timber":2,"rubble":6},
@@ -22,6 +37,16 @@ const SALVAGE := {
 	"bonfire":{"timber":1}, "furnace":{"rubble":3}, "landmark":{"rubble":1},
 	"cave":{"rubble":4}, "mountain":{"rubble":8},
 }
+
+func register_building(id: String, kind: String, rect: Rect2, visual: Node = null, house: String = "") -> void:
+	var key:=kind
+	if id.begins_with("shang:"): key="city"
+	elif id in ["house:ancestral","house:bai","house:xiong"]: key="hall"
+	elif kind=="wall" and SettlementData.is_cave(house): key="cave_wall"
+	var values:Dictionary=BUILDINGS[key]
+	var count:=HouseStructure.section_count(rect) if key=="wall" else 1
+	register(id,kind,rect,values.hp*count,values.hardness,visual,Vector2i(-1,-1),house)
+	objects[id].former_hp=values.former
 
 func register(id: String, kind: String, rect: Rect2, hp: float, hardness: float, visual: Node = null, tile: Vector2i = Vector2i(-1,-1), house: String = "") -> void:
 	if tile.x<0 and not objects.has(id):
@@ -71,11 +96,18 @@ func state_text(id: String) -> String:
 	if float(obj.hp)<float(obj.max_hp): return "已受损"
 	return "完好"
 
-func damage_amount(id: String, damage: float, power: float = 1.0) -> float:
+func required_attack(id: String, power: float = 1.0) -> float:
+	if not objects.has(id) or power<=0: return INF
+	var hardness:float=objects[id].hardness
+	return hardness*maxf(1.0,hardness)/power
+
+func damage_amount(id: String, damage: float, power: float = 1.0, element: String = "none") -> float:
 	if not objects.has(id) or damage<=0 or power<=0: return 0.0
 	var hardness: float=objects[id].hardness
 	var amount:=damage*power/maxf(1.0,hardness)
-	return amount if amount>=hardness else 0.0
+	# 木屋起火后每半秒结算，分次灼烧不重复过冲击门槛。
+	if element=="fire" and objects[id].kind=="house": return amount
+	return amount if damage>=required_attack(id,power) else 0.0
 
 func within_reach(id: String, pos: Vector2, house: String) -> bool:
 	if world.layer>0: return false
@@ -170,7 +202,7 @@ func hit_area(center: Vector2, radius: float, damage: float, power: float, house
 		var id:String=contact.id
 		var obj:Dictionary=objects[id]
 		var nearest:Vector2=contact.pos
-		var amount := minf(float(obj.hp),damage_amount(id,damage,power))
+		var amount := minf(float(obj.hp),damage_amount(id,damage,power,element))
 		if amount<=0:
 			hits.append({"id":id,"pos":nearest,"damage":0.0,"hp":obj.hp,"destroyed":false,"kind":obj.kind,"blocked":true,"loot":{}})
 			continue
@@ -230,7 +262,7 @@ func save_sections() -> Dictionary:
 		if obj.hp>0 and obj.hp<obj.max_hp: result[id]=Array(obj.structure.hp)
 	return result
 
-func load_data(data: Dictionary, salvage_ids: Array = [], sections: Variant = {}, impacts: Variant = {}, bake:bool=true) -> void:
+func load_data(data: Dictionary, salvage_ids: Array = [], sections: Variant = {}, impacts: Variant = {}, bake:bool=true, version:int=STRUCTURE_VERSION) -> void:
 	wood_impacts.clear()
 	if impacts is Dictionary:
 		for id in impacts:
@@ -243,8 +275,15 @@ func load_data(data: Dictionary, salvage_ids: Array = [], sections: Variant = {}
 		if id is String and objects.has(id): salvaged[id]=true
 	for id in objects:
 		var obj: Dictionary=objects[id]
-		obj.hp=clampf(float(data.get(id,obj.max_hp)),0,float(obj.max_hp))
-		if obj.has("structure"): obj.structure.restore(obj.hp,sections.get(id) if sections is Dictionary else null)
+		var split:Variant=sections.get(id) if sections is Dictionary else null
+		var saved:float=float(data.get(id,obj.max_hp))
+		if version<STRUCTURE_VERSION and data.has(id) and obj.has("former_hp"):
+			var scale:float=float(obj.max_hp)/obj.former_hp
+			saved*=scale
+			if split is Array:
+				split=split.map(func(value): return value*scale if value is float or value is int else null)
+		obj.hp=clampf(saved,0,float(obj.max_hp))
+		if obj.has("structure"): obj.structure.restore(obj.hp,split)
 		var tile: Vector2i=obj.tile
 		if tile.x>=0:
 			world.map[tile.y*GameData.MAP_W+tile.x]=GameData.T_TREE if obj.kind in ["tree","bamboo"] else GameData.T_ROCK

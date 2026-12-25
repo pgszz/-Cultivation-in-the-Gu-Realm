@@ -13,13 +13,6 @@ var card_buttons := {}
 var detail: Label
 var identity: Label
 var portrait: CharacterPreview
-var appearance_button: Button
-var appearance_editor: AppearanceEditor
-var draft_appearance: Dictionary = {}
-var draft_images: Dictionary = {}
-var editing_new := false
-var edit_target := ""
-var new_appearance_button: Button
 var new_overlay: Control
 var delete_overlay: Control
 var name_input: LineEdit
@@ -136,10 +129,9 @@ func _ready() -> void:
 	actions.add_theme_constant_override("separation",10)
 	root.add_child(actions)
 	create_button=UIStyle.button("＋ 新建角色",open_create)
-	appearance_button=UIStyle.button("角色工坊",open_appearance)
 	delete_button=UIStyle.button("删除角色",open_delete)
 	delete_button.add_theme_color_override("font_color",UIStyle.RED)
-	for button in [create_button,appearance_button,delete_button]:
+	for button in [create_button,delete_button]:
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		button.custom_minimum_size.y=42
 		actions.add_child(button)
@@ -153,13 +145,6 @@ func _ready() -> void:
 	community.offset_right=458
 	community.offset_bottom=-14
 	_build_dialogs()
-	appearance_editor=AppearanceEditor.new()
-	add_child(appearance_editor)
-	appearance_editor.confirmed.connect(_confirm_appearance)
-	appearance_editor.dismissed.connect(func():
-		if editing_new: new_appearance_button.grab_focus()
-		else: appearance_button.grab_focus()
-	)
 	add_child(loading)
 	selected_id=game.character_saves.last_selection()
 	refresh()
@@ -194,15 +179,10 @@ func _build_dialogs() -> void:
 	name_input.custom_minimum_size.y=42
 	name_input.text_submitted.connect(func(_text: String): _create())
 	box.add_child(name_input)
-	new_appearance_button=UIStyle.button("角色工坊 · 衣服与导入图集",func():
-		editing_new=true
-		appearance_editor.open(draft_appearance,"",draft_images)
-	)
-	box.add_child(new_appearance_button)
 	box.add_child(UIStyle.label("凡人开局，需借希望蛊开窍。资质随机丁至甲等。\n背包与世界进度独立；死亡即永久陨落。",16,UIStyle.RED))
 	name_error=UIStyle.label("",14,UIStyle.RED)
 	name_error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	name_error.custom_minimum_size=Vector2(460,40)
+	name_error.custom_minimum_size.x=460
 	box.add_child(name_error)
 	create_confirm=UIStyle.button("创建角色",_create)
 	UIStyle.primary(create_confirm)
@@ -242,7 +222,6 @@ func _render_entries(entries:Array[Dictionary]) -> void:
 	list_title.text="选择角色  ·  %d"%entries.size() if overview.visible else "初入蛊道"
 	roster_scroll.visible=overview.visible
 	start_button.visible=overview.visible
-	appearance_button.visible=overview.visible
 	delete_button.visible=overview.visible
 	UIStyle.primary(create_button,entries.is_empty())
 	create_button.custom_minimum_size.y=52 if entries.is_empty() else 42
@@ -264,14 +243,12 @@ func _render_entries(entries:Array[Dictionary]) -> void:
 		card_buttons[entry.id]=button
 	delete_button.disabled=selected.is_empty()
 	start_button.disabled=selected.is_empty() or selected.get("status","")!="alive"
-	appearance_button.disabled=start_button.disabled
 	identity.text=str(selected.get("name","尚无角色"))
 	identity.tooltip_text=identity.text
 	if not selected.is_empty():
 		note.text="每个角色独立存档。角色陨落后无法复活。" if selected.status=="alive" else "该角色无法进入游戏。可选择其他角色或新建角色。"
 		_reveal_selection.call_deferred()
 	portrait.modulate=Color("777b79") if selected.get("status","")=="dead" else Color.WHITE
-	portrait.show_appearance(game.character_saves.appearance_for(selected_id),game.character_saves.art_directory(selected_id))
 	if selected.is_empty(): detail.text="新建凡人角色，从古月山寨出发。\n借希望蛊开窍后，方可温养空窍、炼化用蛊。"
 	elif selected.status=="dead": detail.text="此人已陨落。\n"+selected.death_reason+"\n可保留这段记录，也可删除此角色。"
 	elif selected.status!="alive": detail.text="此存档无法继续读取。\n可删除后重新创建角色。"
@@ -294,29 +271,25 @@ func select_character(id: String) -> void:
 
 func open_create() -> void:
 	if loading.visible: return
-	draft_appearance=CharacterAppearance.DEFAULTS.duplicate(true)
-	draft_images.clear()
 	name_input.text=""
-	name_error.text=""
+	name_error.hide()
 	new_overlay.show()
 	name_input.grab_focus()
 
 func _create() -> void:
-	if loading.visible or not new_overlay.visible or appearance_editor.visible: return
+	if loading.visible or not new_overlay.visible: return
 	var repo:=CharacterSaves.new(game.character_saves.directory)
 	var title:=name_input.text
-	loading.begin("新建角色","正在保存角色与外观")
-	var pictures:Dictionary={}
-	for key in draft_images: pictures[key]=draft_images[key].duplicate()
-	var id:String=await loading.perform(repo.create_character.bind(title,draft_appearance.duplicate(true),pictures))
+	loading.begin("新建角色","正在保存角色")
+	var id:String=await loading.perform(repo.create_character.bind(title))
 	game.character_saves.last_error=repo.last_error
 	if id.is_empty():
 		name_error.text=repo.last_error
+		name_error.show()
 		await loading.finish()
 		name_input.grab_focus()
 		return
 	new_overlay.hide()
-	draft_images.clear()
 	selected_id=id
 	_render_entries(await loading.perform(repo.entries))
 	note.text="角色已创建。点击「开始游戏」踏上修行之路。\n角色陨落后无法复活。"
@@ -325,7 +298,7 @@ func _create() -> void:
 
 func _enter() -> void:
 	if loading.visible or game.started or start_button.disabled or selected_id.is_empty(): return
-	if new_overlay.visible or delete_overlay.visible or appearance_editor.visible: return
+	if new_overlay.visible or delete_overlay.visible: return
 	var id:=selected_id
 	var repo:=CharacterSaves.new(game.character_saves.directory)
 	loading.begin("进入青茅山","正在读取「%s」的存档"%identity.text)
@@ -340,29 +313,6 @@ func _enter() -> void:
 		return
 	await game.enter_character(id,data)
 
-func open_appearance() -> void:
-	if loading.visible or appearance_button.disabled: return
-	editing_new=false
-	edit_target=selected_id
-	appearance_editor.open(game.character_saves.appearance_for(edit_target),game.character_saves.art_directory(edit_target))
-
-func _confirm_appearance(value: Dictionary, images: Dictionary) -> void:
-	if editing_new:
-		draft_appearance=value.duplicate(true)
-		draft_images=images.duplicate()
-		appearance_editor.hide()
-		name_error.text="角色设计已选定，将随新角色一起保存。"
-		create_confirm.grab_focus()
-		return
-	if not game.character_saves.update_appearance(edit_target,value,images):
-		appearance_editor.message.text=game.character_saves.last_error
-		return
-	appearance_editor.hide()
-	appearance_editor.images.clear()
-	refresh()
-	note.text="外观已保存。人物、衣服及动作将在本角色中使用。"
-	appearance_button.grab_focus()
-
 func open_delete() -> void:
 	if loading.visible or selected_id.is_empty(): return
 	delete_target=selected_id
@@ -373,7 +323,7 @@ func open_delete() -> void:
 func _delete() -> void:
 	if loading.visible or not delete_overlay.visible or delete_target.is_empty() or delete_target!=selected_id: return
 	var repo:=CharacterSaves.new(game.character_saves.directory)
-	loading.begin("删除角色","正在清理「%s」的存档与外观"%identity.text)
+	loading.begin("删除角色","正在删除「%s」的存档"%identity.text)
 	var removed:bool=await loading.perform(repo.delete_character.bind(delete_target))
 	game.character_saves.last_error=repo.last_error
 	if not removed:
@@ -395,7 +345,7 @@ func _input(event: InputEvent) -> void:
 	if loading.visible:
 		get_viewport().set_input_as_handled()
 		return
-	if not is_visible_in_tree() or game.settings_ui.visible or appearance_editor.visible: return
+	if not is_visible_in_tree() or game.settings_ui.visible: return
 	if not event is InputEventKey or not event.pressed or event.echo: return
 	if event.keycode==KEY_ESCAPE:
 		if new_overlay.visible:
