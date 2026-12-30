@@ -20,7 +20,35 @@ const SOUTH_HABITATS := [
 	{"id":"baigu_bear","name":"白骨山南麓熊洞","species":"bear","tile":Vector2i(182,466),"radius":170.0,"capacity":2,"cooldown":480.0},
 	{"id":"sancha_wolf","name":"三叉山北麓青狼巢","species":"green_wolf","tile":Vector2i(334,378),"radius":170.0,"capacity":2,"cooldown":720.0},
 ]
-static var HABITATS:Array = [
+# 按实测林隙选址。新栖息地不参加旧南疆开路，接近时在镜头、视野外尝试补位。
+const REGIONAL_HABITATS := [
+	{"id":"tong_hare","name":"童家寨外笋窝","species":"rabbit","tile":Vector2i(428,112),"radius":148.0,"capacity":3,"cooldown":180.0,"region":"south"},
+	{"id":"tong_fox","name":"童家寨外赤狐坡","species":"fox","tile":Vector2i(433,112),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"south"},
+	{"id":"howl_deer","name":"啸月山西鹿坪","species":"deer","tile":Vector2i(488,4),"radius":170.0,"capacity":3,"cooldown":300.0,"region":"south"},
+	{"id":"howl_wolf","name":"啸月山下风口","species":"wolf","tile":Vector2i(493,4),"radius":170.0,"capacity":2,"cooldown":360.0,"region":"south"},
+	{"id":"purple_iron","name":"紫幽山铁背谷","species":"iron_bear","tile":Vector2i(538,377),"radius":170.0,"capacity":2,"cooldown":900.0,"region":"south"},
+	{"id":"steppe_deer","name":"葛家东草场","species":"deer","tile":Vector2i(-190,-1095),"radius":170.0,"capacity":3,"cooldown":300.0,"region":"north"},
+	{"id":"steppe_wolf","name":"葛家背风狼坡","species":"wolf","tile":Vector2i(-190,-1090),"radius":170.0,"capacity":2,"cooldown":360.0,"region":"north"},
+	{"id":"reed_fowl","name":"月牙湖芦雉滩","species":"pheasant","tile":Vector2i(-38,-1157),"radius":148.0,"capacity":3,"cooldown":240.0,"region":"north"},
+	{"id":"snow_den","name":"天川雪松青狼巢","species":"green_wolf","tile":Vector2i(546,-1217),"radius":170.0,"capacity":2,"cooldown":720.0,"region":"north"},
+	{"id":"bone_fox","name":"骨葬场北狐丘","species":"fox","tile":Vector2i(258,-1209),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"north"},
+	{"id":"terrace_hare","name":"五德山药圃外缘","species":"rabbit","tile":Vector2i(473,-478),"radius":148.0,"capacity":3,"cooldown":180.0,"region":"central"},
+	{"id":"terrace_fox","name":"五德山矮松丘","species":"fox","tile":Vector2i(478,-478),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"central"},
+	{"id":"moon_deer","name":"月华丘银草甸","species":"deer","tile":Vector2i(175,-449),"radius":170.0,"capacity":3,"cooldown":300.0,"region":"central"},
+	{"id":"pine_iron","name":"松涛隘铁背洞","species":"iron_bear","tile":Vector2i(-165,-865),"radius":170.0,"capacity":2,"cooldown":900.0,"region":"central"},
+	{"id":"silk_boar","name":"鸳鸯城桑林","species":"boar","tile":Vector2i(-37,-489),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"central"},
+	{"id":"red_hare","name":"赤河滩沙草窝","species":"rabbit","tile":Vector2i(-612,69),"radius":148.0,"capacity":3,"cooldown":180.0,"region":"west"},
+	{"id":"red_fox","name":"赤河滩赤狐穴","species":"fox","tile":Vector2i(-607,69),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"west"},
+	{"id":"oasis_fowl","name":"巨灵绿洲芦丛","species":"pheasant","tile":Vector2i(-803,290),"radius":148.0,"capacity":3,"cooldown":240.0,"region":"west"},
+	{"id":"dune_wolf","name":"沙狼城南青狼窟","species":"green_wolf","tile":Vector2i(-639,-263),"radius":170.0,"capacity":2,"cooldown":720.0,"region":"west"},
+	{"id":"well_wolf","name":"韩家村东狼丘","species":"wolf","tile":Vector2i(-694,-577),"radius":170.0,"capacity":2,"cooldown":360.0,"region":"west"},
+	{"id":"reef_fowl","name":"渔村小岛雉林","species":"pheasant","tile":Vector2i(1258,277),"radius":148.0,"capacity":3,"cooldown":240.0,"region":"east"},
+	{"id":"reef_fox","name":"渔村小岛珊瑚坡","species":"fox","tile":Vector2i(1263,277),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"east"},
+	{"id":"tide_hare","name":"听潮港盐草窝","species":"rabbit","tile":Vector2i(820,-1176),"radius":148.0,"capacity":3,"cooldown":180.0,"region":"east"},
+	{"id":"drift_boar","name":"浮杉屿野猪林","species":"boar","tile":Vector2i(952,-102),"radius":148.0,"capacity":2,"cooldown":300.0,"region":"east"},
+	{"id":"forest_iron","name":"万森海岛铁背巢","species":"iron_bear","tile":Vector2i(1239,-343),"radius":170.0,"capacity":2,"cooldown":900.0,"region":"east"},
+]
+static var ORIGINAL_HABITATS:Array = [
 	{"id":"bamboo_hare","name":"山林兔窝","species":"rabbit","tile":Vector2i(41,24),"radius":180.0,"capacity":4,"cooldown":180.0},
 	{"id":"east_deer","name":"东麓鹿坪","species":"deer","tile":Vector2i(90,31),"radius":210.0,"capacity":3,"cooldown":300.0},
 	{"id":"ridge_wolf","name":"高岭狼穴","species":"wolf","tile":Vector2i(123,24),"radius":180.0,"capacity":3,"cooldown":360.0},
@@ -35,17 +63,22 @@ static var HABITATS:Array = [
 	{"id":"east_fox","name":"东岭狐穴","species":"fox","tile":Vector2i(172,73),"radius":180.0,"capacity":2,"cooldown":300.0},
 	{"id":"deep_iron","name":"荒山铁背巢","species":"iron_bear","tile":Vector2i(205,155),"radius":210.0,"capacity":2,"cooldown":900.0},
 ]+SOUTH_HABITATS
+static var HABITATS:Array=ORIGINAL_HABITATS+REGIONAL_HABITATS
+static var _habitat_index:Dictionary={}
 const CULTIVATION_THRESHOLDS := [180.0,480.0,900.0]
 const CULTIVATION_NAMES := ["初醒","凝息","强健","精壮"]
 const SAFE_DISTANCE := 640.0
 
 var game: Node
 var tracks: WildlifeTracks
+var footprints:WildFootprints
 var slots := {}
 var actors := {}
 var fading_actors: Array[Enemy] = []
 var initialized := false
 var scan_time := 0.0
+var sense_left:=0.0
+var retired:Array[Enemy]=[]
 var rng := RandomNumberGenerator.new()
 
 static func species_data(id: String) -> Dictionary:
@@ -60,18 +93,39 @@ static func center(habitat: Dictionary) -> Vector2:
 	return Vector2(habitat.tile)*GameData.TILE+Vector2(16,16)
 
 static func habitat_for(id: String) -> Dictionary:
-	for habitat in HABITATS:
-		if habitat.id==id: return habitat
-	return {}
+	if _habitat_index.is_empty():
+		for habitat in HABITATS: _habitat_index[habitat.id]=habitat
+	return _habitat_index.get(id,{})
+
+const SAFE_SPAN:=256.0
+var _safe_sites:Dictionary={}
+
+func _index_safe_site(point:Vector2,radius:float) -> void:
+	var low:=Vector2i(((point-Vector2.ONE*radius)/SAFE_SPAN).floor())
+	var high:=Vector2i(((point+Vector2.ONE*radius)/SAFE_SPAN).floor())
+	for y in range(low.y,high.y+1):
+		for x in range(low.x,high.x+1):
+			var key:=Vector2i(x,y)
+			if not _safe_sites.has(key): _safe_sites[key]=[]
+			_safe_sites[key].append(Vector3(point.x,point.y,radius))
 
 func setup(main: Node) -> void:
 	game=main
+	_safe_sites.clear()
+	for house in World.HOUSE_DATA: _index_safe_site(house.pos,180.0)
+	for site in World.EXPLORATION_SITES:
+		if site.kind=="camp": _index_safe_site(TerrainLayers.center(site.pos),200.0)
 	rng.randomize()
 	tracks=WildlifeTracks.new()
 	tracks.setup(main)
+	footprints=WildFootprints.new()
+	footprints.setup(main)
 
 func clear() -> void:
 	tracks.clear()
+	footprints.clear()
+	finish_predation()
+	sense_left=0.0
 	for actor in fading_actors:
 		if is_instance_valid(actor): actor.queue_free()
 	fading_actors.clear()
@@ -98,24 +152,22 @@ func initialize() -> void:
 func is_safe_area(pos: Vector2) -> bool:
 	if game.world.surface_zone_at(pos) in ["village","bai","xiong"]: return true
 	if pos.distance_to(GameData.BONFIRE)<320: return true
-	for house in World.HOUSE_DATA:
-		if pos.distance_to(house.pos)<180: return true
-	for site in World.EXPLORATION_SITES:
-		if site.kind=="camp" and pos.distance_to(Vector2(site.pos)*32+Vector2(16,16))<200: return true
+	for site:Vector3 in _safe_sites.get(Vector2i((pos/SAFE_SPAN).floor()),[]):
+		if pos.distance_to(Vector2(site.x,site.y))<site.z: return true
 	return false
 
 func spawn_allowed(pos: Vector2, habitat: Dictionary) -> bool:
 	if not game.world.on_surface(): return false
 	if pos.distance_to(center(habitat))>float(habitat.radius): return false
 	var radius:float=SPECIES[habitat.species].radius
-	var avoid_roads:=habitat in SOUTH_HABITATS
+	var avoid_roads:=habitat.has("region") or habitat in SOUTH_HABITATS
 	# Check every covered tile: corner-only sampling can skip a narrow obstacle.
 	if game.world.collides(pos.x,pos.y,radius+3): return false
 	for y in range(floori((pos.y-radius-3)/32),floori((pos.y+radius+3)/32)+1):
 		for x in range(floori((pos.x-radius-3)/32),floori((pos.x+radius+3)/32)+1):
 			if game.world.is_solid_tile(game.world.tile_at(x,y)): return false
 			# 进巢小径也属于道路，体型边缘不能压到路面。
-			if avoid_roads and game.world.road_tiles.has(y*GameData.MAP_W+x): return false
+			if avoid_roads and game.world.road_tiles.has(GameData.surface_index(x,y)): return false
 	if is_safe_area(pos): return false
 	if pos.distance_to(game.player.position)<maxf(SAFE_DISTANCE,game.fog.radius_world()+128): return false
 	# Check the whole window as well as fog; zooming out must never expose a spawn.
@@ -129,7 +181,7 @@ func spawn_allowed(pos: Vector2, habitat: Dictionary) -> bool:
 func try_spawns() -> void:
 	if not initialized or not game.world.on_surface(): return
 	for habitat in HABITATS:
-		if habitat in SOUTH_HABITATS and game.player.position.distance_to(center(habitat))>SOUTH_SPAWN_RANGE: continue
+		if (habitat.has("region") or habitat in SOUTH_HABITATS) and game.player.position.distance_to(center(habitat))>SOUTH_SPAWN_RANGE: continue
 		for index in int(habitat.capacity):
 			var key:String=habitat.id+":"+str(index)
 			if actors.has(key) or float(slots[key].cooldown)>0: continue
@@ -139,7 +191,8 @@ func try_spawns() -> void:
 				var age:=0.0
 				if bool(slots[key].initial):
 					var phases:Array=[0.35,1.0] if WildlifeData.MONSTERS.has(habitat.species) else [0.2,0.65,1.0]
-					age=float(SPECIES[habitat.species].mature)*float(phases[index%phases.size()])
+					if habitat.has("region") and index==int(habitat.capacity)-1: age=float(SPECIES[habitat.species].mature)
+					else: age=float(SPECIES[habitat.species].mature)*float(phases[index%phases.size()])
 				create_actor(key,habitat,pos,age)
 				slots[key].initial=false
 				break
@@ -148,6 +201,8 @@ func create_actor(key: String, habitat: Dictionary, pos: Vector2, age: float) ->
 	var actor:Enemy=game._make_host(habitat.species,pos)
 	actor.wildlife_slot=key
 	actor.habitat_id=habitat.id
+	actor.instincts=WildInstinct.new()
+	actor.instincts.setup(habitat,actor)
 	actor.age_seconds=age
 	actor.player_pos=game.player.position
 	actor.refresh_growth()
@@ -158,6 +213,12 @@ func create_actor(key: String, habitat: Dictionary, pos: Vector2, age: float) ->
 
 func tick(delta: float) -> void:
 	if not initialized or not game.running or game.paused or game.player.dead or not game.world.on_surface(): return
+	finish_predation()
+	footprints.advance(self,delta)
+	sense_left-=delta
+	if sense_left<=0:
+		sense_left=WildInstinct.SCAN
+		WildInstinct.sense(self)
 	for i in range(fading_actors.size()-1,-1,-1):
 		var corpse:=fading_actors[i]
 		if not is_instance_valid(corpse):
@@ -183,6 +244,24 @@ func died(actor: Enemy) -> void:
 	slots[key].generation=int(slots[key].generation)+1
 	slots[key].initial=false
 
+func natural_death(victim:Enemy,predator:Enemy) -> void:
+	if victim.dead or victim.wildlife_slot=="" or not actors.has(victim.wildlife_slot): return
+	victim.dead=true
+	died(victim)
+	if game.target_hint==victim: game.target_hint=null
+	if game.player.capture_target==victim: game.player.capture_target=null
+	if victim.visible and game.fog.can_see(victim.position) and game.fog.can_see(predator.position):
+		game.add_log("%s扑倒了%s，正伏在草里进食。"%[predator.display_name,victim.display_name],UIStyle.DIM)
+	# Main 正逆序推进同一数组中的其他生灵，不在命中帧移除另一个元素。
+	retired.append(victim)
+
+func finish_predation() -> void:
+	for victim in retired:
+		if not is_instance_valid(victim): continue
+		game.enemies.erase(victim)
+		retire(victim)
+	retired.clear()
+
 func retire(actor: Enemy) -> void:
 	if actor.wildlife_animation==null:
 		actor.queue_free()
@@ -194,6 +273,7 @@ func retire(actor: Enemy) -> void:
 func begin_attack(actor: Enemy) -> void:
 	if actor.dead or actor.wildlife_animation==null or game.player.dead: return
 	if actor.wildlife_animation.play_attack(game.player.position-actor.position):
+		if actor.instincts!=null: actor.instincts.striking=""
 		actor.cultivating=false
 		actor.calm_seconds=0
 		actor.state="attack"
@@ -218,8 +298,12 @@ func animate_actor(actor: Enemy, delta: float) -> void:
 	var old_position:=actor.position
 	actor._t+=delta
 	if actor.stun>0 and animation.action=="attack": animation.play_hurt(-animation.attack_direction)
-	if animation.advance(delta): resolve_attack(actor)
+	if animation.advance(delta):
+		if actor.instincts!=null and actor.instincts.striking!="": actor.instincts.strike(self,actor)
+		else: resolve_attack(actor)
+	if actor.instincts!=null and animation.action!="attack": actor.instincts.striking=""
 	if not animation.locked() and actor.stun<=0: update_ai(actor,delta)
+	animation.behaviour=actor.state
 	animation.locomotion(delta,actor.position-old_position,actor.radius,actor.spd,actor.dir,actor.cultivating)
 	# Action clocks, AI and hit resolution keep running outside sight. Only
 	# uploading the visual pose is unnecessary while the creature is hidden.
@@ -228,6 +312,7 @@ func animate_actor(actor: Enemy, delta: float) -> void:
 func tick_life(actor: Enemy, delta: float) -> void:
 	if actor.dead or not SPECIES.has(actor.kind): return
 	actor.age_seconds+=delta
+	if actor.instincts!=null: actor.instincts.elapse(delta)
 	var recently_hurt:=actor.threat_time>0
 	actor.threat_time=maxf(0,actor.threat_time-delta)
 	var habitat:=habitat_for(actor.habitat_id)
@@ -254,6 +339,10 @@ func move_actor(actor: Enemy, velocity: Vector2, delta: float) -> void:
 
 func update_ai(actor: Enemy, delta: float) -> void:
 	var habitat:=habitat_for(actor.habitat_id)
+	# 临时生成的生灵在落点附近活动，不向常驻栖息地登记或占用补位。
+	if habitat.is_empty():
+		habitat=actor.get_meta("temporary_habitat",{})
+		if habitat.is_empty(): return
 	var home:Vector2=center(habitat)
 	var distance:=actor.position.distance_to(game.player.position)
 	var temper:String=SPECIES[actor.kind].temper
@@ -271,8 +360,8 @@ func update_ai(actor: Enemy, delta: float) -> void:
 		actor.dir=away.angle()
 		move_actor(actor,away*speed*1.1,delta)
 		return
-	var pursuing:bool=not fleeing and not game.player.dead and not is_safe_area(game.player.position)
-	pursuing=pursuing and (actor.threat_time>0 or distance<(230 if temper=="aggressive" else 125)*notice)
+	var pursuing:bool=not fleeing and not game.player.dead and (actor.threat_time>0 or distance<(230 if temper=="aggressive" else 125)*notice)
+	pursuing=pursuing and not is_safe_area(game.player.position)
 	pursuing=pursuing and game.player.position.distance_to(home)<float(habitat.radius)+260
 	if pursuing:
 		actor.state="chase"
@@ -289,6 +378,7 @@ func update_ai(actor: Enemy, delta: float) -> void:
 		actor.state="cultivate"
 		actor.moving=false
 		return
+	if actor.instincts!=null and actor.instincts.behaviour(self,actor,delta,speed,habitat.radius): return
 	if actor.position.distance_to(home)>float(habitat.radius)*0.7:
 		actor.state="return"
 		actor.dir=(home-actor.position).angle()
@@ -309,6 +399,7 @@ func save_data() -> Dictionary:
 		if actors.has(key) and is_instance_valid(actors[key]) and not actors[key].dead:
 			var actor:Enemy=actors[key]
 			row["actor"]={"position":[actor.position.x,actor.position.y],"age":actor.age_seconds,"cultivation":actor.cultivation_seconds,"hp":actor.hp,"status":actor.status.duplicate(),"threat":actor.threat_time,"dir":actor.dir}
+			if actor.instincts!=null: row.actor.instinct=actor.instincts.save_data()
 		result.slots[key]=row
 	return result
 
@@ -336,5 +427,6 @@ func load_data(raw: Variant) -> void:
 			actor.hp=clampf(float(record.get("hp",actor.max_hp)),0.01,actor.max_hp)
 			actor.threat_time=clampf(float(record.get("threat",0)),0,15)
 			actor.dir=float(record.get("dir",0))
+			actor.instincts.restore(record.get("instinct"))
 			if record.get("status") is Dictionary:
 				for status in actor.status: actor.status[status]=clampf(float(record.status.get(status,0)),0,60)

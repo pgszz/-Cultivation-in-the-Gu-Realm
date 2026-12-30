@@ -19,12 +19,12 @@ func run(test: CanonTests) -> void:
 	game.save_game()
 	var baseline:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH))
 	var inv:Inventory=game.get_node("/root/Inv")
-	test.expect(World.HOUSE_DATA.size()==25,"three villages and caves provide 25 usable interiors")
+	test.expect(World.HOUSE_DATA.size()==130 and World.HOUSE_DATA.filter(func(h): return not h.get("travel",false)).size()==25,"three villages and caves provide 25 usable interiors")
 	for district in SettlementData.DISTRICTS:
 		var count:=0
 		for house in World.HOUSE_DATA:
 			if house.get("clan","")==district.id: count+=1
-		test.expect(count==9,"district has nine distinct buildings: "+district.id)
+		test.expect(count==12,"district has twelve distinct buildings: "+district.id)
 	for house in SettlementData.HALLS+SettlementData.HOUSES:
 		game.player.position=house.pos+Vector2(0,50)
 		test.expect(not game.world.collides(game.player.position.x,game.player.position.y,12) and game.world.zone_at(game.player.position)==house.clan and game.wildlife.is_safe_area(game.player.position),"district doorway is walkable and safe: "+house.id)
@@ -33,6 +33,12 @@ func run(test: CanonTests) -> void:
 		game.player.position=HouseInterior.ORIGIN+(Vector2(0,-65) if house.service=="spring" else Vector2(180,-40))
 		await test.key(KEY_E)
 		test.expect(game.village_ui.visible and game.village_ui.mode==house.id and game.village_ui.title.text==house.name,"E opens the correct local service or information: "+house.id)
+		var facade:=PaintedArt.prop(String(house.get("kind","house")),"house:"+house.id)
+		var expected_atlas:=RegionArt.BAI_HOUSES if house.clan=="bai" else RegionArt.XIONG_HOUSES
+		test.expect(facade.atlas==expected_atlas and game.village_ui.banner.icon==facade,"clan door and service use the same facade "+house.id)
+		if house.service=="hall":
+			for other:String in game.village_ui.direction_buttons:
+				test.expect(game.village_ui.direction_buttons[other].icon==PaintedArt.prop("house","house:"+other),"clan directory icon "+other)
 		var stock:=SettlementData.stock(house.id)
 		for item in stock:
 			var amount:=inv.get_item_count(item)
@@ -99,7 +105,7 @@ func run(test: CanonTests) -> void:
 		await test.key(KEY_E)
 		test.expect(game.village_ui.visible and game.village_ui.mode=="conversation","street E offers dialogue topics: "+data.id)
 		await _click(test,game.village_ui.actions.get_node("Talk_service"))
-		test.expect(game.village_ui.visible and game.village_ui.direction_buttons.size()==9,"street resident gives a nine-building directory: "+data.id)
+		test.expect(game.village_ui.visible and game.village_ui.direction_buttons.size()==12,"street resident gives a twelve-building directory: "+data.id)
 		var destination:=SettlementData.building(data.clan+"_spring")
 		if data.id==SettlementData.PEOPLE[0].id:
 			var profile:String=game.character_id

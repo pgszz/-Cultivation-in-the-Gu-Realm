@@ -53,7 +53,7 @@ func check_hp_display() -> void:
 	await test.key(KEY_B)
 	test.expect(body.hp_label.text=="<1 / 120" and body.hp_label.text==hud.meter_labels.hp.text and is_equal_approx(body.hp_bar.ratio,0.25/120.0),"positive fractional HP and a non-default maximum agree")
 	await test.key(KEY_C)
-	test.expect(game.character_ui.overview.text.contains("气血 "+body.hp_label.text),"character overview shares the body and HUD health value")
+	test.expect(game.character_ui.bars.hp[1].text=="气血 "+body.hp_label.text,"character overview shares the body and HUD health value")
 	await test.key(KEY_ESCAPE)
 
 func run(main: Node) -> void:
@@ -65,7 +65,7 @@ func run(main: Node) -> void:
 	var hud:PlayerHUD=game.hud.player_panel
 	await settle()
 	test.expect(hud.is_visible_in_tree() and game.get_viewport_rect().encloses(hud.get_global_rect()),"portrait HUD fits viewport")
-	test.expect(hud.portrait.is_visible_in_tree() and hud.portrait.figure.animation.facing_row()==0,"HUD portrait shows the hero facing forward")
+	test.expect(hud.portrait.is_visible_in_tree() and hud.portrait.texture==PortraitArt.hero(p.likeness) and hud.portrait.close_up,"HUD portrait matches the active hero")
 	for compact in [false,true]:
 		game.hud.minimal=compact
 		hud.refresh()

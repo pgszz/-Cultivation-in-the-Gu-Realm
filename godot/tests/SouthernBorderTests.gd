@@ -4,6 +4,8 @@ extends RefCounted
 func run(test: CanonTests) -> void:
 	var game:Node=test.game
 	var before:=test.checked
+	_verify_terrain(test)
+	if "--southterraintest" in OS.get_cmdline_user_args(): await _full_chart(test)
 	var ids:Dictionary={}
 	for row in SouthernBorderData.SITES:
 		test.expect(not ids.has(row.id) and Rect2(Vector2.ZERO,SouthernBorderData.EXTENT).has_point(row.pos),"south map unique in-bounds site "+row.id)
@@ -51,7 +53,7 @@ func run(test: CanonTests) -> void:
 	await test.click(ui.route_toggle)
 	await screenshot(test,"overview")
 	await test.pointer(atlas.global_position+atlas.to_map(SouthernBorderData.site("shangliang").pos),MOUSE_BUTTON_LEFT)
-	test.expect(ui.selected_key=="shangliang" and ui.detail.text.contains("商家城") and not ui.local_button.visible,"real point click shows distant city detail without a travel action")
+	test.expect(ui.selected_key=="shangliang" and ui.detail.text.contains("商家城") and ui.local_button.visible,"real point click shows city detail and its walking marker")
 	var anchor:=atlas.size*0.5
 	var coordinate:=atlas.from_map(anchor)
 	var camera_zoom:float=game.zoom_level
@@ -99,6 +101,12 @@ func run(test: CanonTests) -> void:
 	var world_atlas:WorldAtlas=game.minimap_ui.world_atlas
 	await test.pointer(world_atlas.global_position+world_atlas.regions.south.get_center(),MOUSE_BUTTON_LEFT)
 	test.expect(game.minimap_ui.mode=="south","five-region map south click enters detailed southern atlas")
+	var fog_size:int=game.fog.explored_on(0).size()
+	ui.select_entry("shangliang")
+	await test.click(ui.local_button)
+	test.expect(game.minimap_ui.mode=="local" and game.waypoint==TerrainLayers.center(SouthTerrain.destination("shangliang")),"gazetteer marks the city gate on the walkable map")
+	test.expect(game.player.position==position and game.fog.explored_on(0).size()==fog_size,"marking a destination never moves the player or reveals terrain")
+	game.clear_waypoint()
 	ui.search.text=""
 	ui.filter.select(0)
 	ui.refresh_rows()
@@ -114,3 +122,93 @@ func screenshot(test: CanonTests, name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var path:="res://shot_south_"+name+".png"
 	test.expect(test.game.get_viewport().get_texture().get_image().save_png(path)==OK,"south atlas screenshot "+name)
+
+func _verify_terrain(test:CanonTests) -> void:
+	var world:World=test.game.world
+	var water:=world.south_terrain.rivers
+	var starts:={}
+	var safe:=true
+	for seed_value in 256:
+		var spot:=world.random_spawn_position(seed_value)
+		var tile:=TerrainLayers.cell_at(spot)
+		starts[tile]=true
+		if not GameData.SOUTH_RECT.has_point(tile) or world.collides(spot.x,spot.y,12) or world.blocks.walk_height(tile)!=0 or world.bridge_tiles.has(GameData.surface_index(tile.x,tile.y)):
+			safe=false
+	test.expect(safe and starts.size()>25,"varied dry southern spawn points for 256 character seeds")
+	print("SOUTH STARTS distinct=",starts.size())
+	var fog:FogOfWar=test.game.fog
+	var saved:=fog.explored_on(0).keys()
+	var western:=SouthTerrain.destination("wanshe")
+	var west_pos:=TerrainLayers.center(western)
+	var north_pos:=TerrainLayers.center(SouthTerrain.destination("renyan"))
+	fog.load_data([])
+	fog.reveal(west_pos,1)
+	fog.reveal(north_pos,1)
+	fog.load_data(fog.explored_on(0).keys())
+	test.expect(fog.discovered_on(west_pos,0) and fog.discovered_on(north_pos,0) and fog.explored_on(0).size()==2,"negative surface coordinates round-trip through the fog mask")
+	var local:=western-GameData.SOUTH_RECT.position
+	fog.load_data([local.y*GameData.SOUTH_RECT.size.x+local.x],GameData.SOUTH_RECT.size.x,9)
+	test.expect(fog.discovered_on(west_pos,0) and not fog.discovered_on(north_pos,0),"southern v9 fog keeps its own origin when other regions are added")
+	fog.load_data(saved)
+	var cross:=0
+	var wrong:=false
+	for i in water.size():
+		var m:=water[i]
+		if m==0: continue
+		if m&SouthTerrain.BLUE and m&SouthTerrain.YELLOW: wrong=true
+		if m==3 or m==5: cross|=m
+		if world.map[i]!=GameData.T_WATER and not world.bridge_tiles.has(i): wrong=true
+	test.expect(not wrong and cross==7,"real river beds include both red crossings with no blue-yellow meeting or dry interruptions")
+	for i in 3:
+		var river:Dictionary=SouthernBorderData.RIVERS[i]
+		var mask:=1<<i
+		var first:=Vector2i(river.points[1])+GameData.SOUTH_RECT.position
+		var start:=GameData.surface_index(first.x,first.y)
+		var queue:Array[int]=[start]
+		var seen:Dictionary={start:true}
+		var head:=0
+		while head<queue.size():
+			var point:=queue[head]
+			head+=1
+			for step in [-1,1,-GameData.MAP_W,GameData.MAP_W]:
+				var next:int=point+step
+				if not seen.has(next) and water[next]&mask:
+					seen[next]=true
+					queue.append(next)
+		var end:=Vector2i(river.points[-2])+GameData.SOUTH_RECT.position
+		test.expect(seen.has(GameData.surface_index(end.x,end.y)),"connected river bed including bridges "+river.id)
+		if mask==SouthTerrain.YELLOW:
+			for cell in [Vector2i(-309,395),Vector2i(-192,384),Vector2i(-134,202),Vector2i(-65,9),Vector2i(248,481),Vector2i(351,493)]:
+				test.expect(seen.has(GameData.surface_index(cell.x,cell.y)),"yellow river reaches "+str(cell))
+	var center:=GameData.SOUTH_RECT.get_center()
+	var yi:=SouthTerrain.destination("yitian")
+	var wu:=SouthTerrain.destination("wuyi")
+	test.expect(yi.x<center.x and yi.distance_to(center)<85 and wu.x<-180 and wu.y>450,"central-west Yi Tian and southwestern Wu Yi")
+	var san:=SouthTerrain.destination("sancha")
+	test.expect(SouthTerrain.destination("lengzhan").x<san.x and san.x<SouthTerrain.destination("feilai").x,"San Cha is between the two peaks")
+	var plant:=SouthTerrain.destination("shihuang")
+	test.expect(plant.x>112 and plant.y< -49 and water[GameData.surface_index(22,50)]==SouthTerrain.BRANCH,"northeast bank and Qing Mao tributary")
+	for row in SouthernBorderData.SITES:
+		var cell:=SouthTerrain.destination(row.id)
+		var pos:=TerrainLayers.center(cell)
+		test.expect(not world.collides(pos.x,pos.y,12) and not world.water_at(pos),"walkable atlas landing "+row.id)
+
+func _full_chart(test:CanonTests) -> void:
+	var vp:=SubViewport.new()
+	vp.size=Vector2i(1402,1210)
+	vp.disable_3d=true
+	vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	test.game.add_child(vp)
+	var chart:=SouthernBorderMap.new()
+	chart.game=test.game
+	chart.size=Vector2(vp.size)
+	chart.show_clans=false
+	chart.show_routes=false
+	chart.selected_site=""
+	vp.add_child(chart)
+	await test.game.get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var shot:=vp.get_texture().get_image()
+	test.expect(shot.get_pixel(100,100).g>0.15 and shot.save_png("res://shot_south_relief.png")==OK,"save full southern relief chart")
+	test.expect(chart.label_boxes.size()==29,"each registered mountain and river is labelled on full chart")
+	vp.queue_free()

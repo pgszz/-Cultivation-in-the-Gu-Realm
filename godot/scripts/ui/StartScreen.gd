@@ -12,7 +12,13 @@ var cards: VBoxContainer
 var card_buttons := {}
 var detail: Label
 var identity: Label
-var portrait: CharacterPreview
+var portrait: PaintedPortrait
+var sketch: PaintedPortrait
+var guise:=PortraitArt.DEFAULT
+var choices:Dictionary={}
+var form_title:Label
+var outfit_title:Label
+var walking:CharacterPreview
 var new_overlay: Control
 var delete_overlay: Control
 var name_input: LineEdit
@@ -55,11 +61,7 @@ func _ready() -> void:
 	root.offset_bottom=308
 	root.add_theme_constant_override("separation",14)
 	add_child(root)
-	var title:=UIStyle.label(ProjectSettings.get_setting("application/config/name"),68,Color("ffe7b7"))
-	var script_font:=SystemFont.new()
-	script_font.font_names=PackedStringArray(["KaiTi","STKaiti","Noto Serif CJK SC","SimSun"])
-	title.add_theme_font_override("font",script_font)
-	title.add_theme_color_override("font_shadow_color",Color("061416bc"))
+	var title:=UIStyle.title(ProjectSettings.get_setting("application/config/name"),68,Color("ffe7b7"))
 	title.add_theme_constant_override("shadow_offset_y",3)
 	root.add_child(title)
 	var heading:=HBoxContainer.new()
@@ -95,11 +97,13 @@ func _ready() -> void:
 	overview.anchor_right=0.71
 	overview.anchor_top=0.5
 	overview.anchor_bottom=0.5
-	overview.offset_left=-198
-	overview.offset_right=198
-	overview.offset_top=-184
+	overview.offset_left=-170
+	overview.offset_right=170
+	overview.offset_top=-280
 	overview.offset_bottom=304
-	portrait=CharacterPreview.new()
+	portrait=PaintedPortrait.new()
+	portrait.highlight=true
+	portrait.fade=0.14
 	portrait.size_flags_vertical=SIZE_EXPAND_FILL
 	portrait.custom_minimum_size.y=100
 	overview.add_child(portrait)
@@ -130,7 +134,7 @@ func _ready() -> void:
 	root.add_child(actions)
 	create_button=UIStyle.button("＋ 新建角色",open_create)
 	delete_button=UIStyle.button("删除角色",open_delete)
-	delete_button.add_theme_color_override("font_color",UIStyle.RED)
+	delete_button.theme_type_variation="DangerButton"
 	for button in [create_button,delete_button]:
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		button.custom_minimum_size.y=42
@@ -150,7 +154,7 @@ func _ready() -> void:
 	refresh()
 	if not game.character_saves.last_error.is_empty(): note.text=game.character_saves.last_error
 
-func _dialog() -> Control:
+func _dialog(width:float=500) -> Control:
 	var overlay:=Control.new()
 	UIStyle.fill(overlay)
 	add_child(overlay)
@@ -161,7 +165,7 @@ func _dialog() -> Control:
 	var center:=CenterContainer.new()
 	UIStyle.fill(center)
 	overlay.add_child(center)
-	var box:=UIStyle.card(center,500)
+	var box:=UIStyle.card(center,width)
 	box.get_parent().add_theme_stylebox_override("panel",UIStyle.surface())
 	box.add_theme_constant_override("separation",14)
 	overlay.set_meta("content",box)
@@ -169,30 +173,97 @@ func _dialog() -> Control:
 	return overlay
 
 func _build_dialogs() -> void:
-	new_overlay=_dialog()
-	var box:VBoxContainer=new_overlay.get_meta("content")
-	box.add_child(UIStyle.label("新建角色",24,UIStyle.GOLD))
-	box.add_child(UIStyle.label("角色名（1–16 字）",16))
+	new_overlay=_dialog(960)
+	var frame:VBoxContainer=new_overlay.get_meta("content")
+	var sides:=HBoxContainer.new()
+	sides.add_theme_constant_override("separation",28)
+	frame.add_child(sides)
+	sketch=PaintedPortrait.new()
+	sketch.highlight=true
+	sketch.fade=0.30
+	sketch.custom_minimum_size=Vector2(358,534)
+	sides.add_child(sketch)
+	var caption:=VBoxContainer.new()
+	caption.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	caption.offset_left=24
+	caption.offset_top=-98
+	caption.offset_right=-14
+	caption.offset_bottom=-22
+	sketch.add_child(caption)
+	form_title=UIStyle.title("",36,Color("ffdfa6"))
+	caption.add_child(form_title)
+	outfit_title=UIStyle.label("",16,Color("e3ebd7"))
+	caption.add_child(outfit_title)
+	var box:=VBoxContainer.new()
+	box.alignment=BoxContainer.ALIGNMENT_CENTER
+	box.size_flags_horizontal=SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation",12)
+	sides.add_child(box)
+	var heading:=HBoxContainer.new()
+	box.add_child(heading)
+	var title:=UIStyle.title("新建角色",34)
+	title.size_flags_horizontal=SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var shuffle:=UIStyle.quiet_button("随选形貌",func(): choose_guise(PortraitArt.KEYS[(PortraitArt.KEYS.find(guise)+randi_range(1,PortraitArt.KEYS.size()-1))%PortraitArt.KEYS.size()]))
+	shuffle.focus_mode=FOCUS_NONE
+	heading.add_child(shuffle)
+	box.add_child(UIStyle.label("点击或 Alt + 方向键挑选形貌。外观不影响资质与装备。",15,UIStyle.DIM))
+	var grid:=GridContainer.new()
+	grid.columns=6
+	for setting in ["h_separation","v_separation"]: grid.add_theme_constant_override(setting,10)
+	box.add_child(grid)
+	for key in PortraitArt.KEYS:
+		var button:=UIStyle.button("",choose_guise.bind(key))
+		button.focus_mode=FOCUS_NONE
+		button.custom_minimum_size=Vector2(80,89)
+		button.size_flags_horizontal=SIZE_EXPAND_FILL
+		button.tooltip_text=PortraitArt.HERO[key][0]+" · "+PortraitArt.HERO[key][1]
+		grid.add_child(button)
+		var thumb:=PaintedPortrait.new()
+		thumb.texture=PortraitArt.hero(key)
+		thumb.close_up=true
+		button.add_child(thumb)
+		UIStyle.fill(thumb)
+		button.mouse_entered.connect(func(): thumb.modulate=Color(1.14,1.12,1.04))
+		button.mouse_exited.connect(func(): thumb.modulate=Color.WHITE)
+		choices[key]=thumb
+	box.add_child(HSeparator.new())
+	var identity_row:=HBoxContainer.new()
+	box.add_child(identity_row)
+	var identity_col:=VBoxContainer.new()
+	identity_col.size_flags_horizontal=SIZE_EXPAND_FILL
+	identity_col.alignment=BoxContainer.ALIGNMENT_CENTER
+	identity_col.add_theme_constant_override("separation",9)
+	identity_row.add_child(identity_col)
+	identity_col.add_child(UIStyle.label("角色名（1–16 字）",16,UIStyle.GOLD))
+	walking=CharacterPreview.new()
+	walking.custom_minimum_size=Vector2(98,96)
+	identity_row.add_child(walking)
 	name_input=LineEdit.new()
 	name_input.max_length=16
 	name_input.placeholder_text="为这位尚未开窍的凡人起名"
 	name_input.custom_minimum_size.y=42
 	name_input.text_submitted.connect(func(_text: String): _create())
-	box.add_child(name_input)
-	box.add_child(UIStyle.label("凡人开局，需借希望蛊开窍。资质随机丁至甲等。\n背包与世界进度独立；死亡即永久陨落。",16,UIStyle.RED))
+	identity_col.add_child(name_input)
+	box.add_child(UIStyle.label("凡人开局，随机生于南疆。资质在丁至甲等之间随机。",15,UIStyle.DIM))
+	box.add_child(UIStyle.label("每个角色独立存档，死亡后永久陨落。",16,UIStyle.RED))
 	name_error=UIStyle.label("",14,UIStyle.RED)
 	name_error.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	name_error.custom_minimum_size.x=460
 	box.add_child(name_error)
 	create_confirm=UIStyle.button("创建角色",_create)
 	UIStyle.primary(create_confirm)
-	box.add_child(create_confirm)
-	create_cancel=UIStyle.button("取消",func(): new_overlay.hide(); create_button.grab_focus())
-	box.add_child(create_cancel)
+	var actions:=HBoxContainer.new()
+	box.add_child(actions)
+	create_confirm.custom_minimum_size=Vector2(338,46)
+	actions.add_child(create_confirm)
+	create_cancel=UIStyle.quiet_button("取消",func(): new_overlay.hide(); create_button.grab_focus())
+	create_cancel.size_flags_horizontal=SIZE_EXPAND_FILL
+	actions.add_child(create_cancel)
 	UIStyle.focus_loop(name_input,create_cancel)
 	delete_overlay=_dialog()
 	box=delete_overlay.get_meta("content")
-	box.add_child(UIStyle.label("删除角色存档",24,UIStyle.RED))
+	box.add_child(UIStyle.title("删除角色存档",28,UIStyle.RED))
 	delete_text=UIStyle.label("",16)
 	delete_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	delete_text.custom_minimum_size=Vector2(460,100)
@@ -200,9 +271,18 @@ func _build_dialogs() -> void:
 	delete_cancel=UIStyle.button("取消 · 保留角色",func(): delete_overlay.hide(); delete_button.grab_focus())
 	box.add_child(delete_cancel)
 	delete_confirm=UIStyle.button("永久删除此角色",_delete)
-	delete_confirm.add_theme_color_override("font_color",UIStyle.RED)
+	delete_confirm.theme_type_variation="DangerButton"
 	box.add_child(delete_confirm)
 	UIStyle.focus_loop(delete_cancel,delete_confirm)
+
+func choose_guise(key:String) -> void:
+	guise=PortraitArt.safe(key)
+	sketch.texture=PortraitArt.hero(guise)
+	form_title.text=PortraitArt.HERO[guise][0]
+	outfit_title.text=PortraitArt.HERO[guise][1]
+	walking.likeness=guise
+	for item in choices: choices[item].selected=item==guise
+	name_input.grab_focus()
 
 func refresh() -> void:
 	_render_entries(game.character_saves.entries())
@@ -228,11 +308,15 @@ func _render_entries(entries:Array[Dictionary]) -> void:
 	create_button.add_theme_font_size_override("font_size",18 if entries.is_empty() else 14)
 	if entries.is_empty():
 		selected_id=""
-		note.text="从古月山寨出发，在地下花海寻找希望蛊，开辟空窍。\n每个角色独立存档，陨落后无法复活。"
+		note.text="你将在南疆的随机地点醒来。\n按 Q 或 M 寻找地下花海中的希望蛊。\n每个角色独立存档，陨落后无法复活。"
 	for entry in entries:
 		var state: String={"alive":"可继续","dead":"已陨落 · 永久作废","corrupt":"存档损坏 · 无法读取","deleting":"删除未完成 · 可重试"}[entry.status]
 		var button:=UIStyle.button("%s  %s\n%s · 游历 %d 分钟"%["◆" if entry.id==selected_id else "◇",entry.name,state,int(entry.play_time/60)],select_character.bind(entry.id))
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		button.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.icon=PortraitArt.face(PortraitArt.hero(entry.likeness))
+		button.add_theme_constant_override("icon_max_width",54)
+		button.add_theme_constant_override("h_separation",14)
 		button.custom_minimum_size.y=72
 		button.clip_text=true
 		button.tooltip_text=entry.name
@@ -248,8 +332,9 @@ func _render_entries(entries:Array[Dictionary]) -> void:
 	if not selected.is_empty():
 		note.text="每个角色独立存档。角色陨落后无法复活。" if selected.status=="alive" else "该角色无法进入游戏。可选择其他角色或新建角色。"
 		_reveal_selection.call_deferred()
+	portrait.texture=PortraitArt.hero(selected.get("likeness",PortraitArt.DEFAULT))
 	portrait.modulate=Color("777b79") if selected.get("status","")=="dead" else Color.WHITE
-	if selected.is_empty(): detail.text="新建凡人角色，从古月山寨出发。\n借希望蛊开窍后，方可温养空窍、炼化用蛊。"
+	if selected.is_empty(): detail.text="新建凡人角色，在南疆的探索点随机出生。\n借希望蛊开窍后，方可温养空窍、炼化用蛊。"
 	elif selected.status=="dead": detail.text="此人已陨落。\n"+selected.death_reason+"\n可保留这段记录，也可删除此角色。"
 	elif selected.status!="alive": detail.text="此存档无法继续读取。\n可删除后重新创建角色。"
 	else:
@@ -274,14 +359,14 @@ func open_create() -> void:
 	name_input.text=""
 	name_error.hide()
 	new_overlay.show()
-	name_input.grab_focus()
+	choose_guise(PortraitArt.DEFAULT)
 
 func _create() -> void:
 	if loading.visible or not new_overlay.visible: return
 	var repo:=CharacterSaves.new(game.character_saves.directory)
 	var title:=name_input.text
 	loading.begin("新建角色","正在保存角色")
-	var id:String=await loading.perform(repo.create_character.bind(title))
+	var id:String=await loading.perform(repo.create_character.bind(title,guise))
 	game.character_saves.last_error=repo.last_error
 	if id.is_empty():
 		name_error.text=repo.last_error
@@ -301,7 +386,7 @@ func _enter() -> void:
 	if new_overlay.visible or delete_overlay.visible: return
 	var id:=selected_id
 	var repo:=CharacterSaves.new(game.character_saves.directory)
-	loading.begin("进入青茅山","正在读取「%s」的存档"%identity.text)
+	loading.begin("进入南疆","正在读取「%s」的存档"%identity.text)
 	var data:Dictionary=await loading.perform(repo.load_character.bind(id))
 	game.character_saves.last_error=repo.last_error
 	if data.is_empty():
@@ -347,6 +432,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if not is_visible_in_tree() or game.settings_ui.visible: return
 	if not event is InputEventKey or not event.pressed or event.echo: return
+	if new_overlay.visible and event.alt_pressed and event.keycode in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+		var step:int={KEY_LEFT:-1,KEY_RIGHT:1,KEY_UP:-6,KEY_DOWN:6}[event.keycode]
+		choose_guise(PortraitArt.KEYS[posmod(PortraitArt.KEYS.find(guise)+step,PortraitArt.KEYS.size())])
+		get_viewport().set_input_as_handled()
+		return
 	if event.keycode==KEY_ESCAPE:
 		if new_overlay.visible:
 			new_overlay.hide()

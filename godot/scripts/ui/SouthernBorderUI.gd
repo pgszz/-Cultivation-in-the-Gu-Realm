@@ -24,9 +24,13 @@ func _ready() -> void:
 	add_child(layout)
 	var nav:=HBoxContainer.new()
 	layout.add_child(nav)
-	nav.add_child(UIStyle.button("← 青茅山",func(): mode_requested.emit("local")))
-	nav.add_child(UIStyle.button("五域示意",func(): mode_requested.emit("world")))
-	var title:=UIStyle.label("南疆山川与家族",20,UIStyle.GOLD)
+	nav.add_child(UIStyle.button("← 南疆地表",func(): mode_requested.emit("local")))
+	nav.add_child(UIStyle.button("五域全图",func(): mode_requested.emit("world")))
+	var territory:=UIStyle.button("全境踏查",func(): mode_requested.emit("field_south"))
+	territory.name="FieldChart"
+	territory.tooltip_text="查看本域全部可到达地点、街市与行路，含本作原创地点。"
+	nav.add_child(territory)
+	var title:=UIStyle.section("南疆山川与家族")
 	title.size_flags_horizontal=SIZE_EXPAND_FILL
 	title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	nav.add_child(title)
@@ -39,6 +43,7 @@ func _ready() -> void:
 	var controls:=HBoxContainer.new()
 	left.add_child(controls)
 	map=SouthernBorderMap.new()
+	map.game=game
 	map.size_flags_vertical=SIZE_EXPAND_FILL
 	map.selected.connect(func(key:String): select_entry(key,false))
 	map.view_changed.connect(_refresh_zoom)
@@ -106,7 +111,7 @@ func _ready() -> void:
 	shang_button=UIStyle.button("游历商家城 · 演武 / 赌石",func(): game.shang_city.ui.open("travel"))
 	shang_button.name="TravelShang"
 	right.add_child(shang_button)
-	var footer:=UIStyle.label("青茅山前期 · 商家城开放沙盒商区；其余远方地点为地理志",12,UIStyle.DIM)
+	var footer:=UIStyle.label("29 处山川可在地表定位，路线与距离按游戏缩尺设计。",12,UIStyle.DIM)
 	footer.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(footer)
 	refresh_rows()
@@ -145,6 +150,12 @@ func _row(key: String, title: String) -> void:
 
 func select_entry(key: String, focus: bool = true) -> void:
 	if SouthernBorderData.entry(key).is_empty(): return
+	var button_name:="Entry_"+key.replace(":","_")
+	if not rows.has_node(button_name):
+		filter.select(0)
+		search.clear()
+		refresh_rows()
+	if focus: rows.get_parent().ensure_control_visible.call_deferred(rows.get_node(button_name))
 	selected_key=key
 	detail.text=SouthernBorderData.detail(key)
 	detail.scroll_to_line(0)
@@ -154,7 +165,8 @@ func select_entry(key: String, focus: bool = true) -> void:
 	else:
 		map.selected_site=site
 		map.queue_redraw()
-	local_button.visible=SouthernBorderData.entry(key).has("local")
+	local_button.visible=SouthTerrain.destination(site)!=Vector2i.MAX
+	local_button.text="查看青茅山本地地图" if site=="qingmao" else "在地表标记步行目的地"
 	shang_button.visible=site=="shangliang"
 	for child in rows.get_children():
 		if child is Button: UIStyle.selected(child,child.get_meta("entry","")==key)
@@ -176,7 +188,10 @@ func _meta(value: Variant) -> void:
 
 func show_local() -> void:
 	var row:=SouthernBorderData.entry(selected_key)
-	if not row.has("local"): return
+	if not row.has("local"):
+		var site:=SouthernBorderData.focus_site(selected_key)
+		if not site.is_empty(): game.minimap_ui.mark_region_site(site,SouthernBorderData.site(site).name)
+		return
 	game.minimap_ui.view_layer(0)
 	mode_requested.emit("local")
 	var point:=Vector2(512,1000)

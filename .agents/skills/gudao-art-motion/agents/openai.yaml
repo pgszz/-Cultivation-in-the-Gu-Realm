@@ -1,0 +1,3 @@
+interface:
+  display_name: "蛊道 · 美术与动作"
+  short_description: "处理蛊道场景、角色、序列帧与蛊术特效，核对动作和命中反馈"

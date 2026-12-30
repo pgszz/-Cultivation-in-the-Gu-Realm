@@ -77,9 +77,63 @@ func _draw() -> void:
 		if id.begins_with("wall"): draw_fixture(id,self)
 	draw_rect(Rect2(-40,192,80,32),Color("baa17b"))
 	draw_string(ThemeDB.fallback_font,Vector2(-80,187),"出口 · E",HORIZONTAL_ALIGNMENT_CENTER,160,16,Color("fff0c6"))
-	draw_rect(Rect2(-100,-80,170,140),Color("5c7470"))
-	draw_rect(Rect2(-90,-70,150,120),Color("aab29a"),false,3)
+	var building:=SettlementData.building(house_id)
+	if building.get("travel",false):
+		var region:String=building.region
+		_draw_guest_room(region)
+		var mat:=RegionArt.sprite(RegionArt.RUGS[region])
+		var dims:=Vector2(229,188) if region=="north" else Vector2(178,215)
+		draw_texture_rect(mat,Rect2(Vector2(-23,-4)-dims*0.5,dims),false,Color("ededdf"))
+		var line_color:Color=WorldLore.REGIONS[region].color.lightened(0.38)
+		for side in [-1,1]:
+			var pos:=Vector2(side*55,170)
+			for i in 3: draw_line(pos+Vector2(0,i*5),pos+Vector2(side*180,i*5),Color(line_color,0.52),1.5)
+		var label:String={"inn":"歇脚","clinic":"问诊","tea":"茶叙","atelier":"加工","post":"驿务"}.get(building.service,"交易")
+		draw_string_outline(ThemeDB.fallback_font,Vector2(107,-7),label+" · E",HORIZONTAL_ALIGNMENT_CENTER,150,15,4,Color("301f14"))
+		draw_string(ThemeDB.fallback_font,Vector2(107,-7),label+" · E",HORIZONTAL_ALIGNMENT_CENTER,150,15,Color("ffe2a9"))
+	else:
+		draw_rect(Rect2(-100,-80,170,140),Color("5c7470"))
+		draw_rect(Rect2(-90,-70,150,120),Color("aab29a"),false,3)
 	_draw_planks()
+
+# 墙画随实体墙损伤撤下，门口灯笼依附两侧的完好墙段。装饰不添加碰撞体。
+func _draw_guest_room(region:String) -> void:
+	var tint:Color=WorldLore.REGIONS[region].color
+	var wall:Dictionary=game.world.destruction.objects.get("interior:"+house_id+":wall_n",{})
+	if not wall.is_empty() and wall.hp>=wall.max_hp:
+		var print_rect:=Rect2(-112,-223,224,44)
+		draw_rect(print_rect.grow(7),Color("1f160fa6"))
+		draw_rect(print_rect.grow(5),Color("522e1a"))
+		draw_rect(print_rect.grow(2),Color("d5ac62"))
+		draw_texture_rect_region(RegionBanner.SCROLL,print_rect,RegionBanner.strip(region))
+		for sign_x in [-119,119]:
+			draw_rect(Rect2(sign_x-2,-231,4,60),Color("754327"))
+			for y in [-231,-175]:
+				draw_rect(Rect2(sign_x-3,y,6,4),Color("e7bd79"))
+		for side in [-1,1]: _lamp(Vector2(side*144,-193),tint)
+	for side in [-1,1]:
+		var id:="wall_s_left" if side<0 else "wall_s_right"
+		var beam:Dictionary=game.world.destruction.objects.get("interior:"+house_id+":"+id,{})
+		if not beam.is_empty() and beam.hp>=beam.max_hp: _lamp(Vector2(side*55,194),tint)
+	# 阴影留在地面层，不遮挡经过柜台前的玩家。
+	for id in ["bed","storage","desk"]:
+		if broken(id): continue
+		var box:Rect2=FIXTURES[id]
+		var p:=Vector2(box.get_center().x,box.end.y)
+		for i in 4:
+			draw_rect(Rect2(p.x-box.size.x*0.48-i*3,p.y-10-i,box.size.x*0.96+i*6,14+i*4),Color("1e120f28"))
+
+func _lamp(p:Vector2,tint:Color) -> void:
+	for i in range(7,0,-1): draw_circle(p,10+i*8,Color("ffb23e08"))
+	draw_line(p-Vector2(0,21),p+Vector2(0,19),Color("412617"),2.4)
+	draw_line(p+Vector2(0,10),p+Vector2(0,21),Color("f4ac51"),1.8)
+	draw_circle(p,11,Color("492417"))
+	draw_circle(p,9.8,tint.lightened(0.25))
+	draw_circle(p,7.5,Color("ffb34e"))
+	draw_circle(p,5.6,Color("fff3ba"))
+	for dy in [-10,9]:
+		draw_rect(Rect2(p+Vector2(-7,dy-2),Vector2(14,4)),Color("522b1e"))
+		draw_line(p+Vector2(-5,dy),p+Vector2(5,dy),Color("ebb76d"),1.5)
 
 func _draw_planks() -> void:
 	if game==null: return
@@ -131,6 +185,15 @@ func draw_fixture(id: String, canvas: CanvasItem, origin: Vector2 = Vector2.ZERO
 	var index:int={"bed":4 if SettlementData.service(house_id) in ["home","clinic","inn"] else 7,"desk":5,"storage":6}[id]
 	var texture:=PaintedArt.sprite("scenery",index)
 	if id=="desk": r=Rect2(r.position-Vector2(0,55),r.size+Vector2(0,55))
+	var building:=SettlementData.building(house_id)
+	if id=="desk" and (RegionArt.FURNITURE.has(SettlementData.service(house_id)) or building.get("annex",false)):
+		texture=RegionArt.counter(building.get("region",""),SettlementData.service(house_id))
+		r=Rect2(103,-168,170,108)
+	elif building.get("travel",false):
+		if id=="storage" and building.region=="east":
+			texture=RegionArt.sprite(35)
+			r=Rect2(150,44,92,90)
+		elif id=="bed" and building.service=="shop": texture=RegionArt.sprite(33)
 	r=PaintedArt.fit(texture,r)
 	if obj.hp>=obj.max_hp:
 		canvas.draw_texture_rect(texture,Rect2(r.position-origin,r.size),false)
@@ -256,3 +319,8 @@ func _draw_cave() -> void:
 	draw_rect(Rect2(-40,192,80,32),Color("8c9878"))
 	draw_string(ThemeDB.fallback_font,Vector2(-80,184),"出口 · E",HORIZONTAL_ALIGNMENT_CENTER,160,16,UIStyle.INK)
 	_draw_wear()
+
+
+# 房间放在地表右侧，旧存档中的角色与物堆一起平移。
+static func migration_offset(source_width:int) -> int:
+	return (GameData.MAP_W-source_width)*GameData.TILE if source_width in [80,160,240,320,480,704,1152] else 0

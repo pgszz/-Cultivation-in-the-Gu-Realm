@@ -9,7 +9,7 @@ const SCENERY := preload("res://assets/painted_world/scenery.png")
 const TERRAIN := preload("res://assets/painted_world/terrain.png")
 # Optional illustration: the playable map is drawn from the generated terrain.
 static var ATLAS: Texture2D = load("res://assets/painted_world/atlas.png") if ResourceLoader.exists("res://assets/painted_world/atlas.png") else null
-const HOUSE_FRAMES := {"home":0,"clinic":1,"shop":2,"archive":3,"ancestral":4,"bai":5,"xiong":6,"flower_cave":7,"spring_cave":8}
+const HOUSE_FRAMES := {"home":0,"clinic":1,"shop":2,"archive":3,"ancestral":4,"flower_cave":7,"spring_cave":8}
 static var _bounds: Dictionary = {}
 static var _cache: Dictionary = {}
 
@@ -28,6 +28,8 @@ static func sprite(sheet: String, index: int) -> AtlasTexture:
 	return result
 
 static func prop(kind: String, id: String) -> AtlasTexture:
+	if id=="coast_palm": return RegionArt.sprite(RegionArt.PALM)
+	if id=="desert_colossus": return RegionArt.sprite(RegionArt.STONE)
 	if id=="house:shang_hall":
 		if not _cache.has(id):
 			var painted:=AtlasTexture.new()
@@ -37,8 +39,10 @@ static func prop(kind: String, id: String) -> AtlasTexture:
 		return _cache[id]
 	if kind in ["house","cave"]:
 		var house_id:=id.trim_prefix("house:")
+		if StreetArt.ORIGINAL.has(house_id): return StreetArt.sprite(StreetArt.ORIGINAL[house_id])
 		var data:=SettlementData.building(house_id)
-		return sprite("buildings",int(data.art) if not data.is_empty() else HOUSE_FRAMES.get(house_id,0))
+		if not data.is_empty(): return RegionArt.sprite(data.art)
+		return sprite("buildings",HOUSE_FRAMES.get(house_id,0))
 	return sprite("scenery",{"bamboo":0,"tree":1,"mountain":2,"rock":3}.get(kind,3))
 
 static func ruin(kind: String) -> AtlasTexture:

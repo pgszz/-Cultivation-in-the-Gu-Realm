@@ -1,0 +1,538 @@
+{
+  "generator": "OpenAI built-in image_gen",
+  "license_note": "原创游戏插画。角色参考与改绘使用大都会艺术博物馆开放获取的公版藏品，馆藏号、作品名、图片来源及输入散列见 references。未采用第三方游戏人物或素材。",
+  "assets": {
+    "streets_a.png": {
+      "source": "exec-5e0005e2-6e24-45fc-8267-67aca7e6ae70.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "6a0ea8949bb83510445b4896e004f3b929458bd8f1ad46bf9c42e09fe690ebbc",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Column one is always a friendly tea house, tall and gracious with red hanging lanterns, tea jars and small benches under the eaves. Column two always a busy single storey timber workshop with open arches, small wooden crane, tools, sawn boards, stacked lumber, large wooden wheel on a flank. Column three is always a countryside courier lodge, a square tower with a tall wind vane, letter satchels and a little open roost with pigeon cubbies, hanging teal banner with no writing. Distinct colors by row. Top row of THREE buildings: Southern Chinese mountain village, warm honey brown varnished wood and golden woven bamboo stilted homes with dark jade thatch and curved roof edges, small ivy. Middle row: Central Chinese wealthy traditional town, elegant upswept cobalt blue tiled roofs with gilded ridge edges and vermilion timbers, cloud motifs and silk. Bottom row: Northern nomadic Asian steppe, round cream felt tents with embroidered red and navy trim, wooden annexes, fur and horned details, iconic Mongolian roofs, small stone hearths. All 9 separate.",
+      "usage": "南疆、中洲、北原的茶楼、作坊、驿站"
+    },
+    "streets_b.png": {
+      "source": "exec-e19a0849-0889-4aa2-b0a1-f6e210edd911.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "5a76b8392dd38dcec10180febe10261ea80228389cf4582128d7448fd1375dc6",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Column one is always a friendly tea house, tall and gracious with red hanging lanterns, tea jars and small benches under the eaves. Column two always a busy single storey timber workshop with open arches, small wooden crane, tools, sawn boards, stacked lumber, large wooden wheel on a flank. Column three is always a countryside courier lodge, a square tower with a tall wind vane, letter satchels and a little open roost with pigeon cubbies, hanging teal banner with no writing. Distinct colors by row. Top row of THREE buildings: western Asian desert caravan oasis, ochre sandstone mudbrick, turquoise green glazed dome or flat roofs, patterned awnings, colorful poppy red tapestry, jars. Middle row of THREE buildings: eastern Chinese seaside wooden blue tiled roofs on sturdy timber platforms, fishing nets, floats, ropes and white-and-teal sailcloth, coral. Bottom row of THREE buildings: gorgeous deep mountain clan village, south China, steep layered dark grey-blue tile roofs, finely carved dark wood and gold corners, carved railings and saturated bright red round paper lanterns and neat bamboo accents. All nine isolated on alpha.",
+      "usage": "沙狼城、归帆埠、古月寨的茶楼、作坊、驿站"
+    },
+    "streets_c.png": {
+      "source": "exec-5a179953-6dfe-4c44-99c7-d44f44a7f8d4.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "85100de09af99061e44e41917472ed67f8b611ea9de4500107bd43650bc78a07",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Column one is always a friendly tea house, tall and gracious with red hanging lanterns, tea jars and small benches under the eaves. Column two always a busy single storey timber workshop with open arches, small wooden crane, tools, sawn boards, stacked lumber, large wooden wheel on a flank. Column three is always a countryside courier lodge, a square tower with a tall wind vane, letter satchels and a little open roost with pigeon cubbies, hanging teal banner with no writing. Distinct colors by row. Three very different ancient Chinese town styles. Top row: red wooden walls, green double tiled floating eaves, a tiny ornate pair of gold mandarin ducks on each roof ridge, scarlet awnings, rich floral carved panels. Middle row: snow-touched cool white and silver coastal plaster walls and elegant blue gray roofs with snowladen wooden timbers, icy white ornaments, long blue fabric, cosiness. Bottom row: traditional mountain temples in rich saffron ochre and dark lacquered wooden beams, zen smooth stone base, pale green cypress twigs at the sides, wind chimes. Do not enlarge the buildings to touch cell edges; all nine separate with 12 percent transparent margins in each cell.",
+      "usage": "中洲三处街区"
+    },
+    "streets_d.png": {
+      "source": "exec-88c733e1-b33c-45f4-994e-99a0ed7a5648.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "86e7c25ba3609067b7711b4765b6eb28ff730a816f7237371f8f05fe5909ca17",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Column one is always a friendly tea house, tall and gracious with red hanging lanterns, tea jars and small benches under the eaves. Column two always a busy single storey timber workshop with open arches, small wooden crane, tools, sawn boards, stacked lumber, large wooden wheel on a flank. Column three is always a countryside courier lodge, a square tower with a tall wind vane, letter satchels and a little open roost with pigeon cubbies, hanging teal banner with no writing. Distinct colors by row. Desert oasis silk road in medieval Chinese fantasy with central Asian craftsmanship, visually varied silhouettes. Top row: flat-roofed mud-brick village with cotton harvesting baskets, beige adobe walls, beautiful traditional scarlet patterned tent awnings, small chimney. Middle row: jade and lapis domes with a gold crescent finial on carved cream colored stone piers, painted turquoise striped fabrics and indigo patterned tiles. Bottom row: monumental sandstone caravanserai muted brick red stepped walls, desert falcon motif, rope and crimson banners, silver lanterns. Keep 12 percent clear air in every cell.",
+      "usage": "西漠三处街区"
+    },
+    "streets_e.png": {
+      "source": "exec-84898ad2-9c7b-4b30-94a7-61f9040af2f0.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "290019fec83c0026ec090e5b59581bb8a5f326a961ecefcf1056ca7975a1e0eb",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Column one is always a friendly tea house, tall and gracious with red hanging lanterns, tea jars and small benches under the eaves. Column two always a busy single storey timber workshop with open arches, small wooden crane, tools, sawn boards, stacked lumber, large wooden wheel on a flank. Column three is always a countryside courier lodge, a square tower with a tall wind vane, letter satchels and a little open roost with pigeon cubbies, hanging teal banner with no writing. Distinct colors by row. Ancient eastern Chinese seaside small towns. Top row: fishing village on stilts, warm honey brown bamboo, colorful floats and beautiful layered thatch roofs and dangling dried fish, cloth shades. Middle row: prosperous port of elaborate red timber townhouses with richly carved golden wave decorations on forest green layered tiled roofs. Bottom row: lantern port, tall circular pearly ivory paper lanterns on both sides of the entrance, worn ocean-blue wooden walls with folk floral murals, dark navy curved roof tiles, soft gold moonlight. Keep 12 percent clear space around each of nine buildings.",
+      "usage": "东海三处街区"
+    },
+    "streets_f.png": {
+      "source": "exec-c4e34af9-bf32-4c1b-b00e-24157faa517b.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "b27ebd9367fc7852989d6bfdd31931c537df2b8a246479eb9a8b5785c63c1e61",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Column one is always a friendly tea house, tall and gracious with red hanging lanterns, tea jars and small benches under the eaves. Column two always a busy single storey timber workshop with open arches, small wooden crane, tools, sawn boards, stacked lumber, large wooden wheel on a flank. Column three is always a countryside courier lodge, a square tower with a tall wind vane, letter satchels and a little open roost with pigeon cubbies, hanging teal banner with no writing. Distinct colors by row. A northern setting. Top row: lakeside tent market of the nomadic people on the steppe, round deep blue and turquoise yurts with white crescent designs and warm braided rope, small fish baskets hanging, reed porches. Middle row: rugged pale ochre and burgundy winter lodges with smoked wooden planks, snow-covered pitched roofs, deer antlers and hanging pelts, firewood and dark gray stone foundations. Bottom row: Beautiful south Chinese mountain village in cool pale blue and bright white with dark slate tile roofs, white plaster base, blue woven hanging textiles and decorative white crane crest on the gable, silver lanterns. Keep clear margins in each of nine cells.",
+      "usage": "北原两地和白家寨"
+    },
+    "streets_g.png": {
+      "source": "exec-a4076160-a0e0-4ad8-8ad2-2e0cfa2cbb34.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "6d1815f69ff4058dfb65532baa9c45d4808ca98322971d0826d4d1c4ff281b91",
+      "prompt": "Use case: original game sprites. Make ONE square 1:1 transparent PNG atlas for a very high quality Chinese fantasy role-playing game. A strict THREE columns by THREE rows square 3x3 grid, nine independent separate, completely visible and CENTERED little traditional buildings, one per cell. 12% clear transparent air on all sides WITHIN every cell. True transparent cutouts. No grid lines, no text, no labels, no signs with characters, no icons, no background, no trees, no terrain or plinth, no people, no weapons. Every building on its own faces directly toward viewer, bilaterally balanced, worn front wooden steps and a door precisely on the horizontal centerline, a little view of roof from 25 degrees above. Never isometric diagonal view. Use detailed miniature historically inspired architectural gouache paintings with a warm afternoon light from upper left, deep contact shading and dark roofs defined with crisp brush edges for a 155px wide game sprite, gold trim, timber beams, ornamented brackets, fabric folds and finishing touches. Different silhouette and roof for each building. Three rows. Top row is a rugged stronghold with carved bear head roof motifs, sturdily braced warm dark brown wooden pillars, jagged red roof tiles, leather banners. Left a busy two-story tea house with hanging red lanterns and benches, center a woodworker's shop with open arch, a counter and wheel and timbers, right a courier roost lodge with tall gold weather vane, a green flag, and pigeon cubbies. Second and third row inspired by a lush ancient Southern Chinese bamboo mountain village, make six distinct houses with blue-green ancient tile roofs and golden bamboo struts. Middle row left a small apothecary with drying golden herbs and ceramic medicine jars, middle row center a prosperous silk shop with red awnings, baskets, goods, bright amber lanterns, middle right a rustic home on stilts with thatch roof and green bamboo and a clothesline. Bottom left an elegant study academy with blue banners and scroll shelves, bottom middle a majestic grand ornate two-storey ancestral hall with an incense burner, sweeping jade double roof eaves and gold edges, red pillars. Bottom right a small watchtower with mounted bronze bell, yellow banner and railing. All nine have centered doors and are cleanly separated, only one per grid cell.",
+      "usage": "熊家寨新铺面与古月寨旧建筑重绘"
+    },
+    "counters.png": {
+      "source": "exec-048f12e4-4deb-49ec-9925-c4a46cb72704.png",
+      "dimensions": [
+        971,
+        1619
+      ],
+      "sha256": "4d925cac816fee3b2f56187e54dcb8c2d6d294c90ccb0e8349908037a6c87e59",
+      "prompt": "Use case: original game sprites. ONE high detail, perfectly regular 3 columns by 5 rows atlas. Transparent background PNG, fifteen small cutout furniture sprites for a traditional Asian fantasy role-playing game. Wide counter designs, each roughly twice as wide as high, each floating in its own grid cell with a clean air gap above below and at sides. All shown front on, looking downwards 35 degrees, left to right reading. No people, no lettering, no borders, no floor or wall, no placards. Detailed hand painted gouache miniatures with crisp silhouettes, warm aged wood, intricate ornaments. ALWAYS the same order across every row. Left column five small tea service tables with beautiful ceramic teapot, tiny cups, a tray and buns, softly steaming in a brass kettle. Center column five woodworker workbenches with circular whetstone, chisels and pale lumber. Right column five courier desks with many pigeonhole boxes, rolled paper letters and satchel and one small white pigeon. Vary architecture by row. Row 1 Southern Chinese bamboo and bright jade colors. Row 2 red and gold carved ancient Chinese cabinets. Row 3 nomadic steppe with fur and wine-red geometric woven textiles. Row 4 desert traders decorated bright patterned turquoise awnings, brass and ochre. Row 5 coastal nautical blue-green wave patterns with shells, rope and fishing floats. Sharp separation mandatory. All 15 items fully visible from edge to edge in each cell.",
+      "usage": "南疆、中洲、北原、西漠、东海的茶桌、作台、信柜"
+    },
+    "hero_iris.png": {
+      "source": "exec-a610cc4f-d62d-47d4-b305-622bf04e61fa.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "3726b333f02addff1c985f77103d3caa94bd0cbdb365166cec708aad13099449",
+      "prompt": "Transform the supplied public domain classical Chinese butterfly painting and painted silk fan into a NEW spectacular single wuxia character key illustration. Take the ACTUAL black swallowtail with the vermilion marking in the first artwork as the motif, the arc and brushwork of the fan as a design device behind her. This is a modern highly stylized Chinese manhua fine-art illustration for a beautiful game card, NEVER a photo. Vertical portrait 2:3 full bleed, NO writing, NO graphic design border. A single original young ADULT Chinese woman wandering butterfly keeper. Arresting regal beauty, sharp lifted eyes, delicate face like a fine porcelain carving with angular ink brush planes, red outer eye line, luminous gold-green irises meeting our gaze, defined graceful brows, tiny vermilion beauty spot under her left eye, pale skin, delicate lips in a faint, cunning smile. Silhouette and posture first: torso turns dramatically away in profile, looking back at us over her bare-of-hair embroidered shoulder, head slightly tilted and young beautiful face fully visible in three-quarter view, keep eyes at x=50%, y=29% center, large enough to occupy 40% of canvas width, show hair crown and waist. Her huge loose ink-black high ponytail with tiny lilac flower threads streams diagonally to the upper left, two long windswept strands against her cheeks. A spectacular asymmetrical black and gold butterfly hairpin, extremely intricate yet light and refined. Pearl pendant and antique silver fine chains. Vivid dark iris-violet intersecting hanfu robe with translucent gossamer fluttering outer gauze sleeves, finely drawn black butterfly embroidery, touches of gold foil, mulberry-red knotted silk cord, illustrated fabric, NO cleavage, no modern items, no weapon. A real black swallowtail floats very close to her at right. A sweep of inky butterfly wings across the lower foreground. A single luminous warm ivory painted fan disk behind her head supplies a rich graphic silhouette against a dark malachite turquoise and deep purple background. Exquisite fine expressive ink edges around the face alternating with loose painterly gouache brushwork, IMPACTFUL strong chiaroscuro, violet and cyan color contrast, flecks of unpainted paper and genuine flying brush strokes, luminous backlighting and rim edges, hair in the wind, dramatic asymmetric S-curve. High budget eastern fantasy collectible wuxia illustration, unique and instantly captivating even as a tiny avatar. No photograph, no live-action, no 3D or realism, no vintage beauty parade, no grid, no other heads, no seals text calligraphy watermark or logos.",
+      "usage": "蝶梦 · 绣蝶紫绡，黑蝶点朱，扇面花枝",
+      "references": [
+        "36059-161503",
+        "49452-158328"
+      ]
+    },
+    "hero_bamboo.png": {
+      "source": "exec-36bff535-824f-435d-b7d9-14a0ebcacafe.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "32e7d0b076cb3ba9a8f8607db38c7728aa56c86b714716117ec87a156717230b",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. THE MALE LEAD. A tremendously handsome slender masculine Chinese man aged 23, peerless elegance but a cool, calculating and intimidating personality. Head slightly bowed and looking straight up at us from under his dark brows, both eyes visible in a near-frontal pose. Sculpted jaw with defined chin, high bridge of nose, firmly closed lips, no make-up. Intense grey-green almond eyes. Clean shaven. Long, wind-blown, raven black hair tied half up with a simple bamboo pin, a couple of loose long locks crossing his face. A powerful elegant silhouette. The collar of his teal-green bamboo-patterned scholar's hanfu in deep shadow, paired with linen inner layer and aged metal clasp. An extraordinary tiny jade and gold cicada grips the front of his lapel, thin wings with intricate veins. In the background, incorporate the bamboo and dark gold sky of the classical scroll, heavily abstracted brushwork, near-black bamboo leaves in foreground and ivory sun breaking through rain and mist in the upper LEFT. One diagonal stroke of vermilion cord crossing the bottom. Dynamic dark green, black ink, pale light amber and gold. Mysterious and self-assured, a private secret between him and the viewer. No jewelry, no sword, no fan, NOT smiling.",
+      "usage": "竹影 · 青衣与竹簪，雨过见蝉",
+      "references": [
+        "hero_iris.png",
+        "36030",
+        "737752"
+      ]
+    },
+    "hero_snow.png": {
+      "source": "exec-7130f5a7-113f-4416-a7f4-879ee231ccc4.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "ae475974600338abaad731861ce4ea28348c45c5aa8a232c84c88a6f1ad51b86",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A proud, impulsive young ADULT Chinese female rider, a heroine in a snowstorm. Rousing asymmetrical low angle, chin up looking at us diagonally to the left of frame, perfect warm face, wide laughing brown eyes, a defiant natural joyful grin. Bright red and black elegant warrior travel costume, white ermine edges at the shoulders, a brilliant vermilion-red cloak, an intricate antique-gold comb like a phoenix, one thin golden cord with small bells and a long black braid floating over the foreground. Capture a moment of radiant freedom mid-laugh. Use the swirling snowy landscape from the second painting as the pale distant background curving into a huge brush stroke, a snow-dusted red plum branch breaking the frame, deep icy blue ink shadows and sharply contrasting poppy red fire highlights. White snow swirling up in the air. No fan disk, no shoulder glance.",
+      "usage": "绯雪 · 金凤梳与飞雪，红衣跃马",
+      "references": [
+        "hero_iris.png",
+        "50168",
+        "49452"
+      ]
+    },
+    "hero_straw.png": {
+      "source": "exec-da3648a2-47c5-4d28-af0f-967903e112fb.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "095513feece1c6c260df30db223e64109e15cf0d3070e4a76b0fae555c3195df",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. Unforgettably cool original male anti-hero. A very handsome solitary Chinese man of about thirty, lean sinewy frame with sun-browned skin, only a shadow of stubble, small scar crossing one high cheekbone. He looks slightly downward in a three-quarter view with a fiercely focused sideways gaze, tensed mouth. His wet dripping black hair falls loosely out of a BROAD ROUND WOVEN BAMBOO RAIN HAT that casts a hard diagonal shadow over ONE eyebrow, NOT covering the eyes. His head faces frame right. The hat brim fills much of upper frame. Rough warm straw-colored layered straw cape over a dark blue-black travel robe pulled tight with rope, tiny sharp details on woven straw and a tiny raffia grasshopper charm on cord. A single thin glowing amber slash of light across the cheek, strong jaw, ink shadows. Stormy indigo waterfall, a sliver of the fisherman boat from the classical painting in the distance with horizontal pale rain lines, dark monochrome wisps of tree and huge splashes of ochre paint, sharp yellow diagonals. Absolutely masculine.",
+      "usage": "山雨 · 金蓑斗笠，寒江夜雨",
+      "references": [
+        "hero_iris.png",
+        "36023",
+        "41468"
+      ]
+    },
+    "hero_magnolia.png": {
+      "source": "exec-d524d8e3-d5cd-4e92-b0c4-90eb7ee31011.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "d70c019846a3eced0e408c6a756f02296482f1ec3280d04cd8910bc067fb94b0",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A gentle, ethereally beautiful young ADULT Chinese woman healer in flowing ivory and cool sage white Chinese hanfu, serene restrained compassion in her eyes, downcast eyelashes, slightly arched brows. Her oval face in a 3/4 pose tipping down to the left as if listening to the rustle of petals at dawn, calm jade eyes open. Row of big elegant white magnolia blossoms in her glossy long flowing hair, lightly lifted by a spring breeze, a single jade fish pendant on a white silk ribbon at her collar, immaculate white embroidered layers. Motifs taken from the elegant woman's jewelry and her high hairstyle in the second source painting and delicate willow twigs from the medallion. A live small white egret in the lower foreground with a beautifully curved neck. Gorgeous ivory magnolias, cream rice paper and spacious background of liquid turquoise-green watercolor from one sweeping brush, teals fading into mist. A slender vermilion tassel for contrast near the lower frame. Delicate pure soft morning mood. No hard staring, no gold disk.",
+      "usage": "玉兰 · 白玉鱼佩，春枝与鹭",
+      "references": [
+        "hero_iris.png",
+        "910543",
+        "737740"
+      ]
+    },
+    "hero_cloud.png": {
+      "source": "exec-4d1bc91e-8b45-4093-8adc-24ae9cd389c2.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "d424ee73a566f173e5074a553e3422ff3312774c32df1e1a512f2aba1ad3c8b3",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A carefree Chinese male poet and explorer in his mid twenties with a slender defined masculine face, tan skin, warm AMBER laughing eyes, a charming crooked grin, clean shaven, long wind-blown dark-brown hair tied into a high knot with a small white-jade cloud crown. His head is thrown slightly back in a three-quarter turn towards the upper right, a golden ray of light breaking through the clouds onto his face. His voluminous indigo blue cape with large swirling ancient cloud motifs flies dramatically across bottom, intricate copper cloud-clasp, a smooth red lacquer wine gourd hangs at his belt. Work the graphic cloud shapes from the second source scroll into the fabric. Mountains, curling deep blue and white cloud banks, orange windblown leaves, tiny distant flying white cranes, bold wild watercolor shapes and sweeping ink brush lines. Clear singing blue and amber palette, movement and freedom, no fan, no armour.",
+      "usage": "云岫 · 白玉发冠，云纹铜牌",
+      "references": [
+        "hero_iris.png",
+        "41906",
+        "737752"
+      ]
+    },
+    "hero_bronze.png": {
+      "source": "exec-bf54a286-ee33-4b69-9582-a81138348705.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "e6b0e96501d14def93227fba1eb3d755e44bf4550377e1a72ae8394168e7e939",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. An extremely charismatic strong adult male warrior in his early thirties. Sun-bronzed complexion, square jaw, heavy thick straight eyebrows, intensely fierce open brown eyes, ruggedly handsome SHORT BLACK BEARD accentuating a confident unsmiling mouth. A red head band tied tightly across the forehead, windblown ends streaming to the right, tousled black hair in a short high ponytail, bold sweeping red and bronze Chinese lamellar armor with engraved maple-leaf shoulder guard and visible leather straps. A sharp 3/4 gaze watching frame left from a low angle, his chest facing us. The proud gaze of a soldier who has seen every battle and kept his oath. Dramatic chiaroscuro, bands of bright reflected orange light across half his face. Fierce red maple leaves and sparks flying through near-black splattered ink brush strokes over distant blood-orange hills and a wisp of authentic cloud scroll from the supplied painting made into a metallic engraved collar pattern. Heat, power, resolve, fire. No text, no wounds.",
+      "usage": "赤枫 · 红带铜甲，枫林火色",
+      "references": [
+        "hero_iris.png",
+        "41906",
+        "50168"
+      ]
+    },
+    "hero_jade.png": {
+      "source": "exec-0bd977e9-4329-4c93-a26b-e52fcc136fb6.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "9722c237f413bd475492cb8797532201c0ef732b4734af6f06792fd60fa58374",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A clever young ADULT Chinese woman adventurer and mountain herbalist with playful eyes and a crooked mischievous smile. Soft honey-tanned complexion with delicate little summer freckles across her nose and flushed cheeks. Her short loose bangs and two long dark braided plaits flying wide create a distinctive silhouette, a striking asymmetric glossy kingfisher blue-green FEATHER in her hair with a tiny silver bell, several small bright coral hair beads. A small living kingfisher in vivid turquoise and tangerine perched in side view on a bamboo shoot at frame left. Her head tilts coyly in its direction, looking directly out at the viewer from under her bangs. Fitted jade-green and black traveling jacket, high white lined collar with frog closures, embroidered kingfisher pattern along raised elbow sleeve. Backlit sunlit golden bamboo forest in the supplied artwork against broad green ink slashes. Strong modern shapes and heartwarming character appeal. No flower, no fan, no gold disk, no parasol.",
+      "usage": "翠羽 · 青衫双辫，林间翠鸟",
+      "references": [
+        "hero_iris.png",
+        "36030",
+        "737740"
+      ]
+    },
+    "hero_pine.png": {
+      "source": "exec-387ed796-5f64-4b8b-9198-80ac40155979.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "1f99f1d2daa072dec8ee188b4cb3eaab6b8846447209164391bfa2dbdf9e898f",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A young adult, elegant and reserved male scholar in his late twenties, dark eyebrows and piercing wise eyes with a half-lidded, slightly amused expression, face angled to the right but eyes glance directly out of the painting. His defining feature is a delicate pair of round bronze-crystal scholar's spectacles and dark green traditional scholar hat in a simple square origami folded silhouette tightly wrapping his long hair. Very finely drawn handsome angular face, light black fine moustache, pointed chin, two thin wisps of hair behind his ears. Layered celadon-green, pine and gold robe with black ink pine bough motif. A dark bamboo scroll case on his back. He raises a partially-open ivory silk folding fan below the level of his chin painted with the delicate tiny mountains from the second reference. Graphic pine tree curling in front of a large rusty ochre sun, rough negative space, tones of smoky teal and textured amber. An unreadable smile of one who has read a thousand war strategies. No words, no text, no white facial hair.",
+      "usage": "松风 · 青巾山扇，松下观书",
+      "references": [
+        "hero_iris.png",
+        "737752",
+        "50168"
+      ]
+    },
+    "hero_moon.png": {
+      "source": "exec-7900b8b6-0155-43a7-b1bb-f255ae48b7bb.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "7bb96048fb65c2830450ea0103bb1f9ef48cc34cbf194612f3c07addaf326493",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A stunning young adult Chinese moon priestess with waist-length pale SILVERY WHITE hair shining in moonlight, blue-black contrasting lashes and pale turquoise eyes that emote heartbreaking longing. Commanding, centered, looking directly at us, chin down, solemn symmetrical frontal composition, small silver teardrop jewel at the brow. Her fine strands of luminous white hair flow freely down past her face with a crown of slender overlapping intricate white-silver crescents like a crescent moon, a few loose ribbons. White and midnight blue Chinese high-collar robes embroidered with the snowy mountains from the supplied ink scroll. A delicately radiating mysterious blue glow on her face. A slim glowing silver moon in a very dark stormy ultramarine sky with breaking wave white brush strokes, little ice crystals and drifting sea spray, an unexpected single red cord on her white bodice. Cosmic arresting luminous Chinese watercolor, windblown swirling blue cloak and silver spray. No fan, no horns, no elf ears, no stars on face.",
+      "usage": "望舒 · 银月冠与素发，雪山映潮",
+      "references": [
+        "hero_iris.png",
+        "50168",
+        "36041"
+      ]
+    },
+    "hero_watch.png": {
+      "source": "exec-37161145-87e0-4ecf-8744-d445f22f5b3d.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "53efd75d2ebcc22461a5d17c9c697120d8c42f4d1e5544589aaa865d4c9dab8c",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. An extraordinarily graceful but lethal original Chinese male warrior, lithe and tall, aged 25. A quick straight glance out of narrow icy eyes, pale skin, a chiseled and unsmiling male face, long straight ink-black hair swept horizontally into the air from high on his head held by a small open-work white lotus crown. Black iron Chinese scale armour and sharp-angled high gorget in silver and blue, one lowered sword hilt below his cheek at bottom left. Nearly side-on in a purposeful forward stride toward the left edge of the image, gaze following the left edge, with one small vertical crimson mark under an eyebrow. A burst of white cranes flying through cold swirling black and white ink, dark steel and pale celadon, a blood red eclipse disk behind him, the trees from the ink mist landscape. Bold black dry-brush calligraphic movement, calm and deadly precise handsome warrior, no actual letters or wounds.",
+      "usage": "玄霜 · 白莲玉冠，披铁听风",
+      "references": [
+        "hero_iris.png",
+        "41468",
+        "41906"
+      ]
+    },
+    "hero_berry.png": {
+      "source": "exec-4ced6341-54d3-4a6b-b006-7cc732758235.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "abded282e27aa6f8304fdd7b2581589e6c8555c7aa85fad91391c262569c1706",
+      "prompt": "The first reference is our finished character card, MATCH JUST ITS BRUSHWORK AND ART QUALITY. Other reference(s) are public-domain Chinese artworks from the Metropolitan Museum, adapt them into this new illustration. Invent a strikingly DIFFERENT character with own unique face, hair, posture and props. NO butterfly, no butterflies, no purple, no over-the-shoulder pose, no repetition of previous costume. A breathtaking game character portrait for an original Chinese dark fantasy wuxia adventure, high-end modern Chinese manhua illustration with a finely drawn stylized beautiful face, strong graphic shapes, confident thick and thin expressive black ink line art, sumptuous mineral paint, warm gold flecks, fluid wild xieyi brush strokes. 2:3 vertical full bleed, one original Chinese adult. Compose a head to waist shot, large head with eyes centered near x=50% y=29%, head including hair at least 40% of canvas width. Face clearly visible, expressive with a piercing gaze and a catchlight. Detail on face, hair, collar and signature motif. Bold and atmospheric value contrasts, rim light, luminous skin, windswept hair and clothing, readable in a 72px square avatar. No writing of any kind, no signature, calligraphy, no seal, watermark or UI, no borders, no chart, no extra heads, not realistic, not a photo, not live-action or cosplay, no 3D. A bohemian and beautiful young ADULT Chinese woman traveling singer, bronzed rosy skin, sparkling copper-hazel eyes, full lips, gentle bob framing her expressive rounded heart-shaped face. She wears an opulent crown with fire-red berries, woven silk ribbon and little amber coins, jet black hair loose in a low knot on the nape. She tilts her head, glances to her right and is about to blow into a dark lacquer transverse flute with a red tassel held lightly at her lips by one elegant hand with anatomically correct fingers. Gorgeous billowing robes of dark mulberry, wine-red and aubergine with iridescent gold embroidered waves. Behind her the crimson setting sun in warm golden rain over an orange river landscape taken from the second reference painting, a small distant boat, bright red berry branches curling above. Fiery glowing sunset splashes, ruby and saffron, melting ink. A warm thoughtful wistful expression. Large clear face, no full gold disk, no cropped head, no excessive jewelry.",
+      "usage": "晚照 · 朱果簪，落日横笛",
+      "references": [
+        "hero_iris.png",
+        "41468",
+        "910543"
+      ]
+    },
+    "neighbors_guyue.png": {
+      "source": "exec-c2f87bf3-2113-41e3-b330-1c2a03c95194.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "8dcef305981f1bf1cb3ba461dbd8f7c669622f63b8f0cdf17698419fa7263652",
+      "prompt": "Design a square 1:1 game ASSET ATLAS. Exactly NINE different illustrated adult fantasy Chinese NPC portrait busts, in a clean precisely aligned 3 columns by 3 rows, square cells of equal width and height. Full bleed, NO borders, margin or gutter, NO text, captions, logos or labels. Hard cuts at exactly thirds. Each square is a finished traditional Chinese manhua x wuxia high-end game illustration matching the brushwork of the first two references with lively facial expressions and painterly ink strokes, sumptuous blue, deep red, malachite green, gold and vivid orange, warm backlight. Work the distinctive brush motifs from the final classical museum artwork into the atmospheric details. One single large face per square, centered, clearly visible chin to hair, eyes at 44% of the square height. Head-and-shoulders shot only. No person crosses their cell boundary. Each person has their own eye shape, pose, nose, age, color palette and strong attitude. Show the LIFE and personality of ordinary proud workers through the eyes, different emotions, weather and characteristic equipment. Visual theme: bamboo forest mountain village, indigo dye, sharp sunlight on green mist. NOT photoreal, no 3D render, no copy of faces in references. No butterflies on men. No writing. EXACT NINE, in this order left to right by row:\n1. craftsman, handsome young man with sharp brows and tied hair, indigo, fur cap\n2. young artisan, adult young woman with twin braids, bamboo green, feather\n3. neighbor, beautiful young woman dark bun, ivory, white magnolia\n4. patrol guard, rugged adult man with short dark beard, indigo, no ornament\n5. tea maker, adult young woman with twin braids, bamboo green, butterfly comb\n6. handicraft workshop master, rugged adult man with short dark beard, clay brown, red headband\n7. courier, athletic male with high ponytail, indigo, green kerchief\n8. intelligent reserved young Chinese man, dark blue robe and high male hair bun\n9. kind lady physician with silver bun, plain white robe",
+      "usage": "游戏内独立肖像共 6 幅。格号从左上角 0 开始，逐行向右，未列出的格子不用。",
+      "references": [
+        "hero_iris.png",
+        "hero_bamboo.png",
+        "36030"
+      ],
+      "assigned_cells": {
+        "1": {
+          "id": "neighbor_guyue_1",
+          "name": "阿箬",
+          "job": "学徒"
+        },
+        "2": {
+          "id": "neighbor_guyue_2",
+          "name": "古月小苓",
+          "job": "采药女"
+        },
+        "3": {
+          "id": "neighbor_guyue_3",
+          "name": "古月平川",
+          "job": "守夜人"
+        },
+        "4": {
+          "id": "road_guyue_tea",
+          "name": "桂娘",
+          "job": "掌茶人"
+        },
+        "5": {
+          "id": "road_guyue_atelier",
+          "name": "古月竹衡",
+          "job": "手艺人"
+        },
+        "6": {
+          "id": "road_guyue_post",
+          "name": "陆小七",
+          "job": "驿使"
+        }
+      }
+    },
+    "neighbors_e_sail.png": {
+      "source": "exec-25d36f5a-3f39-4567-8ca5-9ddc660c5e2a.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "c146e6accd3abb2731ec10610ab1cd51e9e9d0a94776e1abcaeaad9cc0040a18",
+      "prompt": "Design a square 1:1 game ASSET ATLAS. Exactly NINE different illustrated adult fantasy Chinese NPC portrait busts, in a clean precisely aligned 3 columns by 3 rows, square cells of equal width and height. Full bleed, NO borders, margin or gutter, NO text, captions, logos or labels. Hard cuts at exactly thirds. Each square is a finished traditional Chinese manhua x wuxia high-end game illustration matching the brushwork of the first two references with lively facial expressions and painterly ink strokes, sumptuous blue, deep red, malachite green, gold and vivid orange, warm backlight. Work the distinctive brush motifs from the final classical museum artwork into the atmospheric details. One single large face per square, centered, clearly visible chin to hair, eyes at 44% of the square height. Head-and-shoulders shot only. No person crosses their cell boundary. Each person has their own eye shape, pose, nose, age, color palette and strong attitude. Show the LIFE and personality of ordinary proud workers through the eyes, different emotions, weather and characteristic equipment. Visual theme: a bustling sea port with white sails, gulls and jade seas. NOT photoreal, no 3D render, no copy of faces in references. No butterflies on men. No writing. EXACT NINE, in this order left to right by row:\n1. craftsman, rugged adult man with short dark beard, crimson armor, red headband\n2. young artisan, beautiful young woman dark bun, ivory, white magnolia\n3. neighbor, adult young woman with twin braids, ivory, butterfly comb\n4. patrol guard, athletic male with high ponytail, bamboo green, fur cap\n5. tea maker, beautiful young woman dark bun, vermilion and white, peony\n6. handicraft workshop master, strong bald man, clay brown, tan felt hat\n7. courier, suave man with thin moustache, indigo, blue turban\n8. young itinerant tea merchant in blue linen traveller robes, soft features\n9. mature man, ochre square hat and brown robes",
+      "usage": "游戏内独立肖像共 7 幅。格号从左上角 0 开始，逐行向右，未列出的格子不用。",
+      "references": [
+        "hero_iris.png",
+        "hero_bamboo.png",
+        "41468"
+      ],
+      "assigned_cells": {
+        "0": {
+          "id": "neighbor_e_sail_0",
+          "name": "俞龙骨",
+          "job": "船匠"
+        },
+        "1": {
+          "id": "neighbor_e_sail_1",
+          "name": "白鸥",
+          "job": "画帆人"
+        },
+        "2": {
+          "id": "neighbor_e_sail_2",
+          "name": "石寄秋",
+          "job": "晒鱼人"
+        },
+        "3": {
+          "id": "neighbor_e_sail_3",
+          "name": "石远航",
+          "job": "港口哨"
+        },
+        "4": {
+          "id": "road_e_sail_tea",
+          "name": "顾停舟",
+          "job": "掌茶人"
+        },
+        "5": {
+          "id": "road_e_sail_atelier",
+          "name": "马三桅",
+          "job": "手艺人"
+        },
+        "6": {
+          "id": "road_e_sail_post",
+          "name": "余灯",
+          "job": "驿使"
+        }
+      }
+    },
+    "neighbors_s_trade.png": {
+      "source": "exec-8260c782-c881-4af1-b8df-5ca4dd04f58f.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "e73a7914cb804753bbf75900a0f9b244cdc9a036afa00b5627ead02b9633f752",
+      "prompt": "Design a square 1:1 game ASSET ATLAS. Exactly NINE different illustrated adult fantasy Chinese NPC portrait busts, in a clean precisely aligned 3 columns by 3 rows, square cells of equal width and height. Full bleed, NO borders, margin or gutter, NO text, captions, logos or labels. Hard cuts at exactly thirds. Each square is a finished traditional Chinese manhua x wuxia high-end game illustration matching the brushwork of the first two references with lively facial expressions and painterly ink strokes, sumptuous blue, deep red, malachite green, gold and vivid orange, warm backlight. Work the distinctive brush motifs from the final classical museum artwork into the atmospheric details. One single large face per square, centered, clearly visible chin to hair, eyes at 44% of the square height. Head-and-shoulders shot only. No person crosses their cell boundary. Each person has their own eye shape, pose, nose, age, color palette and strong attitude. Show the LIFE and personality of ordinary proud workers through the eyes, different emotions, weather and characteristic equipment. Visual theme: rain-drenched remote southern tea market with mountain baskets. NOT photoreal, no 3D render, no copy of faces in references. No butterflies on men. No writing. EXACT NINE, in this order left to right by row:\n1. craftsman, rugged adult man with short dark beard, clay brown, no ornament\n2. young artisan, adult woman low dark bun, ivory, small wooden pin\n3. neighbor, silver-templed lovely mature woman, ivory, silver crescent\n4. patrol guard, athletic male with high ponytail, indigo, green kerchief\n5. tea maker, beautiful young woman dark bun, ivory, gold comb\n6. handicraft workshop master, old man with white moustache, plain linen, green kerchief\n7. courier, handsome young man with sharp brows and tied hair, bamboo green, feather\n8. rugged man with green clothes and bamboo pack\n9. strong working man with stone hammer and apron",
+      "usage": "游戏内独立肖像共 7 幅。格号从左上角 0 开始，逐行向右，未列出的格子不用。",
+      "references": [
+        "hero_iris.png",
+        "hero_bamboo.png",
+        "36030"
+      ],
+      "assigned_cells": {
+        "0": {
+          "id": "neighbor_s_trade_0",
+          "name": "纪望山",
+          "job": "扁担匠"
+        },
+        "1": {
+          "id": "neighbor_s_trade_1",
+          "name": "唐弥",
+          "job": "山货客"
+        },
+        "2": {
+          "id": "neighbor_s_trade_2",
+          "name": "杜梨",
+          "job": "走方郎中"
+        },
+        "3": {
+          "id": "neighbor_s_trade_3",
+          "name": "宋不渡",
+          "job": "护货人"
+        },
+        "5": {
+          "id": "neighbor_guyue_0",
+          "name": "林正青",
+          "job": "篾匠"
+        },
+        "6": {
+          "id": "road_s_trade_post",
+          "name": "姜放",
+          "job": "驿使"
+        },
+        "7": {
+          "id": "road_s_trade_atelier",
+          "name": "苏廷木",
+          "job": "手艺人"
+        }
+      }
+    }
+  },
+  "references": {
+    "36059-161503": {
+      "title": "Flowers and Butterflies",
+      "artistDisplayName": "Ma Quan",
+      "objectDate": "",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/36059",
+      "isPublicDomain": true,
+      "image": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/36059/161503/main-image",
+      "sha256": "78dafc377dd3ac24bb4e7afd032f403fa12ec5ae67f5a5f93c9f404d04ae3047"
+    },
+    "49452-158328": {
+      "title": "Peach Blossoms and Peony",
+      "artistDisplayName": "Zhao Zhiqian",
+      "objectDate": "ca. 1860",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/49452",
+      "isPublicDomain": true,
+      "image": "https://collectionapi.metmuseum.org/api/collection/v1/iiif/49452/158328/main-image",
+      "sha256": "feda5be0c40e69df4e360a11da780b6803de42798c414b928174ab61b4799c9d"
+    },
+    "36030": {
+      "title": "Lady in a Bamboo Grove after Qiu Ying",
+      "artistDisplayName": "Shen Shuo",
+      "objectDate": "",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/36030",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/16_151_d1.jpg",
+      "sha256": "2e7bd977c3c2b3d4657559369510eb613c658d2cebc3500a51bd7608ef685460"
+    },
+    "737752": {
+      "title": "Scholar in Landscape",
+      "artistDisplayName": "Ni Tian",
+      "objectDate": "1894",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/737752",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/DP-42606-001.jpg",
+      "sha256": "97b1b58cde60983b5561b491c7da6306b331cc72267a688dc940201c989d1c15"
+    },
+    "50168": {
+      "title": "Winter landscape with fisherman",
+      "artistDisplayName": "Shi Zhong",
+      "objectDate": "late 15th–early 16th century",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/50168",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/DP-21612-002.jpg",
+      "sha256": "e03ef0df5d9b4827a6687faf9fefca9b3b1b084acbbf813077a41445a7657aba"
+    },
+    "49452": {
+      "title": "Peach Blossoms and Peony",
+      "artistDisplayName": "Zhao Zhiqian",
+      "objectDate": "ca. 1860",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/49452",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/DP161402.jpg",
+      "sha256": "f49abe9a7f05c83c89d183f977e7fc9a066a1107fee156b860d4d4d86e5526d0"
+    },
+    "36023": {
+      "title": "Fisherman and family",
+      "artistDisplayName": "Zhang Lu",
+      "objectDate": "16th century",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/36023",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/13_220_115.jpg",
+      "sha256": "1b66c54509db51c7bf403e94eca7234c22b127b5ce2b3d1148f16bf73f0dfd43"
+    },
+    "41468": {
+      "title": "Fisherman",
+      "artistDisplayName": "Wu Zhen",
+      "objectDate": "ca. 1350",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/41468",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/DP-18549-001.jpg",
+      "sha256": "1d4a605f1db8099866f8a4bde782200e4db648bcaf82d8b8f986bb5d702003cb"
+    },
+    "910543": {
+      "title": "Woman at her dressing table",
+      "artistDisplayName": "Leng Mei",
+      "objectDate": "early 18th century",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/910543",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/DP-34237-002.jpg",
+      "sha256": "886e2fab566371858d7bfbcc0ef09c5b76ac02517cebf64196e6203fd174d53a"
+    },
+    "737740": {
+      "title": "Beautiful lady",
+      "artistDisplayName": "Hu Xigui",
+      "objectDate": "1881",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/737740",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/LC-L_2016_67_12_001.jpg",
+      "sha256": "c9ece13cbd7f0a33ee72b253fadaa5e2f15987fd92b13671864e4976c62b704b"
+    },
+    "41906": {
+      "title": "Monk Gazing at Clouds",
+      "artistDisplayName": "Su Renshan",
+      "objectDate": "",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/41906",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/DP-30133-002.jpg",
+      "sha256": "9444f1415b500d277f9986003c21e52923f00428e31548d17ac86c2ef7e5f314"
+    },
+    "36041": {
+      "title": "Portrait of a Lady",
+      "artistDisplayName": "Unidentified artist",
+      "objectDate": "14th century",
+      "objectNumber": "",
+      "objectURL": "https://www.metmuseum.org/art/collection/search/36041",
+      "isPublicDomain": true,
+      "image": "https://images.metmuseum.org/CRDImages/as/web-large/29_100_476.JPG",
+      "sha256": "b1aa9e48e1015f421f597de8b63c27e28a69b2f96805225461f29f24143267bb"
+    }
+  }
+}

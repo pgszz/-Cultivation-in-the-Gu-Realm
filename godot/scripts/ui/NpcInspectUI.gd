@@ -5,6 +5,9 @@ var game: Node
 var person: Npc
 var panel: PanelContainer
 var portrait: TextureRect
+var likeness:=PaintedPortrait.new()
+var study:=StreetStudy.new()
+var identity_panel:PanelContainer
 var name_label: Label
 var role_label: Label
 var health_label: Label
@@ -40,12 +43,12 @@ func _ready() -> void:
 	UIStyle.fill(self)
 	mouse_filter=MOUSE_FILTER_STOP
 	var shade:=ColorRect.new()
-	shade.color=Color(0.015,0.04,0.04,0.65)
+	shade.color=UIStyle.SHADE
 	UIStyle.fill(shade)
 	add_child(shade)
 	panel=PanelContainer.new()
 	UIStyle.fill(panel)
-	panel.add_theme_stylebox_override("panel",UIStyle.box(Color("102321"),Color("72816a"),12))
+	panel.add_theme_stylebox_override("panel",UIStyle.surface(8))
 	add_child(panel)
 	resized.connect(_layout_panel)
 	_layout_panel()
@@ -54,18 +57,19 @@ func _ready() -> void:
 	panel.add_child(layout)
 	var heading:=HBoxContainer.new()
 	layout.add_child(heading)
-	var title:=UIStyle.label("人 物 查 看",23,UIStyle.GOLD)
+	var title:=UIStyle.title("人 物 查 看")
 	title.size_flags_horizontal=SIZE_EXPAND_FILL
 	heading.add_child(title)
-	close_button=UIStyle.button("返回地图 · Esc",close)
+	close_button=UIStyle.quiet_button("返回地图 · Esc",close)
 	heading.add_child(close_button)
 	var columns:=HBoxContainer.new()
 	columns.size_flags_vertical=SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation",16)
 	layout.add_child(columns)
 	var left:=UIStyle.card(columns,230)
+	identity_panel=left.get_parent()
 	left.get_parent().size_flags_horizontal=SIZE_FILL
-	name_label=UIStyle.label("",24,UIStyle.GOLD)
+	name_label=UIStyle.detail_title("")
 	name_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(name_label)
 	role_label=UIStyle.label("",14,UIStyle.DIM)
@@ -79,7 +83,14 @@ func _ready() -> void:
 	portrait.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	portrait.mouse_filter=MOUSE_FILTER_IGNORE
 	portrait.draw.connect(_draw_wounds)
-	left.add_child(portrait)
+	var identity:=HBoxContainer.new()
+	identity.add_theme_constant_override("separation",2)
+	likeness.custom_minimum_size.x=128
+	likeness.highlight=true
+	identity.add_child(likeness)
+	portrait.size_flags_horizontal=SIZE_EXPAND_FILL
+	identity.add_child(portrait)
+	left.add_child(identity)
 	health_label=UIStyle.label("",15)
 	left.add_child(health_label)
 	health_bar=UIStyle.meter(100,100,UIStyle.JADE)
@@ -94,7 +105,7 @@ func _ready() -> void:
 	var right:=UIStyle.card(columns)
 	var navigation:=HBoxContainer.new()
 	right.add_child(navigation)
-	for entry in [["attributes","属性"],["relations","关系"],["history","经历"],["status","状态"],["canon","原著"],["items","物品"]]:
+	for entry in [["attributes","属性"],["study","近看"],["relations","关系"],["history","经历"],["status","状态"],["canon","原著"],["items","物品"]]:
 		var button:=UIStyle.button(entry[1],select_tab.bind(entry[0]))
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		navigation.add_child(button)
@@ -102,6 +113,7 @@ func _ready() -> void:
 	details=UIStyle.rich(18)
 	details.custom_minimum_size.y=180
 	right.add_child(details)
+	right.add_child(study)
 	items_panel=VBoxContainer.new()
 	items_panel.size_flags_vertical=SIZE_EXPAND_FILL
 	items_panel.add_theme_constant_override("separation",8)
@@ -202,6 +214,7 @@ func show_person(target: Npc) -> void:
 
 func close() -> void:
 	hide()
+	study.clear()
 	person=null
 	game._world_attack_held=false
 	if game.running and not game.player.dead: game.paused=false
@@ -215,13 +228,16 @@ func select_tab(key: String) -> void:
 func refresh() -> void:
 	if not is_instance_valid(person): return
 	tabs.canon.visible=CanonPeople.has(person.resident_id)
+	tabs.study.visible=StreetStudy.available(person)
+	if active_tab=="study" and not tabs.study.visible: active_tab="attributes"
 	if active_tab=="canon" and not tabs.canon.visible: active_tab="attributes"
 	var info:=person.inspection_data()
 	info["social"]=person.social.save_data(person)
 	if active_tab=="attributes": info["intel"]=person.gu_arts.report(person)
 	if active_tab=="relations": info["bonds"]=person.social.relations(person)
 	info["tab"]=active_tab
-	info["talk_blocker"]=game.person_talk_blocker(person)
+	info["talk_blocker"]=game.person_talk_blocker(person,true)
+	info["close_blocker"]=game.person_talk_blocker(person)
 	info["limbs"]=person.limb_snapshot()
 	info["exchange_blocker"]=PersonExchange.blocker(game,person,person.dead)
 	if active_tab=="items":
@@ -242,6 +258,8 @@ func refresh() -> void:
 	_last_snapshot=info
 	name_label.text=info.name
 	role_label.text=info.faction+" · "+info.role
+	likeness.texture=PortraitArt.framed(person) if not person.dead and person.hp==person.max_hp and not LimbArt.missing(person.limbs) else null
+	likeness.visible=likeness.texture!=null
 	portrait.texture=null if LimbArt.missing(person.limbs) else NpcAppearance.portrait(person.get_appearance(),person.dead)
 	portrait.queue_redraw()
 	health_label.text="气血 %.0f / %.0f · %s" % [info.hp,info.max_hp,info.health]
@@ -256,8 +274,15 @@ func refresh() -> void:
 	affinity_bar.value=person.social.affinity+100
 	affinity_bar.modulate=person.social.tint(person)
 	summary.text="%s\n%s · %s\n衣着 · %s\n\n%s" % [info.place,info.relationship,info.activity,NpcAppearance.description(person.get_appearance()),info.description]
-	for key in tabs: UIStyle.selected(tabs[key],key==active_tab)
-	details.visible=active_tab!="items"
+	if person is WorldPerson and not person.neighbor.is_empty():
+		var friend:=person.game.population.streets.friend_of(person) as WorldPerson
+		var relation:String="" if friend==null else "\n"+person.neighbor.bond+"  ·  "+friend.npc_name+("（已故）" if StreetLife.knows_loss(person,friend) else "")
+		summary.text="[color=#efd097]%s · %s[/color]%s\n「%s」\n\n%s"%[person.neighbor.nature,StreetLife.mood(person),relation,person.neighbor.line,NpcAppearance.description(person.get_appearance())]
+	for key in tabs: UIStyle.current_tab(tabs[key],key==active_tab)
+	identity_panel.visible=active_tab!="study"
+	if active_tab=="study": study.present(person)
+	else: study.clear()
+	details.visible=active_tab not in ["items","study"]
 	items_panel.visible=active_tab=="items"
 	loot_all_button.visible=active_tab=="items" and person.dead
 	inventory_button.visible=active_tab!="items"
@@ -265,7 +290,13 @@ func refresh() -> void:
 	match active_tab:
 		"canon": details.text=CanonPeople.lore(person.resident_id)
 		"attributes":
-			details.text="[color=#d8bc7c]身份与能力[/color]\n\n身份    %s\n职责    %s\n修为    %s（试玩设定）\n持有蛊虫    %s\n杀招    %s\n[color=#93a99f]催动远睛蛊或望野枭蛾蛊可查持蛊。亲眼见过的蛊和杀招会记下。[/color]\n\n[color=#d8bc7c]战斗能力[/color]\n\n基础攻击    %.0f\n出手间隔    %.2f 秒\n追击速度    %.0f 像素/秒\n\n[color=#93a99f]以上为存活时的基础值。蛊师受击不足 %.0f 点仍能出招。[/color]" % [info.role,info.duty,["凡人","一转","二转","三转","四转","五转"][person.combat_rank],info.intel.gu,info.intel.combo,info.attack,info.interval,info.speed,CombatBalance.INTERRUPT]
+			var occupation:String="身份    "+info.role
+			if info.duty!=info.role: occupation+="\n职责    "+info.duty
+			else:
+				occupation+="\n眼下    "+("已故" if person.dead else String(info.activity))
+				if person is WorldPerson and not person.dead and not person.neighbor.is_empty():
+					occupation+="\n去处    "+person.route_names[person.route_index]
+			details.text="[color=#d8bc7c]身份与能力[/color]\n\n%s\n修为    %s（试玩设定）\n持有蛊虫    %s\n杀招    %s\n[color=#93a99f]催动远睛蛊或望野枭蛾蛊可查持蛊。亲眼见过的蛊和杀招会记下。[/color]\n\n[color=#d8bc7c]战斗能力[/color]\n\n基础攻击    %.0f\n出手间隔    %.2f 秒\n追击速度    %.0f 像素/秒\n\n[color=#93a99f]以上为存活时的基础值。蛊师受击不足 %.0f 点仍能出招。[/color]" % [occupation,["凡人","一转","二转","三转","四转","五转"][person.combat_rank],info.intel.gu,info.intel.combo,info.attack,info.interval,info.speed,CombatBalance.INTERRUPT]
 		"relations":
 			details.text="[color=#d8bc7c]与你的关系[/color]\n\n%s · %s    好感 %+d / 100\n%s\n\n[color=#d8bc7c]人物往来 · %d 人[/color]\n所属势力    %s\n\n" % [info.relationship,person.social.label(person),person.social.affinity,info.relationship_reason,info.bonds.size(),info.faction]
 			for bond in info.bonds:
@@ -284,7 +315,7 @@ func refresh() -> void:
 			if info.wound!="": injury+=" · "+info.wound
 			if info.hp<info.max_hp: injury+=" · 衣物破损"
 			var tip:="交谈不会自动消除敌对，死亡后不能继续提供服务。"
-			if info.talk_blocker=="" and info.wound!="":
+			if info.close_blocker=="" and info.wound!="":
 				tip="交谈时选择「帮忙包扎」，消耗 1 份绷带，最多恢复 18 点气血。"
 				if person.is_bleeding(): tip="包扎可以止血。"+tip
 				if person.bandaged: tip="伤口已包扎，可继续治疗至气血回满。"
@@ -293,7 +324,7 @@ func refresh() -> void:
 	talk_button.disabled=reason!=""
 	talk_button.text="交谈 · "+String(info.duty)
 	context_label.add_theme_color_override("font_color",UIStyle.DIM)
-	context_label.text=reason if reason!="" else "在交谈距离内，可继续办理相关事务。"
+	context_label.text=reason if reason!="" else ("可以隔柜交谈。包扎与随身物品交易需要绕到身边。" if info.close_blocker!="" else "在交谈距离内，可继续办理相关事务。")
 	if active_tab=="items": _refresh_items()
 
 func _limb_details() -> String:
@@ -426,7 +457,7 @@ func _loot_all() -> void:
 
 func _talk() -> void:
 	if not is_instance_valid(person): return
-	if game.person_talk_blocker(person)!="":
+	if game.person_talk_blocker(person,true)!="":
 		refresh()
 		return
 	var target:=person

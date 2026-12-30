@@ -1,0 +1,3 @@
+interface:
+  display_name: "蛊道 · 游戏界面"
+  short_description: "制作蛊道菜单与状态栏，实测两档窗口的可读性、点击和返回"

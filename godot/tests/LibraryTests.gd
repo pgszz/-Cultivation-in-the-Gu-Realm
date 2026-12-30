@@ -55,7 +55,7 @@ func run(main: Node) -> void:
 				complete=complete and cell.get_used_rect().get_area()>500 and cell.get_pixel(0,0).a<0.05
 				poses[hash(cell.get_data())]=true
 		test.expect(complete and poses.size()==24,"four directions, six painted poses "+id)
-	test.expect(moving==28 and looks.has(NpcAppearance.description(game.population.actors[PopulationSystem.SOUTH_TRADER].get_appearance())) and roles.size()==6 and sets.size()==LayeredActor.OUTFITS.size() and faces.size()==LayeredActor.LABELS.person.size(),"actual population includes the southern trader and uses all face and clothing sheets")
+	test.expect(moving==104 and looks.has(NpcAppearance.description(game.population.actors[PopulationSystem.SOUTH_TRADER].get_appearance())) and roles.size()==6 and sets.size()==LayeredActor.OUTFITS.size() and faces.size()==LayeredActor.LABELS.person.size(),"actual population includes the southern trader and uses all face and clothing sheets")
 	for i in LayeredActor.HATS.size(): test.expect(hats.has(i+1),"real use of hat "+str(i+1))
 	for i in LayeredActor.BELTS.size(): test.expect(belts.has(i+1),"real use of belt "+str(i+1))
 	for id in ["bai_clinic","xiong_clinic"]:

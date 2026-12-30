@@ -58,7 +58,7 @@ func _ready() -> void:
 	overview.add_theme_constant_override("separation",6)
 	var top:=HBoxContainer.new()
 	overview.add_child(top)
-	top.add_child(UIStyle.label("周身状况",20,UIStyle.GOLD))
+	top.add_child(UIStyle.section("周身状况"))
 	summary=UIStyle.label("",14,UIStyle.JADE)
 	summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	summary.size_flags_horizontal=SIZE_EXPAND_FILL
@@ -98,9 +98,7 @@ func _ready() -> void:
 	overview.add_child(triage)
 	priority_button=UIStyle.button("",_locate_priority)
 	priority_button.size_flags_horizontal=SIZE_EXPAND_FILL
-	priority_button.add_theme_stylebox_override("normal",UIStyle.box(Color("412b29"),Color("ad6653")))
-	priority_button.add_theme_stylebox_override("hover",UIStyle.box(Color("593630"),UIStyle.RED))
-	priority_button.add_theme_color_override("font_color",UIStyle.RED)
+	priority_button.theme_type_variation="DangerButton"
 	triage.add_child(priority_button)
 	supplies=UIStyle.label("",16,UIStyle.GOLD)
 	triage.add_child(supplies)
@@ -108,7 +106,7 @@ func _ready() -> void:
 	card.add_theme_constant_override("separation",6)
 	var heading:=HBoxContainer.new()
 	card.add_child(heading)
-	part_name=UIStyle.label("",24,UIStyle.GOLD)
+	part_name=UIStyle.detail_title("")
 	part_name.size_flags_horizontal=SIZE_EXPAND_FILL
 	heading.add_child(part_name)
 	status=UIStyle.label("",16)
@@ -130,7 +128,7 @@ func _ready() -> void:
 	links.add_theme_constant_override("separation",8)
 	card.add_child(links)
 	for item in [["背包药物  →","inventory"],["人物属性  →","character"]]:
-		var link:=UIStyle.button(item[0],game.open_journal.bind(item[1]))
+		var link:=UIStyle.quiet_button(item[0],game.open_journal.bind(item[1]))
 		link.size_flags_horizontal=SIZE_EXPAND_FILL
 		links.add_child(link)
 	visibility_changed.connect(func(): _receipt="")

@@ -80,15 +80,42 @@ func aim(at:Vector2) -> void:
 
 func render(path:String,title:String) -> void:
 	label.text=title
+	# This fixture pauses automatic processing and manually steps the live projectiles.
+	game.fx.materials.refresh(game.fx)
 	game.player.queue_redraw()
 	game.fx.queue_redraw()
-	game.top.queue_redraw()
+	game.top._process(0)
 	await game.get_tree().process_frame
 	await game.get_tree().process_frame
 	# Render deterministically even if another desktop window covers the test window.
 	RenderingServer.force_draw()
 	var err:=game.get_viewport().get_texture().get_image().save_png(path)
 	expect(err==OK,"rendered "+path.get_file())
+
+# Check live shader output independently from the underlying sprite, glow and HUD.
+func _attack_pixels(kind:String, point:Vector2) -> void:
+	var layer:Node2D=game.top.attacks.layers[kind]
+	expect(layer.visible and layer.material is ShaderMaterial,"active attack shader "+kind)
+	var view:=game.get_viewport()
+	var reference:Image=view.get_texture().get_image()
+	var at:Vector2=game.top.get_global_transform_with_canvas()*point
+	var center:=Vector2i(at*Vector2(reference.get_size())/view.get_visible_rect().size)
+	var rect:=Rect2i(center-Vector2i(76,76),Vector2i(152,152)).intersection(Rect2i(Vector2i.ZERO,reference.get_size()))
+	layer.hide()
+	RenderingServer.force_draw()
+	var without:Image=view.get_texture().get_image()
+	layer.show()
+	expect(rect.has_area() and reference.get_region(rect).get_data()!=without.get_region(rect).get_data(),"visible pixels from "+kind)
+
+func _crescent(pr:Dictionary, strong:bool) -> void:
+	var layer:Node2D=game.top.attacks.layers.crescent
+	var at:Vector2=pr.pos+GuVfx.CAST_HEIGHT
+	expect(layer.quads.size()==1,"one crescent per live moon projectile")
+	if layer.quads.size()!=1: return
+	var q:PackedVector2Array=layer.quads[0]
+	expect(q[0].lerp(q[2],0.5).distance_to(at)<0.05,"crescent centered on projected projectile")
+	expect(absf(q[0].distance_to(q[1])-3.2*pr.r)<0.05 and (layer.tints[0].a>0.5)==strong,"crescent uses true radius and power")
+	_attack_pixels("crescent",at)
 
 func run(main:Node) -> void:
 	game=main
@@ -125,6 +152,10 @@ func run(main:Node) -> void:
 	game._update_projectiles(0.25)
 	expect(pr.trail.size()>2 and pr.trail.size()<=16,"actual moving projectile builds bounded trail")
 	await render("res://shot_guvfx_moon.png","月光蛊 · 月牙弹道与方向拖尾")
+	_crescent(pr,false)
+	var wake:Node2D=game.top.attacks.layers.wake
+	expect(wake.visible and wake.quads.size()==1 and wake.quads[0][1].lerp(wake.quads[0][2],0.5).distance_to(pr.pos+GuVfx.CAST_HEIGHT)<0.05,"wake ends at the live blade")
+	await _attack_pixels("wake",pr.pos+GuVfx.CAST_HEIGHT-Vector2.RIGHT*35)
 	reset()
 	cast("little_light",1)
 	cast("moon_blade")
@@ -132,12 +163,14 @@ func run(main:Node) -> void:
 	expect(pr.r==12 and pr.dmg==52 and p.yuan==31.5,"assisted crescent doubles radius and damage at existing combined cost")
 	game._update_projectiles(0.25)
 	await render("res://shot_guvfx_light.png","小光辅助 · 更大的月牙、银白刃缘与掌心星光")
+	_crescent(pr,true)
 	# Actual wall collision creates one impact, with no later phantom projectile.
 	game._update_projectiles(0.6)
 	expect(game.projectiles.is_empty() and count("moon_hit")==1,"wall consumes projectile and produces exactly one impact")
 	await render("res://shot_guvfx_impact.png","月刃命中墙壁 · 碎光只在真实碰撞处出现")
 	game.top._process(0)
-	expect(not game.top._had_content,"empty top layer clears the last projectile drawing")
+	expect(not game.top._had_content and game.top.attacks.layers.crescent.quads.is_empty(),"empty top layer clears the last projectile drawing")
+	expect(wake.quads.is_empty() and not wake.visible,"collision clears the lunar wake")
 
 	# NPC and enemy hits use the same impact hook, including lethal targets.
 	reset()
@@ -166,17 +199,22 @@ func run(main:Node) -> void:
 		game.damage_player(10)
 		var last:Dictionary=visuals.events[-1]
 		expect(last.kind=="guard_hit" and last.reduced>0 and last.id==id,"funded guard reports actual reduction for "+id)
+		visuals.advance(0.065,game)
+		expect(visuals.shell.visible and visuals.shell.source==id and visuals.shell.paint.get_shader_parameter("impact_age")<1,"guard surface reacts to a real block "+id)
 		await render("res://shot_guvfx_"+id+".png",GameData.GU[id].name+" · 护体材质 / 受击反馈")
 		p.iframes=0
 		p.yuan=0
 		game.damage_player(10)
 		expect(not visuals.snapshot(game).has("guard") and visuals.events[-1].kind=="guard_break","unfunded guard collapses before drawing for "+id)
+		visuals.advance(0,game)
+		expect(not visuals.shell.visible,"depleted guard no longer renders "+id)
 		reset()
 		cast(id)
 		game.paused=true
 		game.move_gu(instances[id].id,"bag")
 		visuals.advance(0.1,game)
 		expect(not visuals.active.has("guard") and count("awaken")==0,"removing guard during paused menu clears its aura and activation for "+id)
+		expect(not visuals.shell.visible,"pause clears a removed guard "+id)
 
 	reset()
 	cast("copper_skin")
@@ -288,6 +326,7 @@ func run(main:Node) -> void:
 	game._update_projectiles(0.2)
 	expect(not game.projectiles.is_empty() and game.projectiles[0].trail.size()<=8 and visuals.snapshot(game).get("guard","")=="iron_skin","low quality keeps real projectile and guard identity")
 	await render("res://shot_guvfx_low.png","低画质 · 保留月牙轮廓、护体材质与受击识别")
+	_crescent(game.projectiles[0],false)
 	for i in 100: visuals.emit("moon_hit",p.position,"moon_blade",0.3,{"angle":0,"strong":false})
 	expect(visuals.events.size()<=32,"low-quality burst backlog has a hard bound")
 	visuals.advance(1,game)
@@ -296,9 +335,76 @@ func run(main:Node) -> void:
 	await motion_preview()
 	await projectile_styles()
 	await _clashes()
+	await _shader_materials()
+	await _streams()
 	if OS.get_environment("GUDAO_MOTION_PREVIEW")=="1": await record_moves()
+	if OS.get_environment("GUDAO_STREAM_PREVIEW")=="1": await _record_jets()
+	_stream_damage()
 	print("GUVFXTEST checked=%d failures=%s"%[checked,str(failures)])
 	game.get_tree().quit(0 if failures.is_empty() else 1)
+
+func _shader_materials() -> void:
+	var fx:Fx=game.fx
+	var layers:=fx.materials.layers
+	var start:=HouseInterior.ORIGIN+Vector2(-80,0)
+	var hit:=start+Vector2(196,24)
+	launch("ember_moth",start,196)
+	await aim(hit)
+	game._update_projectiles(0.16)
+	fx.impact_mark(hit,Vector2.RIGHT,true)
+	fx._process(0.11)
+	game.player._process(0.11)
+	await render("res://shot_guvfx_materials.png","焰星蛊 · 弹道与地物冲击")
+	if game.projectiles.is_empty() or layers.trail.quads.is_empty():
+		expect(false,"fire projectile has a shader ribbon")
+		return
+	var pr:Dictionary=game.projectiles[0]
+	var end:Vector2=pr.pos+GuSpellArt.flight_offset(Vector2(pr.vel).normalized(),pr.travel,"fire")
+	var tip:PackedVector2Array=layers.trail.quads.back()
+	expect(tip[1].lerp(tip[2],0.5).distance_to(end)<0.05,"shader ribbon ends at projected flame")
+	var age:float=fx.impacts.back().life
+	var clock:=fx.gu.clock
+	game.paused=true
+	fx._process(1)
+	expect(fx.impacts.back().life==age and fx.gu.clock==clock and layers.trail.quads.back()==tip,"pause holds the impact, ribbon and material clock")
+	# Render exactly the same scene with one pass at a time disabled. Check both the
+	# effect bounds and a patch outside them, without relying on a specific GPU's colors.
+	var view:=game.get_viewport()
+	var transform:=fx.get_global_transform_with_canvas()
+	var reference:Image=view.get_texture().get_image()
+	# canvas_items stretch keeps logical coordinates even in a smaller window.
+	var pixel_scale:=Vector2(reference.get_size())/view.get_visible_rect().size
+	for kind in ["glow","distortion","trail","sparks","smoke"]:
+		var layer:Node2D=layers[kind]
+		expect(layer.visible and layer.material is ShaderMaterial,"active material "+kind)
+		var center:Vector2=(transform*(end if kind=="trail" else hit))*pixel_scale
+		var area:=Rect2i(Vector2i(center)-Vector2i(90,90),Vector2i(180,180))
+		layer.hide()
+		RenderingServer.force_draw()
+		var without:Image=view.get_texture().get_image()
+		expect(reference.get_region(area).get_data()!=without.get_region(area).get_data(),"visible pixels from "+kind)
+		var outside:=Rect2i(20,20,80,80)
+		expect(reference.get_region(outside).get_data()==without.get_region(outside).get_data(),"unchanged HUD outside "+kind)
+		layer.show()
+	game.low_quality=true
+	fx._process(0)
+	expect(not layers.distortion.visible and not layers.smoke.visible and layers.trail.visible and layers.glow.visible,"low quality drops scene sampling and smoke during pause")
+	await render("res://shot_guvfx_materials_low.png","低画质 · 焰星蛊与地物冲击")
+	for i in 30: game.projectiles.append(pr.duplicate(true))
+	fx._process(0)
+	expect(layers.trail.quads.size()<=12*6 and game.projectiles.size()==31,"low-quality ribbons stay bounded without removing missiles")
+	game.low_quality=false
+	fx._process(0)
+	expect(layers.distortion.visible and layers.smoke.visible and layers.trail.quads.size()<=24*13,"normal material budget returns on the same paused frame")
+	game.paused=false
+	game.projectiles.clear()
+	fx._process(1)
+	expect(layers.values().all(func(layer): return not layer.visible and layer.quads.is_empty()),"removed projectiles and expired hits leave no shader geometry")
+	fx.impact_mark(hit,Vector2.RIGHT,true)
+	fx._process(0.05)
+	fx.clear_transients()
+	expect(layers.values().all(func(layer): return not layer.visible and layer.quads.is_empty()),"scene clear retires all material layers immediately")
+	reset()
 
 func motion_preview() -> void:
 	# Fixed simulation steps render the production effects, rather than illustrative replacements.
@@ -362,10 +468,21 @@ func projectile_styles() -> void:
 			launch(id,base,124.0)
 			expect(p.animation.cast_id==id and game.projectiles.size()==amount and count("element_hit")==0,"projectile cast "+id)
 			game._update_projectiles(0.13)
+			game.fx._process(0.0)
 			p._process(0.13)
 			for pr in game.projectiles:
 				expect(pr.gu_id==id and pr.trail.size()>1 and pr.trail.size()<=(8 if low else 16),"moving trail "+id)
-			if not styles.has(style): await render(prefix+".png",GameData.GU[id].name+" · 出手")
+			if not styles.has(style):
+				await render(prefix+".png",GameData.GU[id].name+" · 出手")
+				if style=="thunder":
+					var arc:Node2D=game.top.attacks.layers.arc
+					expect(arc.visible!=low and arc.quads.size()==(0 if low else amount),"only the extra arc is quality gated")
+					if not low and not arc.quads.is_empty():
+						var shot:Dictionary=game.projectiles[0]
+						var head:Vector2=shot.pos+GuSpellArt.flight_offset(Vector2(shot.vel).normalized(),shot.travel,style)
+						var q:PackedVector2Array=arc.quads[0]
+						expect(q[1].lerp(q[2],0.5).distance_to(head)<0.05,"arc tip follows the projected thunder projectile")
+						_attack_pixels("arc",head)
 			game._update_projectiles(0.8)
 			game.fx._process(0.1)
 			p._process(0.4)
@@ -377,7 +494,7 @@ func projectile_styles() -> void:
 			styles[style]=true
 			game.fx._process(0.27)
 			expect(count("element_hit")==0,"landing retires "+id)
-		expect(casts==23 and styles.size()==9,"23 ranged Gu and 9 visual families in each quality mode")
+		expect(casts==22 and styles.size()==9,"22 projectile Gu and 9 visual families in each quality mode")
 	game.low_quality=false
 	reset()
 	base=outdoor_lane()
@@ -452,8 +569,16 @@ func _clashes() -> void:
 			expect(game.fx.clashes.bursts[0].pos.distance_to((start+end)*0.5)<0.15,"swept collision midpoint")
 		game.fx._process(0.08)
 		await render("res://shot_guvfx_clash"+("_low" if low else "")+".png","实战对波 · 月刃相消")
+		var wave:Node2D=game.top.attacks.layers.wave
+		expect(wave.visible!=low and wave.quads.size()==(0 if low else 1),"one high quality shockwave, no low quality pass")
+		if not low: _attack_pixels("wave",(start+end)*0.5+GuVfx.CAST_HEIGHT)
+		# Render shrinking shards before expiry. The test runner also checks renderer errors.
+		game.fx._process(0.50)
+		await render("res://shot_guvfx_clash_fade"+("_low" if low else "")+".png","实战对波 · 碎光消散")
+		expect(game.fx.clashes.bursts.size()==1 and game.fx.materials.layers.sparks.visible,"fading clash still draws its sparks")
 		game.fx._process(0.7)
-		expect(game.fx.clashes.bursts.is_empty(),"clash removes itself")
+		game.top._process(0)
+		expect(game.fx.clashes.bursts.is_empty() and wave.quads.is_empty() and not wave.visible,"clash removes itself")
 	game.low_quality=false
 	launch("stream_gu",start,180)
 	game.spawn_projectile(end,Vector2.LEFT*370,20,"fire","enemy",{"gu_id":"ember_moth"})
@@ -486,7 +611,7 @@ func _clashes() -> void:
 	p.position=end-Vector2.RIGHT*32
 	game.spawn_projectile(end,Vector2.LEFT*460,20,"moon","enemy",moon)
 	game._update_projectiles(0.15)
-	expect(p.hp<100 and game.projectiles.size()==1 and game.fx.clashes.bursts.is_empty(),"a player hit before the crossing cannot retroactively block it")
+	expect(p.hp<100 and count("moon_hit")==1 and game.projectiles.size()==1 and game.fx.clashes.bursts.is_empty(),"a player hit before the crossing cannot retroactively block it")
 	for pair in NpcGuArts.ARTS.values():
 		reset()
 		p.position=start
@@ -516,3 +641,164 @@ func _clashes() -> void:
 	cast("ember_moth",1)
 	expect(game.projectiles.size()==2 and game.projectiles[-1].art=="","expired field primer")
 	reset()
+
+func _equip_jet(id:String,rank:int=1) -> void:
+	reset()
+	game.player.rank=rank
+	game.player.position=HouseInterior.ORIGIN+Vector2(-125,24)
+	game.player.utility_gu.cooldowns.clear()
+	game.player.skill_slots[0]=instances[id].id
+	game.player.gu_bar.page=0
+	instances[id].cast_left=0
+
+func _jet_key(down:bool) -> void:
+	var event:=InputEventKey.new()
+	event.keycode=KEY_1
+	event.pressed=down
+	if down: game._unhandled_input(event)
+	else: game._input(event)
+
+func _streams() -> void:
+	var s:StreamCombat=game.streams
+	var p:Player=game.player
+	_equip_jet("red_lotus_moth",2)
+	_jet_key(true)
+	s.tick(game,0.9)
+	_jet_key(false)
+	expect(game.projectiles.size()==5 and s.slot==-1 and not ElementJet.supports("frost_midge") and not ElementJet.supports("rain_needle"),"holding a fan only fires the original five shots, frost and rain do not become jets")
+	_equip_jet("sun_ember_scarab",4)
+	_jet_key(true)
+	s.tick(game,0.18,p.position+Vector2.RIGHT*240)
+	await render("res://shot_stream_windup.png","日烬金龟蛊 · 掌心蓄火")
+	var energy:Node2D=game.top.attacks.layers.knot
+	expect(energy.visible and energy.quads.size()==1 and s.hero==null,"windup gathers light without producing an early stream")
+	_jet_key(false)
+	game.top._process(0)
+	expect(not energy.visible and energy.quads.is_empty(),"releasing early removes light without a ghost projectile")
+	expect(game.projectiles.is_empty() and p.yuan==44 and s.hero==null and p.utility_gu.cooldowns.is_empty(),"stream-only tap costs nothing and never releases a bolt")
+	_equip_jet("ember_moth")
+	var end:=p.position+Vector2.RIGHT*249
+	await aim(end)
+	_jet_key(true)
+	s.tick(game,0.2,end)
+	expect(game.projectiles.is_empty() and p.yuan==44,"hybrid waits for tap or hold")
+	_jet_key(false)
+	expect(game.projectiles.size()==1 and game.projectiles[0].dmg==20 and p.yuan==34,"hybrid tap keeps full projectile")
+	_equip_jet("ember_moth")
+	_jet_key(true)
+	s.tick(game,0.7,end)
+	expect(game.projectiles.is_empty() and p.yuan==38 and s.hero!=null,"three paid pulses across a long frame")
+	if s.hero!=null:
+		await render("res://shot_stream_fire.png","焰星蛊 · 长按喷火，松开即停")
+		_attack_pixels("jet",s.hero.start.lerp(s.hero.tip,0.5)+GuVfx.CAST_HEIGHT)
+		var hand:=AttackLayers.palm(s.hero,false)
+		s.tick(game,0.05,end+Vector2.DOWN*37)
+		expect(hand==AttackLayers.palm(s.hero,false),"same facing keeps the outlet at the palm")
+		expect(s.hero.direction.y>0 and p.yuan==38,"turn between pulses free of extra charges")
+	_jet_key(false)
+	game.top._process(0)
+	expect(game.projectiles.is_empty() and s.hero==null and not game.top.attacks.layers.jet.visible and instances.ember_moth.cast_left>0,"release clears geometry and starts cooldown without bonus shot")
+	_equip_jet("ember_moth")
+	p.yuan=2
+	_jet_key(true)
+	s.tick(game,0.5,end)
+	expect(p.yuan==0 and s.slot==-1 and s.hero==null,"last payment stops cleanly")
+	_equip_jet("stream_gu")
+	_jet_key(true)
+	s.tick(game,0.3,end)
+	instances.stream_gu.location="bag"
+	s.tick(game,0.1,end)
+	expect(s.slot==-1 and s.hero==null,"unequip stops held stream")
+	_equip_jet("stream_gu")
+	_jet_key(true)
+	game._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_jet_key(false)
+	expect(game.projectiles.is_empty() and p.yuan==44,"lost focus cannot queue a tap")
+	_jet_key(true)
+	s.tick(game,0.31,end)
+	game.paused=true
+	s.tick(game,0.3,end)
+	expect(s.slot==-1 and s.hero==null,"menu cancels stream")
+	game.paused=false
+	_equip_jet("sun_ember_scarab",4)
+	p.position=HouseInterior.ORIGIN+Vector2(190,24)
+	_jet_key(true)
+	s.tick(game,0.31,p.position+Vector2.RIGHT*480)
+	expect(s.hero!=null and not s.hero.obstacle.is_empty() and s.hero.tip.distance_to(p.position)<180,"wall stops a sustained flame at first contact")
+	await render("res://shot_stream_sun.png","日烬金龟蛊 · 喷流遇墙")
+	if s.hero!=null:
+		expect(energy.quads.size()==2,"wall contact draws only at palm and first impact")
+		await _attack_pixels("knot",s.hero.start+Vector2.UP*29+AttackLayers.palm(s.hero,false))
+	_jet_key(false)
+
+func _record_jets() -> void:
+	var path:="res://jet_frames/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+	var p:Player=game.player
+	var dt:=1.0/30
+	var boards:={}
+	var objects:Dictionary=game.world.destruction.objects
+	for key in objects.keys():
+		if objects[key].kind=="plank":
+			boards[key]=objects[key]
+			objects.erase(key)
+	game.world.interior.queue_redraw()
+	label.position=Vector2(270,64)
+	var ids:=["red_lotus_moth","ember_moth","ember_moth","sun_ember_scarab"]
+	var titles:=["红莲蛾   ·   只点喷，每次扇射五枚","焰星蛊   ·   点按发火弹","焰星蛊   ·   长按喷火，随鼠标转向","日烬金龟蛊   ·   只持续喷火，松开即停"]
+	var frame_id:=0
+	for part in ids.size():
+		var id:String=ids[part]
+		_equip_jet(id,GameData.GU[id].rank)
+		game.logs.clear()
+		p.skill_slots.fill("")
+		p.skill_slots[0]=instances[id].id
+		p._process(0)
+		var dest:=p.position+Vector2(235,0)
+		await aim(dest)
+		game.camera.zoom=Vector2.ONE*2.1
+		game.camera.force_update_scroll()
+		var event:=InputEventMouseMotion.new()
+		event.position=game.get_viewport().get_canvas_transform()*dest
+		game._input(event)
+		_jet_key(true)
+		if part==1: _jet_key(false)
+		var count_frames:=40 if part<2 else 68
+		for i in count_frames:
+			if i==count_frames-6 and part!=1: _jet_key(false)
+			var target:=dest+Vector2.DOWN*sin((i-10)*0.113)*48.0
+			game.streams.tick(game,dt,target)
+			game._update_projectiles(dt)
+			p._process(dt)
+			game.fx._process(dt)
+			game.hud.player_panel.refresh()
+			await render(path+"%03d.png"%frame_id,titles[part])
+			frame_id+=1
+		expect(game.streams.slot==-1,"preview ended with no held beam "+id)
+	objects.merge(boards)
+	game.world.interior.queue_redraw()
+
+func _stream_damage() -> void:
+	var start:=outdoor_lane()
+	_equip_jet("ember_moth")
+	var p:Player=game.player
+	p.position=start
+	var closer:Enemy=game.spawn_enemy("sun_ember_scarab",start+Vector2.RIGHT*63)
+	var further:Enemy=game.spawn_enemy("moon_blade",start+Vector2.RIGHT*114)
+	var hp:=closer.hp
+	var back_hp:=further.hp
+	_jet_key(true)
+	game.streams.tick(game,0.29,further.position)
+	expect(closer.hp==hp-4 and closer.status.burn==1 and further.hp==back_hp,"first paid fire pulse burns only nearest target")
+	game.streams.tick(game,0.1,further.position)
+	expect(closer.hp==hp-4,"no damage between paid pulses")
+	game.streams.tick(game,0.1,further.position)
+	expect(closer.hp==hp-8 and p.yuan==40,"two payments deal exactly two direct hits")
+	_jet_key(false)
+	p.skill_slots[0]=instances.stream_gu.id
+	instances.stream_gu.cast_left=0
+	_jet_key(true)
+	game.streams.tick(game,0.29,further.position)
+	expect(closer.status.burn==0 and closer.status.wet>0 and further.hp==back_hp,"stream water extinguishes the nearest target")
+	game.enter_house(World.HOUSE_DATA[2])
+	expect(game.streams.hero==null and game.streams.slot==-1,"changing rooms clears active jet and held slot")

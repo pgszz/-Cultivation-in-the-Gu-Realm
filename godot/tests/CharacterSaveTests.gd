@@ -131,9 +131,38 @@ func journey_death_checks(repo: CharacterSaves, id: String, snapshot: Dictionary
 		data.population.people[MountainJourney.BAI]=invalid
 		test.expect(not repo.save_character(id,data),"reject inconsistent Bai death "+str(invalid))
 
+func periodic_checks(snapshot:Dictionary) -> void:
+	var repo:=CharacterSaves.new("user://periodic_unit")
+	var id:=repo.create_character("行路人")
+	var live:=snapshot.duplicate(true)
+	live.inventory.timber=32
+	test.expect(repo.save_character(id,live),"initial live profile for periodic save")
+	live.inventory.timber=47
+	test.expect(repo.begin_periodic(id,live) and repo._encoder.is_started(),"periodic encoding runs on a private copy")
+	live.inventory.timber=66
+	test.expect(repo.finish_periodic() and repo.load_character(id).inventory.timber==47,"worker cannot see later inventory changes")
+	test.expect(repo.begin_periodic(id,live),"start a periodic save before a transaction")
+	live.inventory.timber=81
+	test.expect(repo.save_character(id,live) and repo.finish_periodic() and repo.load_character(id).inventory.timber==81,"a late periodic result never replaces a newer transaction")
+	var file:=repo.path_for(id)
+	var original:=FileAccess.get_file_as_string(file)
+	test.expect(repo.begin_periodic(id,live),"start a periodic save before an external change")
+	write(file,"{broken")
+	test.expect(not repo.finish_periodic() and FileAccess.get_file_as_string(file)=="{broken","periodic commit rechecks the original file")
+	write(file,original)
+	test.expect(repo.begin_periodic(id,live),"start a periodic save before a write failure")
+	DirAccess.make_dir_recursive_absolute(file+".tmp")
+	test.expect(not repo.finish_periodic() and FileAccess.get_file_as_string(file)==original,"failed periodic write preserves the last valid file")
+	DirAccess.remove_absolute(file+".tmp")
+	test.expect(not repo.begin_periodic(id,{"version":8}) and FileAccess.get_file_as_string(file)==original,"reject incomplete data before encoding")
+	test.expect(repo.begin_periodic(id,live) and repo.mark_dead(id,live,"测试") and repo.finish_periodic() and repo.is_dead(id) and repo._read(file).hp==0,"death takes precedence over a pending autosave")
+	var next_id:=repo.create_character("远行人")
+	test.expect(repo.save_character(next_id,live) and repo.begin_periodic(next_id,live) and repo.delete_character(next_id) and repo.finish_periodic() and not FileAccess.file_exists(repo.path_for(next_id)),"delete cannot be undone by a late autosave")
+
 func repository_checks() -> void:
 	var repo:=CharacterSaves.new("user://character_unit")
 	var snapshot:Dictionary=game._snapshot()
+	periodic_checks(snapshot)
 	for title in ["","  ","../bad","方[源]","abcdefghijklmnopq"]:
 		test.expect(repo.create_character(title).is_empty(),"reject invalid name "+title)
 	var id:=repo.create_character("独立存档")
@@ -258,6 +287,9 @@ func run(main: Node) -> void:
 		test.expect(screen.loading.visible and not game.running and not game.started,"repeated enter cannot replace a pending request")
 		await watch_loading(screen,"new")
 		test.expect(game.started and game.character_id==state.a and game.character_name=="山行客","GUI enters selected character")
+		var arrival:World=game.world
+		var keys:=arrival._chunk_keys(Rect2(arrival.camera_pos,arrival.view_size).grow(GameData.TILE))
+		test.expect(not arrival.preparing_arrival and not keys.is_empty() and keys.all(func(key): return arrival.terrain_chunks.has(key)),"entry has already painted every visible ground chunk")
 		test.expect(game.player.rank==0 and game.player.yuan==0 and game.player.captured.is_empty(),"new character is mortal before save-isolation fixture")
 		test.expect(inv.has_item("moon_petals",10) and gus.owned_gus.is_empty(),"new character has canonical starter inventory")
 		CanonTests.prepare_cultivator(game)

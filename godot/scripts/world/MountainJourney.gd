@@ -59,9 +59,36 @@ static func stamp(value:float) -> String:
 # 青茅历以开局日为元年正月初一，每月三十日。计时与天色、村民作息共用。
 const DAY := 180.0
 const START := 60.0
+const MINUTES_PER_SECOND := 1440.0/DAY
+const PERIODS := ["早晨","中午","傍晚","深夜"]
+const PERIOD_STARTS := [6,11,17,22]
+const SEASONS := ["春","夏","秋","冬"]
+
+static func minute_of_day(absolute:float) -> float:
+	return fposmod(absolute*MINUTES_PER_SECOND,1440.0)
+
+static func period(absolute:float) -> String:
+	var hour:=minute_of_day(absolute)/60.0
+	for i in range(PERIODS.size()-1,-1,-1):
+		if hour>=PERIOD_STARTS[i]: return PERIODS[i]
+	return PERIODS[-1]
+
+static func season(absolute:float) -> String:
+	return SEASONS[floori(absolute/DAY/90.0)%4]
+
+static func daylight_loss(absolute:float) -> float:
+	var hour:=minute_of_day(absolute)/60.0
+	return 1.0-smoothstep(4.75,7.75,hour)+smoothstep(17.0,21.0,hour)
+
+static func village_awake(minutes:float) -> bool:
+	return minutes>=360.0 and minutes<1080.0
+
+static func moon_up(absolute:float) -> bool:
+	var minute:=minute_of_day(absolute)
+	return minute<360.0 or minute>=1080.0
 
 static func calendar(value:float,origin:float=START) -> String:
-	var minute:=floori((origin+maxf(value,0))*8.0)
+	var minute:=floori((origin+maxf(value,0))*MINUTES_PER_SECOND)
 	var day:=minute/1440
 	return "%d年%02d月%02d日  %02d:%02d"%[day/360+1,day/30%12+1,day%30+1,minute/60%24,minute%60]
 
@@ -70,7 +97,8 @@ func date_at(value:float) -> String:
 
 func sync_clock() -> void:
 	game.day_time=dawn+clock
-	game.population.day_clock=fposmod(game.day_time*8,1440)
+	game.population.day_clock=minute_of_day(game.day_time)
+	game.weather.sync(game)
 
 func due(index:int) -> float:
 	return TIMES[index]+(60 if wine=="player" and index>=3 else 0)
@@ -187,7 +215,7 @@ static func valid(data:Variant) -> bool:
 	if not data.get("center") is Array or data.center.size()!=2: return false
 	for value in data.center:
 		if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(value): return false
-	if data.outcome=="ice" and not Rect2(0,0,GameData.MAP_W*32,GameData.MAP_H*32).has_point(Vector2(data.center[0],data.center[1])): return false
+	if data.outcome=="ice" and not TerrainLayers.bounds(0).has_point(Vector2(data.center[0],data.center[1])): return false
 	return true
 
 func restore(main:Node,data:Dictionary,legacy_time:float=START) -> void:
@@ -349,8 +377,8 @@ func _fall(id:String,reason:String) -> void:
 func _event() -> String:
 	match stage:
 		1:
-			if not alive(YUAN): return "后山瀑布旁传来酒香。方源已经身故，山道上空无一人。"
-			return "方源动身往后山寻酒虫。瀑布后那道石缝，只够一个人侧身进去。" if wine=="" else "枯藤间的酒虫早已被你取走。方源转向古月商铺打听消息。"
+			if not alive(YUAN): return "巨石支瀑旁传来酒香。方源已经身故，山道上空无一人。"
+			return "方源动身往后山寻酒虫。支瀑下的巨石被水流冲出一道窄缝。" if wine=="" else "枯藤间的酒虫早已被你取走。方源转向古月商铺打听消息。"
 		2:
 			if wine=="player": return "你先一步取走酒虫。狼潮及以后的山事推迟四个时辰（游玩一分钟）。"
 			if not alive(YUAN): return "方源已经身故。密洞里的遗藏仍然无人问津。"
@@ -421,6 +449,7 @@ func tick(delta:float) -> void:
 		if stage<9: until=minf(until,due(stage+1))
 		if tide.running() and tide.next_in()>0: until=minf(until,clock+tide.next_in())
 		var dt:=until-clock
+		game.population.day_clock=minute_of_day(dawn+until)
 		game.population.tick(dt)
 		if tide.tick(dt): changed=true
 		if game.player.dead: return

@@ -32,6 +32,7 @@ var dead := false
 var moving := false
 
 var wildlife_slot := ""
+var instincts:WildInstinct
 var tide_id := "" # 狼潮独立编号，不占常驻栖息地名额。
 var habitat_id := ""
 var age_seconds := 0.0
@@ -42,6 +43,7 @@ var cultivating := false
 var calm_seconds := 0.0
 var threat_time := 0.0
 var wildlife_animation: WildlifeAnimation
+var world:World
 
 var status := {
 	"burn": 0.0, "poison": 0.0, "wet": 0.0,
@@ -158,6 +160,7 @@ func refresh_growth() -> void:
 
 func life_description() -> String:
 	var text:=growth_name()
+	if instincts!=null and not dead and not cultivating: text+=" · "+WildInstinct.ACTIVITY.get(state,"游荡")
 	if growth_ratio()<1.0: text+=" · 成长 %d%%"%int(growth_ratio()*100)
 	if is_monster:
 		text+=" · "+WildlifeSystem.CULTIVATION_NAMES[cultivation_stage]
@@ -174,7 +177,15 @@ func _process(delta: float) -> void:
 	if is_visible_in_tree(): queue_redraw()
 
 
+func visual_position() -> Vector2:
+	return GroundPose.project(world,position)
+
 func _draw() -> void:
+	if world!=null:
+		var lift:=GroundPose.align_body(self,world)
+		if wildlife_animation!=null:
+			var light:=Vector3.ZERO if low_detail or dead else GroundPose.shade(world,position)
+			wildlife_animation.place_on_slope(lift,light)
 	var bob := sin(_t * 4.0) * 1.5
 	var near := player_pos.distance_to(position) < 520.0 and not low_detail
 	# 影子

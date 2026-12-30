@@ -440,7 +440,7 @@ static func valid(data:Variant,elapsed:float) -> bool:
 			var row:Variant=data.entries.get("%d.%d"%[i,n])
 			if row is String and row in RESOLVED: continue
 			if elapsed>=330 or not row is Dictionary or not row.get("status") is Dictionary: return false
-			if not _number(row.get("x"),GameData.MAP_W*32-1) or not _number(row.get("y"),GameData.MAP_H*32-1): return false
+			if not _number(row.get("x"),GameData.MAP_END.x*32-1,GameData.MAP_MIN.x*32) or not _number(row.get("y"),GameData.MAP_END.y*32-1,GameData.MAP_MIN.y*32): return false
 			if not _number(row.get("hp"),60) or row.hp<=0 or not _number(row.get("dir"),TAU,-TAU): return false
 			if not _number(row.get("cd"),60) or not _number(row.get("stun"),60) or not _number(row.get("threat"),60): return false
 			for key in row.status:

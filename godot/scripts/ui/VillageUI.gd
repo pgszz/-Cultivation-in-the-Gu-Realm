@@ -2,6 +2,11 @@ class_name VillageUI
 extends Control
 
 var game: Node
+var portrait:=StreetPortrait.new()
+var speaker_bar:=HBoxContainer.new()
+var speaker_name:=UIStyle.title("",34)
+var speaker_status:=UIStyle.label("",15,UIStyle.JADE)
+var dialog_rule:=HSeparator.new()
 var title: Label
 var description: Label
 var actions: VBoxContainer
@@ -20,11 +25,17 @@ var supply_buttons: Dictionary = {}
 var caravan_buttons: Dictionary = {}
 var direction_buttons: Dictionary = {}
 var clinic_button: Button
+var banner:=RegionBanner.new()
+var travel_tools:=HBoxContainer.new()
+var supplies_search:=LineEdit.new()
+var balance:=UIStyle.label("",14,UIStyle.GOLD)
+var local_roads:Button
+var no_goods:=UIStyle.label("没有匹配商品，清空关键词可查看全部。",14,UIStyle.DIM)
 
 func _ready()->void:
 	UIStyle.fill(self)
 	var shade:=ColorRect.new()
-	shade.color=Color(0.02,0.05,0.05,0.72)
+	shade.color=UIStyle.SHADE
 	UIStyle.fill(shade)
 	add_child(shade)
 	var center:=CenterContainer.new()
@@ -34,15 +45,42 @@ func _ready()->void:
 	panel.custom_minimum_size=Vector2(590,530)
 	panel.add_theme_stylebox_override("panel",UIStyle.surface())
 	center.add_child(panel)
+	var columns:=HBoxContainer.new()
+	columns.add_theme_constant_override("separation",22)
+	panel.add_child(columns)
+	columns.add_child(portrait)
 	var layout:=VBoxContainer.new()
 	layout.add_theme_constant_override("separation",10)
-	panel.add_child(layout)
-	title=UIStyle.label("",22,UIStyle.GOLD)
+	layout.size_flags_horizontal=SIZE_EXPAND_FILL
+	columns.add_child(layout)
+	title=UIStyle.title("")
 	layout.add_child(title)
+	speaker_bar.add_child(speaker_name)
+	speaker_name.size_flags_horizontal=SIZE_EXPAND_FILL
+	speaker_bar.add_child(speaker_status)
+	layout.add_child(speaker_bar)
+	speaker_bar.hide()
+	layout.add_child(banner)
 	description=UIStyle.label("",16)
 	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	description.custom_minimum_size.x=510
 	layout.add_child(description)
+	dialog_rule.hide()
+	layout.add_child(dialog_rule)
+	layout.add_child(travel_tools)
+	local_roads=UIStyle.button("问路与标记",_local_roads)
+	travel_tools.add_child(local_roads)
+	supplies_search.placeholder_text="搜商品或蛊食"
+	supplies_search.clear_button_enabled=true
+	supplies_search.text_changed.connect(_search_stock)
+	supplies_search.size_flags_horizontal=SIZE_EXPAND_FILL
+	travel_tools.add_child(supplies_search)
+	balance.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	balance.size_flags_horizontal=SIZE_EXPAND_FILL
+	travel_tools.add_child(balance)
+	layout.add_child(no_goods)
+	no_goods.hide()
+	travel_tools.hide()
 	shop_filter=OptionButton.new()
 	for label in ["全部商品与服务","蛊虫","供养与补给","其他服务"]: shop_filter.add_item(label)
 	shop_filter.item_selected.connect(func(_index:int): _filter_shop())
@@ -61,11 +99,25 @@ func _ready()->void:
 	message=UIStyle.label("",15,UIStyle.JADE)
 	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(message)
-	layout.add_child(UIStyle.button("告辞 · Esc",close))
+	layout.add_child(UIStyle.quiet_button("告辞 · Esc",close))
 	visible=false
 
 func _prepare(kind: String) -> void:
 	mode=kind
+	portrait.hide()
+	speaker_bar.hide()
+	dialog_rule.hide()
+	actions.add_theme_constant_override("separation",10)
+	description.remove_theme_font_size_override("font_size")
+	description.remove_theme_constant_override("line_spacing")
+	description.remove_theme_color_override("font_color")
+	description.custom_minimum_size.y=0
+	panel.custom_minimum_size.x=590
+	banner.hide()
+	title.show()
+	travel_tools.hide()
+	no_goods.hide()
+	supplies_search.clear()
 	panel.custom_minimum_size.y=minf(530,get_viewport_rect().size.y-20)
 	action_scroll.custom_minimum_size.y=180 if kind=="conversation" and get_viewport_rect().size.y<620 else 270
 	gu_buttons.clear()
@@ -88,7 +140,10 @@ func _prepare(kind: String) -> void:
 	game.paused=true
 	if game.residents.has(kind):
 		var resident:Npc=game.residents[kind]
-		actions.add_child(UIStyle.button("与%s聊聊" % resident.npc_name,func(): show_conversation(resident)))
+		if game.service_available(kind):
+			var chat:=UIStyle.button("与%s聊聊" % resident.npc_name,func(): show_conversation(resident))
+			chat.name="CounterChat"
+			actions.add_child(chat)
 
 func show_service(kind:String)->void:
 	var building:=SettlementData.building(kind)
@@ -102,6 +157,7 @@ func show_service(kind:String)->void:
 			description.text="目前提供普通伤口包扎。缺失的肢体或眼睛，需要具备相应效用的蛊术；这里不会付钱直接再生。"
 			actions.add_child(UIStyle.button("包扎出血伤口 · 2 元石",func():
 				game.clinic_heal()
+				if travel_tools.visible: _balance()
 				message.text=game.last_action_message
 			))
 			actions.add_child(_item_button("绷带 ×1 · 1 元石","bandage",_buy.bind("bandage",1)))
@@ -182,23 +238,64 @@ func show_service(kind:String)->void:
 				game.open_journal("map")
 			))
 
+	if PaintedArt.HOUSE_FRAMES.has(kind) and kind not in ["spring_cave","flower_cave"]:
+		_illustrate("south",title.text,"古月山寨",PaintedArt.prop("house","house:"+kind))
+
+func _illustrate(region:String,place:String,caption:String,icon:Texture2D=null) -> void:
+	title.hide()
+	banner.configure(region,place,caption,icon)
+	panel.custom_minimum_size.y=minf(615,get_viewport_rect().size.y-24)
+	action_scroll.custom_minimum_size.y=185
+
+func _local_roads() -> void:
+	var data:=SettlementData.building(mode)
+	if not data.is_empty(): show_directions(data.clan,data.name)
+
+func _search_stock(query:String) -> void:
+	var term:=query.strip_edges()
+	var inventory:=get_node("/root/Inv")
+	for child in actions.get_children():
+		child.visible=term.is_empty() or (child.has_meta("supply_name") and SettlementData.supply_matches(child.get_meta("supply_name"),term,inventory))
+	no_goods.visible=not term.is_empty() and not actions.get_children().any(func(child): return child.visible)
+	action_scroll.scroll_vertical=0
+
+func _balance() -> void:
+	balance.text="随身元石  %d"%game.player.crystals
+	var inv:Inventory=game.get_node("/root/Inv")
+	for id in supply_buttons:
+		supply_buttons[id].tooltip_text="随身 %d  ·  还能携带 %d"%[inv.get_item_count(id),inv.room_for(id)]
+
 func _show_settlement(building: Dictionary) -> void:
 	_prepare(building.id)
 	title.text=building.name
+	var traveler:bool=building.get("travel",false)
+	if traveler:
+		_illustrate(building.region,building.name,building.resident,RegionArt.counter(building.region,building.service))
+	else:
+		_illustrate("south",building.name,"白家寨" if building.clan=="bai" else "熊家寨",RegionArt.sprite(building.art))
 	if building.service!="spring" and not game.service_available(building.id):
 		description.text="住民已死亡或与你敌对，无法提供服务。"
 		return
+	travel_tools.visible=traveler
+	supplies_search.visible=building.service=="shop"
 	match String(building.service):
+		"tea","atelier","post":
+			_street_counter(building)
 		"hall":
 			description.text=("白家以溪流蛊为家族标志。" if building.clan=="bai" else "熊家以熊力蛊为家族标志，山寨位于青茅山较低的山脚。")+"寨中可补给、包扎、拜访住户和查阅山志。"
 		"shop":
-			shop_filter.show()
-			description.text="本寨蛊虫、专属蛊食与行路补给。购蛊后按 R 炼化，Q 查看键位；溪流蛊效用为改编，其余新蛊标为原创。三寨均备有本批全部口粮。"
-			_add_gu_stock(building.id)
+			if traveler:
+				description.text="货架上有行路补给和蛊食。购买前可悬停查看行囊余量，出售猎获请打开行囊。"
+				actions.add_child(UIStyle.button("出售猎获与材料 →",_open_page.bind("inventory")))
+			else:
+				shop_filter.show()
+				description.text="本寨蛊虫、专属蛊食与行路补给。购蛊后按 R 炼化，Q 查看键位。溪流蛊效用为改编，其余新蛊标为原创。三寨均备有本批全部口粮。"
+				_add_gu_stock(building.id)
 		"clinic":
 			description.text="普通医者可包扎出血伤口；毁损部位需要有相应作用的蛊术，普通包扎不会再生。"
 			clinic_button=UIStyle.button("包扎出血伤口 · 2 元石",func():
 				game.clinic_heal()
+				if travel_tools.visible: _balance()
 				message.text=game.last_action_message
 			)
 			actions.add_child(clinic_button)
@@ -220,30 +317,225 @@ func _show_settlement(building: Dictionary) -> void:
 			description.text="元泉是家族立寨根基，出产元石。这是受家族管理的资源，观察不会领取元石或瞬间恢复真元。"
 	var stock:=SettlementData.stock(building.id)
 	for id in stock:
-		var button:=_item_button("%s ×1 · %d 元石"%[game.get_node("/root/Inv").get_item_name(id),stock[id]],id,_buy.bind(id,int(stock[id])))
+		var button:=_item_button("%s ×%d · %d 元石"%[game.get_node("/root/Inv").get_item_name(id),SettlementData.supply_count(id),stock[id]],id,_buy.bind(id,int(stock[id])))
 		supply_buttons[id]=button
+		button.set_meta("supply_name",game.get_node("/root/Inv").get_item_name(id))
 		button.set_meta("shop_group",2)
 		actions.add_child(button)
-	if SettlementData.can_sell(building.id):
+	if traveler: _balance()
+	if not traveler and SettlementData.can_sell(building.id):
 		actions.add_child(UIStyle.button("出售木石材料 →" if building.service=="workshop" else "出售猎获与材料 →",_open_page.bind("inventory")))
 	actions.add_child(UIStyle.button("整理随身行囊",_open_page.bind("inventory")))
-	actions.add_child(UIStyle.button("寨内指路 →",show_directions.bind(building.clan,building.name)))
+	if not traveler: actions.add_child(UIStyle.button("寨内指路 →",show_directions.bind(building.clan,building.name)))
 	if building.service=="hall": _add_directions(building.clan)
+
+func _street_action(key:String,label:String,callback:Callable,hint:String="") -> Button:
+	var button:=UIStyle.button(label,callback)
+	button.name="Street_"+key
+	button.tooltip_text=hint
+	actions.add_child(button)
+	return button
+
+func _tea_options(building:Dictionary) -> void:
+	var effects:GuEffects=game.player.gu_effects
+	var keeper:Npc=game.residents[building.id]
+	var pot:String=StreetServices.TEAS[building.region]
+	description.text="体力 %.0f / 100   ·   蛮力负担 %.0f / 100\n%s说「%s」"%[effects.stamina,effects.strain,keeper.npc_name,StreetServices.tea_hint(effects,keeper)]
+	var options:=HBoxContainer.new()
+	options.add_theme_constant_override("separation",6)
+	actions.add_child(options)
+	var group:=ButtonGroup.new()
+	var serve:=_street_action("tea","",func(): _service_request(building.id,"tea",group.get_pressed_button().get_index()))
+	serve.disabled=(effects.stamina>=100 and effects.strain<=0) or game.player.crystals<StreetServices.COST
+	UIStyle.primary(serve)
+	for i in StreetServices.BREWS.size():
+		var recipe:Array=StreetServices.BREWS[i]
+		var pick:=UIStyle.quiet_button("%s  +%d / −%d"%[recipe[1],recipe[2],recipe[3]])
+		pick.name="Street_brew_"+str(i)
+		pick.size_flags_horizontal=SIZE_EXPAND_FILL
+		pick.toggle_mode=true
+		pick.button_group=group
+		pick.tooltip_text="最多恢复 %d 体力，缓解 %d 蛮力负担。选好口味，点下方按钮才会付茶钱。"%[recipe[2],recipe[3]]
+		options.add_child(pick)
+		pick.toggled.connect(func(selected:bool):
+			UIStyle.current_tab(pick,selected)
+			if selected:
+				var change:=StreetServices.benefit(effects,i)
+				serve.text="喝碗%s · %s  /  1 元石　 体力 +%.1f   负担 −%.1f"%[pot,recipe[1],change.x,change.y])
+	group.get_buttons()[StreetServices.familiar_brew(keeper)].button_pressed=true
+
+func _ask_about_locals(building:Dictionary) -> void:
+	var group:=GridContainer.new()
+	group.columns=2
+	group.add_theme_constant_override("h_separation",8)
+	group.add_theme_constant_override("v_separation",6)
+	actions.add_child(group)
+	for i in 4:
+		var id:=StreetFolk.key(building.clan,i)
+		var data:=StreetFolk.profile(id)
+		var button:=UIStyle.quiet_button("聊聊%s  ·  %s"%[data.name,data.job],_local_news.bind(building.id,i))
+		button.name="Street_news_"+str(i)
+		button.size_flags_horizontal=SIZE_EXPAND_FILL
+		button.custom_minimum_size=Vector2(216,52)
+		button.icon=PortraitArt.icon(game.population.actors[id])
+		button.expand_icon=true
+		button.add_theme_constant_override("icon_max_width",40)
+		button.add_theme_constant_override("h_separation",10)
+		button.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		button.add_theme_color_override("font_color",UIStyle.INK)
+		group.add_child(button)
+
+func _street_counter(building:Dictionary) -> void:
+	var why:=StreetServices.blocker(game,building.id,building.service)
+	if why!="":
+		description.text=why
+		return
+	var streets:StreetLife=game.population.streets
+	match building.service:
+		"tea":
+			actions.add_theme_constant_override("separation",6)
+			_tea_options(building)
+			_ask_about_locals(building)
+		"atelier":
+			description.text="带猎获来做工，成品留在坊里，工钱以路上用得着的补给抵付。"
+			var inv:Inventory=game.get_node("/root/Inv")
+			for i in StreetServices.PROJECTS.size():
+				var task:Array=StreetServices.PROJECTS[i]
+				var needs:Dictionary=task[1]
+				var current:=PackedStringArray()
+				var enough:=true
+				for item in needs:
+					current.append("%s %d/%d"%[inv.get_item_name(item),inv.get_item_count(item),needs[item]])
+					if not inv.has_item(item,needs[item]): enough=false
+				var label:="%s   ·   %s   →   %s"%[task[0],"  ".join(current),StreetServices.materials(inv,task[2])]
+				var button:=_street_action("forge_"+str(i),label,_service_request.bind(building.id,"forge",i))
+				button.disabled=not enough
+				button.tooltip_text="随身材料 / 所需数量。成品留在工坊，右侧为报酬。"
+		"post":
+			panel.custom_minimum_size.x=678
+			actions.add_theme_constant_override("separation",6)
+			description.text="托信一次只带一封。送到本人手上，或交还任意驿站。"
+			if not streets.mail.is_empty():
+				var note:=streets.mail
+				var source:=StreetFolk.profile(note.sender)
+				var dest:=StreetFolk.profile(note.to)
+				var why_not:=StreetServices.availability(game,note.to)
+				description.text="%s托给%s的信%s"%[source.name,dest.name,"，请亲手交付。" if why_not=="" else " · 收信人"+why_not+"，可交还驿站。"]
+				var held:=HBoxContainer.new()
+				actions.add_child(held)
+				var find:=_street_action("recipient","寻访收信人  ·  "+dest.name,_mark_neighbour.bind(building.id,note.to))
+				find.reparent(held,false)
+				find.disabled=why_not!=""
+				find.size_flags_horizontal=SIZE_EXPAND_FILL
+				var remove:=_street_action("return","交还信件",_service_request.bind(building.id,"return"))
+				remove.reparent(held,false)
+				remove.custom_minimum_size.x=160
+			for i in 4: _letter_row(building,i,streets.mail.is_empty())
+
+func _letter_row(building:Dictionary,i:int,show_letters:bool) -> void:
+	var id:=StreetFolk.key(building.clan,i)
+	var who:=StreetFolk.profile(id)
+	var friend:=StreetFolk.profile(who.friend)
+	var person:WorldPerson=game.population.actors[id]
+	var unavailable:=StreetServices.availability(game,id)
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",10)
+	row.name="PostRow_"+str(i)
+	actions.add_child(row)
+	var face:=TextureRect.new()
+	face.custom_minimum_size=Vector2(48,48)
+	face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	face.texture=PortraitArt.icon(person)
+	face.mouse_filter=MOUSE_FILTER_IGNORE
+	row.add_child(face)
+	var summary:=VBoxContainer.new()
+	summary.add_theme_constant_override("separation",1)
+	summary.size_flags_horizontal=SIZE_EXPAND_FILL
+	row.add_child(summary)
+	summary.add_child(UIStyle.label("%s    ·    %s"%[who.name,who.job],16,UIStyle.INK))
+	var detail:=UIStyle.label(person.activity if unavailable=="" else unavailable,14,UIStyle.DIM if unavailable=="" else UIStyle.RED)
+	detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	detail.tooltip_text=detail.text
+	summary.add_child(detail)
+	var seek:=UIStyle.button("寻访",_mark_neighbour.bind(building.id,id))
+	seek.name="Street_find_"+str(i)
+	seek.disabled=unavailable!=""
+	seek.custom_minimum_size.x=84
+	row.add_child(seek)
+	if not show_letters: return
+	var blocked:=StreetServices.letter_blocker(game,building.id,id)
+	var send:=UIStyle.button("捎信给"+friend.name if blocked=="" else blocked,_service_request.bind(building.id,"letter",i))
+	send.name="Street_letter_"+str(i)
+	send.disabled=blocked!=""
+	send.custom_minimum_size.x=160
+	send.tooltip_text="%s  →  %s · %s"%[who.name,friend.name,who.bond] if blocked=="" else blocked
+	send.add_theme_color_override("font_color",UIStyle.GOLD)
+	send.add_theme_stylebox_override("normal",UIStyle.box(Color("2b2c21"),Color("846942"),3))
+	row.add_child(send)
+
+func _local_news(id:String,slot:int) -> void:
+	var why:=StreetServices.blocker(game,id,"tea")
+	message.text=why if why!="" else StreetServices.news(game,SettlementData.building(id).clan,slot)
+
+func _mark_neighbour(id:String,target:String) -> void:
+	var why:=StreetServices.blocker(game,id,"post")
+	message.text=why if why!="" else StreetServices.mark(game,target)
+
+func _service_request(id:String,action:String,index:int=-1) -> void:
+	var result:=""
+	match action:
+		"tea": result=StreetServices.tea(game,id,index)
+		"forge": result=StreetServices.forge(game,id,index)
+		"letter": result=StreetServices.take_letter(game,id,StreetFolk.key(SettlementData.building(id).clan,index))
+		"return": result=StreetServices.give_back(game,id)
+	if visible and mode==id:
+		show_service(id)
+		message.text=result
 
 func show_directions(clan: String, speaker: String) -> void:
 	_prepare("directions")
 	title.text=speaker+" · 指路"
 	description.text="选择要去的地方，在地图上留下标记。沿街走到门前按 E 进入，关图后可跟随方向提示。"
+	if FiveRegions.TOWNS.has(clan):
+		var data:Array=FiveRegions.TOWNS[clan]
+		_illustrate(data[1],data[0]+" · 问路","街市与沿途去处",RegionArt.sprite(RegionArt.TOWN_VIEWS[clan]))
+		description.text=data[2]+"  选一处在山志上标记，门前按 E 进入。"
+	elif RegionArt.CLAN_FLAGS.has(clan):
+		_illustrate("south",title.text,"白家寨" if clan=="bai" else "熊家寨",RegionArt.sprite(RegionArt.CLAN_FLAGS[clan]))
 	_add_directions(clan)
+	if FiveRegions.TOWNS.has(clan): _connections(clan,FiveRegions.destination(clan))
+
+func _connections(clan:String,origin:Vector2i) -> void:
+	var near:=TravelSettlements.connections(clan)
+	if near.is_empty(): return
+	actions.add_child(UIStyle.section("相邻行程  ·  直线距离"))
+	for site in near:
+		var delta:=Vector2(site.pos-origin)
+		var button:=UIStyle.button("%s   ·   %s   ·   约 %.0f 步"%[TravelSettlements.direction(delta),site.name,delta.length()],func():
+			if game.set_waypoint(TerrainLayers.center(site.pos),site.name):
+				message.text="已在山志标记「"+site.name+"」。"
+			else: message.text=game.last_action_message
+		)
+		button.tooltip_text=site.text
+		direction_buttons[site.id]=button
+		actions.add_child(button)
 
 func _add_directions(clan: String) -> void:
-	for house in SettlementData.HALLS+SettlementData.HOUSES:
-		if house.clan!=clan: continue
+	for house in World.HOUSE_DATA:
+		if house.get("clan","guyue")!=clan or house.id in ["flower_cave","spring_cave"]: continue
 		var button:=UIStyle.button("标记 · "+house.name,func():
 			if game.set_waypoint(house.pos+Vector2(0,40),house.name):
 				message.text="已标记「"+house.name+"」，沿街前往。"
 			else: message.text=game.last_action_message
 		)
+		button.icon=PaintedArt.prop(house.get("kind","house"),"house:"+house.id)
+		button.expand_icon=true
+		button.custom_minimum_size.y=49
+		button.add_theme_constant_override("icon_max_width",56)
+		button.text=house.name+"    ·    "+house.hint
 		direction_buttons[house.id]=button
 		actions.add_child(button)
 
@@ -273,17 +565,84 @@ func _add_utility_food() -> void:
 		supply_buttons[food]=button
 		actions.add_child(button)
 
-func show_conversation(person: Npc, response: String = "") -> void:
-	var blocker:String=game.person_talk_blocker(person)
+func show_conversation(person: Npc, response: String = "", discussing_basket:bool=false) -> void:
+	var blocker:String=game.person_talk_blocker(person,true)
 	if blocker!="":
 		message.text=blocker
 		return
 	_prepare("conversation")
+	portrait.present(person)
+	if portrait.visible: panel.custom_minimum_size.x=866
 	person.facing=(game.player.position-person.position).angle()
-	if person.social.meet(person): game.save_game()
+	if not person.social.met:
+		var before:=person.social.save_data(person)
+		if person.social.meet(person) and not game.save_game():
+			person.social.load_data(person,before)
+			message.text="这次相识未能保存。"
 	title.text="%s · %s · 好感 %+d" % [person.npc_name,person.social.label(person),person.social.affinity]
 	var profile:Dictionary=person.inspection_data()
-	description.text="%s · %s\n\n「%s」" % [profile.role,profile.activity,NpcConversation.greeting(game,person) if response=="" else response]
+	var words:=NpcConversation.greeting(game,person) if response=="" else response
+	if portrait.visible:
+		title.hide()
+		speaker_bar.show()
+		speaker_name.text=person.npc_name
+		speaker_status.text="%s   ·   好感 %+d"%[person.social.label(person),person.social.affinity]
+		speaker_status.add_theme_color_override("font_color",person.social.tint(person))
+		dialog_rule.show()
+		description.add_theme_font_size_override("font_size",19)
+		description.add_theme_constant_override("line_spacing",6)
+		description.add_theme_color_override("font_color",Color("f7edda"))
+		description.custom_minimum_size.y=78
+		action_scroll.custom_minimum_size.y=186
+		actions.add_theme_constant_override("separation",6)
+	description.text=("「"+words+"」" if not words.contains("\n") else words) if portrait.visible else "%s · %s\n\n「%s」" % [profile.role,profile.activity,words]
+	var discussing_wish:=false
+	if person is WorldPerson and not person.neighbor.is_empty():
+		var streets:StreetLife=game.population.streets
+		var friend:=streets.friend_of(person)
+		var later:=streets.keepsakes.retell(person)
+		if later!="" and response!=later and friend!=null and not StreetLife.knows_loss(person,friend):
+			var item:String=streets.keepsakes.design_for(person)[1]
+			_street_action("follow","你们后来还聊起过"+item+"吗？",func(): show_conversation(person,later))
+		var offered:=streets.offered_dressing(person)
+		if offered!="":
+			var thanks:="请%s替我包扎%s  ·  用对方的绷带"%[person.npc_name,game.player.body.parts[offered].name]
+			var help:=_street_action("help",thanks,func(): show_conversation(person,streets.return_care(person,offered)))
+			help.tooltip_text="用对方的一条绷带止血。未毁损的部位可恢复至多 12 点耐久。"
+		if streets.waiting_for_word(person) and friend!=null:
+			var voice:=_street_action("answer","告诉你一声，%s收到信了。"%friend.npc_name,func(): show_conversation(person,streets.report_back(person)))
+			UIStyle.primary(voice)
+		if streets.keepsakes.can_offer(person):
+			var ideas:=KeepsakeStories.pair(person.neighbor)
+			if response==ideas[0]:
+				discussing_wish=true
+				for option in 2:
+					_street_action("idea_"+str(option),ideas[option+2][0],_keepsake_advice.bind(person,option))
+				_street_action("idea_own","你最了解"+friend.npc_name+"，照你心里想的做吧。",_keepsake_advice.bind(person,-1))
+			elif response=="":
+				discussing_wish=true
+				_street_action("idea","给"+friend.npc_name+"的那件东西，你拿定主意了吗？",func(): show_conversation(person,ideas[0]))
+		if person.resident_id==BasketOrders.CLIENT and streets.orders.receipt!="" and person.conversation.has("life"):
+			_street_action("harvest","阿箬做的药篓用着怎么样？",func(): show_conversation(person,streets.orders.review()))
+		if streets.orders.available(person):
+			if discussing_basket:
+				for option in [["rack","编一道能抽出来的竹隔，泥根放底下。"],["lining","缝块能拆洗的棉布，包住嫩叶。"]]:
+					var design:=UIStyle.button(option[1],_basket_advice.bind(person,option[0]))
+					design.name="Basket_"+option[0]
+					actions.add_child(design)
+			else:
+				var ask:=UIStyle.button("小苓托你编的药篓，打算怎么做？",func(): show_conversation(person,streets.orders.ask(person),true))
+				ask.name="Talk_basket"
+				actions.add_child(ask)
+		if streets.mail.get("to","")==person.resident_id:
+			var sender:=StreetFolk.profile(streets.mail.sender)
+			var hand:=_street_action("deliver","递上%s寄来的信"%sender.name,_deliver.bind(person))
+			UIStyle.primary(hand)
+		if person.resident_id==StreetLife.PUPIL and person.conversation.has("life") and streets.advice=="" and streets.lesson<StreetLife.LESSON_TIME and friend!=null and not friend.dead:
+			for option in [["soft","把篾梢往里藏半寸试试。"],["try","先自己背一段路，看看哪里磨肩。"]]:
+				var choice:=UIStyle.button(option[1],_basket_advice.bind(person,option[0]))
+				choice.name="Basket_"+option[0]
+				actions.add_child(choice)
 	var invitation:String=game.timeline.intervention(person)
 	if invitation!="":
 		var intervene:=UIStyle.button(invitation,func(): show_conversation(person,game.timeline.intervene(person)))
@@ -291,12 +650,35 @@ func show_conversation(person: Npc, response: String = "") -> void:
 		UIStyle.primary(intervene)
 		actions.add_child(intervene)
 	for topic in NpcConversation.TOPICS:
-		var button:=UIStyle.button(NpcConversation.TOPICS[topic],_conversation_reply.bind(person,topic))
+		if discussing_wish and topic=="life": continue
+		var caption:String=NpcConversation.TOPICS[topic]
+		if portrait.visible and not person is WorldPerson:
+			if topic=="life":
+				if person.conversation.has("shop_story"): caption="再听一回店里的旧事。"
+				elif person.conversation.has("life"): caption="后来呢？"
+				else: caption="听你说说店里的事。"
+			if topic=="terrain": caption="出门有哪些事得当心？"
+			if topic=="cultivation": continue
+		if person is WorldPerson and not person.neighbor.is_empty():
+			if topic=="cultivation": continue
+			if topic=="terrain": caption="这一带出门要留心什么？"
+			if topic=="life":
+				if person.resident_id==StreetLife.MASTER: caption="阿箬的手艺，您看怎么样？"
+				elif person.resident_id==StreetLife.PUPIL: caption="这只篓子编得怎么样了？"
+				elif person.resident_id==BasketOrders.CLIENT and game.population.streets.orders.receipt!="" and not person.conversation.has("life"): caption="阿箬做的药篓用着怎么样？"
+				elif not game.population.streets.keepsakes.design_for(person).is_empty():
+					var gift:Array=game.population.streets.keepsakes.design_for(person)
+					caption="再说说那件"+gift[1]+"吧。"
+				elif Keepsakes.is_maker(person): caption="忙过手上的活，还惦记着什么？"
+				else: caption="说说你平日的活计吧。"
+		var button:=UIStyle.button(caption,_conversation_reply.bind(person,topic))
 		button.name="Talk_"+topic
 		actions.add_child(button)
 	if person.hp<person.max_hp:
-		var care:=UIStyle.button("帮忙包扎 · 绷带 ×1 · 恢复 %.0f 气血"%minf(18,person.max_hp-person.hp),_conversation_reply.bind(person,"care"))
+		var care:=UIStyle.button("替%s包扎  ·  用我的绷带 ×1  ·  恢复 %.0f 气血"%[person.npc_name,minf(18,person.max_hp-person.hp)],_conversation_reply.bind(person,"care"))
 		care.name="Talk_care"
+		care.tooltip_text=game.person_talk_blocker(person)
+		care.disabled=care.tooltip_text!=""
 		actions.add_child(care)
 	var service_button:Button
 	if person is WorldPerson:
@@ -304,10 +686,44 @@ func show_conversation(person: Npc, response: String = "") -> void:
 	elif person.outdoors:
 		service_button=UIStyle.button("询问寨内建筑位置",func(): show_directions(person.settlement_id,person.npc_name))
 	elif person.resident_id!="aqing":
-		service_button=UIStyle.button("办理事务 · 商铺 / 药堂 / 服务",func(): show_service(person.resident_id))
+		var service_name:="办理事务 · 商铺 / 药堂 / 服务"
+		var entry:=StreetFolk.profile(person.resident_id)
+		if entry.get("resident",false):
+			service_name=["沏碗茶，打听街坊的近况","看看作坊里有哪些活","找人或托带书信"][entry.slot-4]
+		service_button=UIStyle.button(service_name,func(): show_service(person.resident_id))
 	if service_button!=null:
 		service_button.name="Talk_service"
 		actions.add_child(service_button)
+	if portrait.visible: _conversation_style()
+
+func _conversation_style() -> void:
+	for button:Button in actions.get_children():
+		var specific:=String(button.name).begins_with("Basket_") or String(button.name).begins_with("Street_idea") or button.name in ["Street_deliver","Street_answer","Street_help","Talk_care"]
+		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		button.text=("答  ·  " if String(button.name).begins_with("Basket_") else "")+button.text
+		button.custom_minimum_size.y=41
+		button.add_theme_font_size_override("font_size",16)
+		button.add_theme_color_override("font_color",UIStyle.GOLD if specific else UIStyle.INK)
+		button.add_theme_color_override("font_hover_color",Color("fff3cf"))
+		for state in ["normal","hover","pressed","focus"]:
+			var regular:bool=state=="normal"
+			var face:=UIStyle.box(Color("2b2c21") if specific else Color("12292a"),Color("967441") if specific else Color("234341"),3)
+			if not regular:
+				face.bg_color=Color("35433c")
+				face.border_color=UIStyle.GOLD
+			face.border_width_left=3 if specific or not regular else 1
+			face.content_margin_left=18
+			if state=="focus": face.bg_color=Color.TRANSPARENT
+			button.add_theme_stylebox_override(state,face)
+
+func _deliver(person:WorldPerson) -> void:
+	show_conversation(person,StreetServices.hand_over(game,person))
+
+func _keepsake_advice(person:WorldPerson,choice:int) -> void:
+	show_conversation(person,game.population.streets.keepsakes.suggest(person,choice))
+
+func _basket_advice(person:WorldPerson,choice:String) -> void:
+	show_conversation(person,game.population.streets.advise(person,choice))
 
 func _conversation_reply(person: Npc, topic: String) -> void:
 	var response:=NpcConversation.reply(game,person,topic)
@@ -315,8 +731,10 @@ func _conversation_reply(person: Npc, topic: String) -> void:
 
 func show_traveler(person: WorldPerson) -> void:
 	_prepare("traveler")
+	portrait.present(person)
+	if portrait.visible: panel.custom_minimum_size.x=866
 	caravan_buttons.clear()
-	title.text=person.npc_name+" · "+PopulationSystem.ROLE_NAMES[person.role]
+	title.text=person.npc_name+" · "+person.inspection_data().role
 	description.text=game.population.description(person)
 	actions.add_child(UIStyle.button("坐下聊一聊",func(): show_conversation(person)))
 	actions.add_child(UIStyle.button("查看随身物品 · 买卖",func():
@@ -408,6 +826,10 @@ func _show_camp_roads(site: Dictionary) -> void:
 func show_camp(site: Dictionary) -> void:
 	_prepare("camp")
 	title.text=site.name+" · 歇脚"
+	var region:=FiveRegions.region_at(site.pos)
+	_illustrate(region,title.text,"补给营地",RegionArt.sprite(RegionArt.site_frame(site)))
+	if FiveRegions.TOWNS.has(site.id):
+		actions.add_child(UIStyle.button("问路 · 街市与去向",show_directions.bind(site.id,site.name)))
 	description.text=site.text+"\n包扎优先处理出血；打坐按时间温养窍壁，毁损部位不会再生。"
 	camp_claim=UIStyle.button("领取补给 · 绷带 ×2 / 青竹酒 ×1",func():
 		game.claim_camp_supplies(site.id)
@@ -440,6 +862,7 @@ func show_camp(site: Dictionary) -> void:
 	)
 	if not SOUTH_CAMP_ROADS.has(site.id):
 		actions.add_child(notes)
+		if site.has("region") and not FiveRegions.TOWNS.has(site.id): _connections(site.id,site.pos)
 		return
 	var row:=HBoxContainer.new()
 	actions.add_child(row)
@@ -648,6 +1071,7 @@ func _item_button(text: String, id: String, callback: Callable) -> Button:
 
 func _buy(id:String,cost:int)->void:
 	game.buy_supply(id,cost)
+	if travel_tools.visible: _balance()
 	message.text=game.last_action_message
 
 func close()->void:

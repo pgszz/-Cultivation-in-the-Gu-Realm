@@ -18,6 +18,7 @@ func _run() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	test.game=game
 	var id:String=game.character_saves.create_character("钱袋"+Crypto.new().generate_random_bytes(4).hex_encode())

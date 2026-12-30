@@ -16,6 +16,7 @@ var _sight_radius: float
 # 当前帧实际占用的名牌与数值。附加文字只在这些位置确定后再排。
 var plates: Dictionary = {}
 var amounts: Dictionary = {}
+var gate_plate:=Rect2()
 enum Priority { HOVER, TARGET, CRITICAL, DAMAGED_HOUSE, WOUNDED, NORMAL }
 
 func _input(event: InputEvent) -> void:
@@ -38,6 +39,7 @@ func _draw() -> void:
 	_occupied.clear()
 	plates.clear()
 	amounts.clear()
+	gate_plate=Rect2()
 	hovered=null
 	var picking_up:bool=game.hud.is_visible_in_tree() and not game.ground_drops.nearby().is_empty()
 	_reserve_hud(screen.size,picking_up)
@@ -45,7 +47,7 @@ func _draw() -> void:
 	# 排版给 HUD 留出的间距不应扩大控件的鼠标命中区。
 	if screen.has_point(_pointer) and not game.paused and get_viewport().gui_get_hovered_control()==null:
 		cursor=view.affine_inverse()*_pointer
-	var player_pos:Vector2=view*(game.player.position+Vector2.UP*game.player.impact.height)
+	var player_pos:Vector2=view*(GroundPose.project(game.world,game.player.position)+Vector2.UP*game.player.impact.height)
 	_occupied.append(Rect2(player_pos-Vector2(15,50)*zoom,Vector2(30,60)*zoom))
 	var city:bool=game.shang_city.active
 	_sight_center=view*game.player.position
@@ -64,12 +66,12 @@ func _draw() -> void:
 	if game.world.on_surface():
 		for e:Enemy in game.active_enemies():
 			if not e.is_creature() or e.dead or not e.is_visible_in_tree() or not game.fog.can_see(e.position): continue
-			var base:=view*e.position
+			var base:=view*e.visual_position()
 			if not screen.has_point(base): continue
 			visible_units.append(e)
 			var extent:=e.radius*zoom
 			_occupied.append(Rect2(base-Vector2(1.8,2.8)*extent,Vector2(3.6,3.8)*extent))
-			if Rect2(-2,-3,4,4).has_point((cursor-e.position)/e.radius) and (hovered==null or e.position.y>hovered.position.y): hovered=e
+			if Rect2(-2,-3,4,4).has_point((cursor-e.visual_position())/e.radius) and (hovered==null or e.position.y>hovered.position.y): hovered=e
 	if city or game.world.on_surface():
 		var buildings:Array=game.shang_city.props if city else game.world.houses
 		for prop:WorldProp in buildings:
@@ -77,7 +79,17 @@ func _draw() -> void:
 			if not city and not game.fog.can_see(prop.position): continue
 			var area:=Rect2(-prop.draw_size.x*0.45,-prop.draw_size.y*0.85,prop.draw_size.x*0.9,prop.draw_size.y*0.85+10)
 			if hovered==null and not prop.broken and area.has_point(cursor-prop.position): hovered=prop
+			if not prop.broken and prop.structure!=null and prop.structure.breached():
+				# 破口是可以通行和射击的空间。名牌、对话和按键提示一起避让。
+				var wall:=prop.art_box(prop.artwork())
+				wall.position+=prop.position+Vector2(0,wall.size.y*0.40)
+				wall.size.y*=0.60
+				for i in 3:
+					if prop.structure.hp[i]<=0:
+						_occupied.append(view*HouseStructure.bay(wall,i))
 			visible_units.append(prop)
+	if game.world.on_surface() and screen.has_point(view*SettlementWalls.GATE) and game.fog.can_see(SettlementWalls.GATE):
+		_gate(view*SettlementWalls.GATE,zoom)
 	if visible_units.is_empty(): return
 	# 同优先级保留原顺序，避免血量细微变化时交换位置。
 	var queues:Array[Array]=[]
@@ -87,8 +99,8 @@ func _draw() -> void:
 	for rank in queues.size():
 		for unit:Node2D in queues[rank]:
 			if unit is Npc: _person(unit,view*unit.visual_position(),zoom,rank)
-			elif unit is Enemy: _creature(unit,view*unit.position,zoom,rank)
-			else: _building(unit,view*unit.position,rank)
+			elif unit is Enemy: _creature(unit,view*unit.visual_position(),zoom,rank)
+			else: _building(unit,view*unit.position,rank,zoom)
 	for unit:Node2D in plates:
 		if unit is Enemy and not unit.carried_gu.is_empty() and unit.hp<=unit.max_hp*0.35 and game.player.capture_target!=unit:
 			_hint(plates[unit],"可收蛊 E",UIStyle.GOLD)
@@ -216,7 +228,9 @@ func _person_details(p: Npc, base: Vector2, zoom: float, rect: Rect2) -> void:
 		_speech(above,base+Vector2(0,10*zoom),p.speech)
 	if not rect.has_area(): return
 	if distance<80 and not p.hostile and (not p is WorldPerson or game.population.nearest_speaker()==p) and game.person_talk_blocker(p).is_empty():
-		_hint(rect,"Alt + 左键查看 · E 交谈",UIStyle.INK)
+		var tracked:WorldPerson=game._tracked_actor()
+		var can_chat:bool=tracked==p or (not game.site_has_priority() and game.world.house_at(game.player.position).is_empty() and (tracked==null or not game.person_talk_blocker(tracked).is_empty()))
+		_hint(rect,"Alt + 左键查看 · E 交谈" if can_chat else "Alt + 左键查看",UIStyle.INK)
 	if p is WorldPerson and p==hovered and distance<180:
 		var feet:=base+Vector2(0,10*zoom+15)
 		var width:=_width(p.activity,10)+8
@@ -240,9 +254,12 @@ func _speech(above: float, feet: Vector2, words: String) -> void:
 	draw_multiline_string(face,bubble.position+Vector2(10,6+face.get_ascent(13)),words,HORIZONTAL_ALIGNMENT_CENTER,width,13,-1,UIStyle.INK,flags)
 
 func _creature(e: Enemy, base: Vector2, zoom: float, rank: int) -> void:
+	if rank==Priority.NORMAL and game.world.details.relief.covers_body(game.world,e.position,e.visual_position(),e.radius): return
 	var top:=base-Vector2(0,3.6*e.radius*zoom+5)
 	var bottom:=base.y+e.radius*zoom+6
 	var title:=("妖兽 · " if e.is_monster else "动物 · ")+e.display_name+" · "+e.growth_name()
+	if e.instincts!=null and not e.dead and (rank==Priority.HOVER or e.state not in ["wander","return"]):
+		title=e.display_name+" · "+e.growth_name()+" · "+str(WildInstinct.ACTIVITY.get(e.state,"游荡"))
 	var color:=UIStyle.RED if e.is_monster else Color("f2e1bb")
 	if rank!=Priority.NORMAL:
 		_health(e,top,bottom,title,color,e.flash/0.12,rank)
@@ -285,7 +302,23 @@ func _health(unit: Node2D, top: Vector2, bottom: float, title: String, color: Co
 		draw_line(feet-Vector2(9,0),feet+Vector2(9,0),VitalBar.INK,4)
 		draw_line(feet-Vector2(8,0),feet+Vector2(8,0),accent,2)
 
-func _building(p: WorldProp, base: Vector2, rank: int) -> void:
+func _gate(base:Vector2,zoom:float) -> void:
+	var walls:SettlementWalls=game.world.walls
+	var near:=walls.within_reach(game)
+	var damaged:=walls.hp<SettlementWalls.MAX_HP
+	if not near and not damaged: return
+	var title:="东门木栅"
+	if near: title+=" · F 修缮" if damaged else " · F 查看"
+	var width:=_width(title,13)+26
+	gate_plate=_slot(base-Vector2(0,38*zoom),base.y+22*zoom,Vector2(width,31 if damaged else 24),Priority.DAMAGED_HOUSE)
+	if not gate_plate.has_area(): return
+	var ratio:=walls.hp/SettlementWalls.MAX_HP
+	draw_style_box(_urgent if ratio<=0.3 else _plaque,gate_plate)
+	draw_string(ThemeDB.fallback_font,gate_plate.position+Vector2(0,17),title,HORIZONTAL_ALIGNMENT_CENTER,width,13,UIStyle.GOLD)
+	if damaged:
+		VitalBar.draw_meter(self,Rect2(gate_plate.position+Vector2(10,21),Vector2(width-20,5)),ratio)
+
+func _building(p: WorldProp, base: Vector2, rank: int, zoom: float) -> void:
 	var title:=p.title
 	var hint:=""
 	if p.broken:
@@ -300,7 +333,15 @@ func _building(p: WorldProp, base: Vector2, rank: int) -> void:
 	var width:=_width(title,13)+40
 	if expanded: width=maxf(150,width+_width(amount,11)-10)
 	var size:=Vector2(width,36 if expanded else 24)
-	var rect:=_slot(base-Vector2(0,10),base.y+13,size,rank,true)
+	# 破口与残留承重段是实际可穿行和继续攻击的位置。先在屋脊上留牌，屏顶放不下再向下找。
+	var opening:=not p.broken and p.structure!=null and p.structure.breached()
+	var above:=base-Vector2(0,10)
+	var below:=base.y+13
+	if opening:
+		var box:=p.art_box(p.artwork())
+		above.y=base.y+box.position.y*zoom-3
+		below=base.y+box.end.y*zoom+7
+	var rect:=_slot(above,below,size,rank,not opening)
 	if not rect.has_area(): return
 	plates[p]=rect
 	if expanded: amounts[p]=amount

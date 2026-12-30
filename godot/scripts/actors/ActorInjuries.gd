@@ -111,12 +111,28 @@ static func anchor(id: String, row: int, frame: int, extra: bool) -> Vector2:
 			if id.ends_with("_l") or id.ends_with("_r"): point.x+=sign_x*7
 	return point*0.25-Vector2(32,52)
 
+static func dressed_anchor(look:String,id:String,row:int,frame:int) -> Vector2:
+	var joints:=LimbArt.layout(look,row,frame)
+	if joints.joints.has(id): return Vector2(joints.joints[id])*64-Vector2(32,52)
+	var part:=CharacterLibrary.parts(look)
+	var pose:=LayeredActor.pose(part.costume,row,frame)
+	var point:=Vector2(pose.collar)
+	match id:
+		"torso": point=point.lerp(pose.waist,0.52)
+		"pelvis","groin": point=Vector2(pose.waist)+Vector2(0,18 if id=="pelvis" else 35)
+		"neck": point.y-=3.0
+		_:
+			point.y-=21.0
+			if id.ends_with("_l") or id.ends_with("_r"):
+				point.x+=6.0 if id.ends_with("_l") != (row in [2,3]) else -6.0
+	return point*(64.0/LayeredActor.RAW)-Vector2(32,52)
+
 func draw_actor(canvas: CanvasItem, transform: Transform2D, row: int, frame: int, extra: bool, clock: float, cut: Dictionary = {}) -> void:
 	var origin:=Vector2.ZERO
 	for id in _body.parts:
 		var part:Dictionary=_body.parts[id]
 		if part.hp>=part.max_hp: continue
-		var point:=anchor(id,row,frame,extra)
+		var point:=dressed_anchor(canvas.attire,id,row,frame) if canvas is Player and not canvas.attire.is_empty() else anchor(id,row,frame,extra)
 		if part.severed and not cut.is_empty(): point=Vector2(cut.joints[id])*64-Vector2(32,52)
 		var cloth:bool=id in ["torso","pelvis","groin","hand_l","hand_r","leg_l","leg_r"]
 		var extent:=Vector2(9,9) if cloth else Vector2(7,6)

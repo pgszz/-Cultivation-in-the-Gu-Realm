@@ -4,9 +4,20 @@ extends RefCounted
 ## 全局常量、蛊虫数据库、转数表。
 
 const TILE := 32
-const MAP_W := 480
-const MAP_H := 480
-const MAP_VERSION := 8
+# 世界格保留青茅山的旧坐标，向西和向北继续铺地。数组、纹理和存档索引从西北角起算。
+const MAP_W := 2432
+const MAP_H := 1920
+# 南疆旧图和 v9 迷雾共用固定原点。向北扩展不会移动三江及沿岸山口。
+const SOUTH_RECT := Rect2i(-384,-384,1152,960)
+const NORTH_RECT := Rect2i(-384,-1344,1152,448)
+const CENTRAL_RECT := Rect2i(-384,-896,1152,512)
+const WEST_RECT := Rect2i(-1024,-1344,640,1920)
+const EAST_RECT := Rect2i(768,-1344,640,1920)
+const MAP_MIN := Vector2i(-1024,-1344)
+const MAP_END := MAP_MIN+Vector2i(MAP_W,MAP_H)
+const MAP_RECT := Rect2i(MAP_MIN,Vector2i(MAP_W,MAP_H))
+const MAP_BIAS := -MAP_MIN.y*MAP_W-MAP_MIN.x
+const MAP_VERSION := 11
 # 三寨距离是自由探索布局，不是原著测绘比例。
 const BAI_VILLAGE := Vector2(360 * TILE, 64 * TILE)
 const XIONG_VILLAGE := Vector2(248 * TILE, 304 * TILE)
@@ -22,6 +33,7 @@ const T_ROCK := 3
 const T_TREE := 4
 const T_FLOWER := 5
 const T_RUIN := 6
+const T_GALE := 7 # 东海气流，无水无法行舟
 
 const EL_COLOR := {
 	"metal": Color("#d9c46a"),
@@ -72,7 +84,7 @@ const GU := {
 	"rain_needle": {"name":"雨针蜓蛊","rank":2,"dao":"攻击","category":"攻击","element":"water","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"rain_needle_care","origin":"原创蛊虫","shop":"bai_shop","rarity":"常规（游戏）","hint":"发射 3 枚蛊术弹，每枚伤害 16。命中附加潮湿 5 秒。","skill":{"kind":"utility_projectile","cost":110,"cd":2,"dmg":16,"speed":700,"element":"water","count":3,"spread":0.07,"wet":5,"name":"雨针蜓蛊","color":Color("8ac9df")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("8ac9df")},
 	"obsidian_mantis": {"name":"玄刃螳蛊","rank":3,"dao":"攻击","category":"攻击","element":"metal","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"obsidian_mantis_care","origin":"原创蛊虫","shop":"xiong_shop","rarity":"罕见（游戏）","hint":"发射 1 枚蛊术弹，每枚伤害 90。可贯穿目标，贯穿预算 2。","skill":{"kind":"utility_projectile","cost":1000,"cd":2,"dmg":90,"speed":600,"element":"metal","pierce":2,"name":"玄刃螳蛊","color":Color("7d849c")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("7d849c")},
 	"storm_hornet": {"name":"暴岚蜂蛊","rank":3,"dao":"攻击","category":"攻击","element":"wind","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"storm_hornet_care","origin":"原创蛊虫","shop":"shop","rarity":"罕见（游戏）","hint":"发射 4 枚蛊术弹，每枚伤害 29。命中附加束缚 1 秒。","skill":{"kind":"utility_projectile","cost":1200,"cd":3,"dmg":29,"speed":650,"element":"wind","count":4,"spread":0.1,"bind":1,"name":"暴岚蜂蛊","color":Color("8cbad3")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("8cbad3")},
-	"sun_ember_scarab": {"name":"日烬金龟蛊","rank":4,"dao":"攻击","category":"攻击","element":"fire","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"sun_ember_scarab_care","origin":"原创蛊虫","shop":"shop","rarity":"珍稀（游戏）","hint":"发射 1 枚蛊术弹，每枚伤害 140。命中附加灼烧 5 秒。落点接入已有水火环境反应。","skill":{"kind":"utility_projectile","cost":16000,"cd":4,"dmg":140,"speed":450,"element":"fire","burn":5,"reaction":"fire","name":"日烬金龟蛊","color":Color("eeb95e")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("eeb95e")},
+	"sun_ember_scarab": {"name":"日烬金龟蛊","rank":4,"dao":"攻击","category":"攻击","element":"fire","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"sun_ember_scarab_care","origin":"原创蛊虫","shop":"shop","rarity":"珍稀（游戏）","hint":"仅长按喷火，松开即停。每 0.2 秒伤害 28，灼烧 1 秒。","skill":{"kind":"utility_stream","cost":3200,"cd":4,"dmg":28,"jet":{"reach":340,"cost":3200,"damage":28,"duel_cost":4,"duel_damage":4},"element":"fire","burn":1,"reaction":"fire","name":"日烬金龟蛊","color":Color("eeb95e")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("eeb95e")},
 	"glacier_centipede": {"name":"冰魄蜈蛊","rank":5,"dao":"攻击","category":"攻击","element":"water","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"glacier_centipede_care","origin":"原创蛊虫","shop":"bai_shop","rarity":"珍稀（游戏）","hint":"发射 4 枚蛊术弹，每枚伤害 66。命中附加迟缓 5 秒。落点接入已有水霜环境反应。","skill":{"kind":"utility_projectile","cost":180000,"cd":5,"dmg":66,"speed":600,"element":"water","count":4,"spread":0.12,"slow":5,"reaction":"frost","name":"冰魄蜈蛊","color":Color("b9eff6")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("b9eff6")},
 	"bark_bastion": {"name":"厚栎甲蛊","rank":2,"dao":"防御","category":"防御","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"bark_bastion_care","origin":"原创蛊虫","shop":"xiong_shop","rarity":"常规（游戏）","hint":"护盾最多吸收 85 点伤害，持续 25 秒；同类护盾及皮蛊互斥。","skill":{"kind":"shell","cost":120,"cd":25,"dmg":0,"element":"none","duration":25,"points":85,"name":"厚栎甲蛊","color":Color("8a9b65")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("8a9b65")},
 	"quartz_tortoise": {"name":"晶垒蛊","rank":3,"dao":"防御","category":"防御","element":"none","hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],"preferred_food":"quartz_tortoise_care","origin":"原创蛊虫","shop":"bai_shop","rarity":"罕见（游戏）","hint":"护盾最多吸收 140 点伤害，持续 12 秒；同类护盾及皮蛊互斥。","skill":{"kind":"shell","cost":1500,"cd":30,"dmg":0,"element":"none","duration":12,"points":140,"name":"晶垒蛊","color":Color("b6d9e5")},"flavor":"本作原创蛊虫；名称、外形、食性、效果和数值均为游戏设计。","color":Color("b6d9e5")},
@@ -127,7 +139,7 @@ const GU := {
 	"red_lotus_moth": {
 		"name":"红莲蛾","rank":2,"dao":"攻击","category":"攻击","element":"fire",
 		"hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],
-		"preferred_food":"red_lotus_moth_care","origin":"原创蛊虫","shop":"shop","hint":"扇射五枚莲火，各伤害 12、灼烧 3 秒；参与灭火、融冰与木质引燃。",
+		"preferred_food":"red_lotus_moth_care","origin":"原创蛊虫","shop":"shop","hint":"仅点喷，扇射五枚莲火，各伤害 12、灼烧 3 秒；参与灭火、融冰与木质引燃。",
 		"skill":{"color":Color("ed725b"),"name":"红莲蛾","kind":"utility_projectile","cost":110,"cd":4.5,"dmg":12,"element":"fire","speed":380,"count":5,"spread":0.14,"burn":3,"reaction":"fire"},
 		"flavor":"本作原创蛊虫；名称、外形、食性、用途与数值均为游戏设计。","color":Color("ed725b")
 	},
@@ -316,14 +328,14 @@ const GU := {
 	"stream_gu": {
 		"name":"溪流蛊","rank":1,"dao":"攻击","category":"攻击","element":"water","color":Color("62c9dd"),
 		"hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":["5374581"],
-		"preferred_food":"stream_gu_care","origin":"原著名录·玩法改编","shop":"bai_shop","hint":"溪流弹伤害 18，减速 3 秒。",
-		"skill":{"name":"溪流冲击","kind":"utility_projectile","cd":1.2,"cost":8.0,"dmg":18.0,"element":"water","speed":390.0,"slow":3.0,"color":Color("62c9dd")},"flavor":"溪流蛊的名称与白家标志出自已核对正文；本版攻击、外形、食性与售价为改编。",
+		"preferred_food":"stream_gu_care","origin":"原著名录·玩法改编","shop":"bai_shop","hint":"点按水弹伤害 18、减速 3 秒；长按喷水，每 0.2 秒伤害 3.6，可对冲火流。",
+		"skill":{"name":"溪流冲击","kind":"utility_projectile","jet":{"reach":300,"cost":1.6,"damage":3.6,"duel_cost":2,"duel_damage":2},"cd":1.2,"cost":8.0,"dmg":18.0,"element":"water","speed":390.0,"slow":3.0,"color":Color("62c9dd")},"flavor":"溪流蛊的名称与白家标志出自已核对正文；本版攻击、外形、食性与售价为改编。",
 	},
 	"ember_moth": {
 		"name":"焰星蛊","rank":1,"dao":"攻击","category":"攻击","element":"fire","color":Color("ec8b52"),
 		"hp":24.0,"atk":0.0,"spd":90.0,"radius":8.0,"ai":"flee","hunger_rate":1.0,"source":[],
-		"preferred_food":"ember_moth_care","origin":"原创蛊虫","shop":"shop","hint":"火弹伤害 20，灼烧 4 秒；仅命中的生灵受灼烧。",
-		"skill":{"name":"焰星","kind":"utility_projectile","cd":2.0,"cost":10.0,"dmg":20.0,"element":"fire","speed":370.0,"burn":4.0,"color":Color("ec8b52")},"flavor":"本作原创蛊虫，外形、食性与数值均为游戏设计。",
+		"preferred_food":"ember_moth_care","origin":"原创蛊虫","shop":"shop","hint":"点按火弹伤害 20、灼烧 4 秒；长按喷火，每 0.2 秒伤害 4，可与水流对波。",
+		"skill":{"name":"焰星","kind":"utility_projectile","jet":{"reach":280,"cost":2,"damage":4,"duel_cost":3,"duel_damage":3},"cd":2.0,"cost":10.0,"dmg":20.0,"element":"fire","speed":370.0,"burn":4.0,"color":Color("ec8b52")},"flavor":"本作原创蛊虫，外形、食性与数值均为游戏设计。",
 	},
 	"frost_midge": {
 		"name":"霜针蛊","rank":1,"dao":"攻击","category":"攻击","element":"water","color":Color("a8ddeb"),
@@ -551,6 +563,9 @@ static func activation_hint(id: String, stage: int = 0, rank: int = 1) -> String
 	var potency:=pow(2.0,stage)*pow(10.0,rank-1)
 	var skill:Dictionary=GU.get(id,{}).get("skill",{})
 	if skill.get("kind","")=="relic": return GU[id].hint
+	if skill.has("jet"):
+		var single:="" if skill.kind=="utility_stream" else "点按耗元 %s 点，"%essence_cost_text(float(skill.cost)/potency)
+		return GU[id].hint+" %s长按每 0.2 秒耗元 %s 点，收招后同类冷却 %.1f 秒。"%[single,essence_cost_text(float(skill.jet.cost)/potency),skill.cd]
 	if GU.get(id,{}).has("hint"):
 		return GU[id].hint+" 耗普通真元 %s 点，冷却 %.1f 秒，同类蛊共用冷却。" % [essence_cost_text(float(skill.cost)/potency),float(skill.cd)]
 	if skill.get("kind","")=="skin_guard":
@@ -569,3 +584,9 @@ static func activation_hint(id: String, stage: int = 0, rank: int = 1) -> String
 
 static func el_color(el: String) -> Color:
 	return EL_COLOR.get(el, Color("cfd8cf"))
+
+static func surface_index(x:int,y:int) -> int:
+	return MAP_BIAS+y*MAP_W+x
+
+static func surface_cell(index:int) -> Vector2i:
+	return MAP_MIN+Vector2i(index%MAP_W,index/MAP_W)

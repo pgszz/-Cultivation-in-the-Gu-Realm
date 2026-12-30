@@ -11,11 +11,18 @@ func expect(value: bool, message: String) -> void:
 		failures.append(message)
 		print("WILDLIFETEST FAIL "+message)
 
+# 需要特定初始生灵的用例先离开随机出生位置，避免在玩家视野内强行生成。
+static func initial_population(game_root:Node) -> void:
+	game_root.wildlife.clear()
+	game_root.change_layer(0,TerrainLayers.center(Vector2i(16,32)),false)
+	game_root.wildlife.rng.seed=20261118
+	game_root.wildlife.initialize()
+
 func run(main: Node) -> void:
 	game=main
 	game.set_process(false)
-	game.wildlife.rng.seed=20261118
 	game.start_game()
+	initial_population(game)
 	CanonTests.prepare_cultivator(game)
 	var ecology:WildlifeSystem=game.wildlife
 	var player:Player=game.player
@@ -183,7 +190,7 @@ func _visit(pos: Vector2) -> void:
 	game._update_camera(0)
 	game.camera.force_update_scroll()
 	var half_view:Vector2=game.get_viewport_rect().size*0.5/game.zoom_level
-	var expected:=pos.clamp(half_view,TerrainLayers.extent(0)-half_view)
+	var expected:=pos.clamp(TerrainLayers.bounds(0).position+half_view,TerrainLayers.bounds(0).end-half_view)
 	expect(game.camera.get_screen_center_position().distance_to(expected)<1,"camera settled within map bounds at "+str(pos))
 
 func _check_south(old: Dictionary) -> void:
@@ -191,12 +198,12 @@ func _check_south(old: Dictionary) -> void:
 	# 同帧定点检查，避免平滑镜头仍停留在上一个试验位置。
 	game.camera.position_smoothing_enabled=false
 	# 只保留旧版十三处的真实记录，包括刚刚死亡、仍在冷却的兔子。
-	for habitat in WildlifeSystem.SOUTH_HABITATS:
+	for habitat in WildlifeSystem.SOUTH_HABITATS+WildlifeSystem.REGIONAL_HABITATS:
 		for i in int(habitat.capacity): old.slots.erase(habitat.id+":"+str(i))
-	expect(old.slots.size()==35 and WildlifeSystem.HABITATS.size()==16,"original 35 slots plus three southern habitats")
+	expect(old.slots.size()==35 and WildlifeSystem.ORIGINAL_HABITATS.size()==16,"original 35 slots plus three southern habitats")
 	ecology.load_data(old)
 	game.random_spawn()
-	expect(ecology.slots.size()==42 and ecology.actors.size()==34,"legacy thirteen-den save adds seven empty slots without global spawns")
+	expect(ecology.slots.size()==102 and ecology.actors.size()==34,"legacy thirteen-den save adds seven southern and sixty regional slots without global spawns")
 	expect(ecology.slots["bamboo_hare:0"].cooldown==180 and ecology.actors["spirit_wolf:0"].hp==57,"old cooldown and injured monster survive habitat expansion")
 	var approaches:=[Vector2i(36,452),Vector2i(192,420),Vector2i(332,438)]
 	var zones:=[World.SouthWilds.RIVER,World.SouthWilds.GORGE,World.SouthWilds.RIDGES]
@@ -234,7 +241,7 @@ func _check_south(old: Dictionary) -> void:
 			var hi:=TerrainLayers.cell_at(pos+extent)
 			for y in range(lo.y,hi.y+1):
 				for x in range(lo.x,hi.x+1):
-					expect(not game.world.road_tiles.has(y*GameData.MAP_W+x) and not game.world.is_solid_tile(game.world.tile_at(x,y)),"adult footprint clear of roads, water and obstacles "+key)
+					expect(not game.world.road_tiles.has(GameData.surface_index(x,y)) and not game.world.is_solid_tile(game.world.tile_at(x,y)),"adult footprint clear of roads, water and obstacles "+key)
 		print("SOUTH WILDLIFE ",h.id," at ",h.tile," residents=",ecology.actors.size())
 	if not ecology.actors.has("sancha_wolf:1") or not ecology.actors.has("baigu_bear:0"): return
 	var wolf:Enemy=ecology.actors["sancha_wolf:1"]
@@ -286,7 +293,7 @@ func _check_tracks() -> void:
 		for offset:Vector2 in path:
 			var point:=home+offset
 			var cell:=TerrainLayers.cell_at(point)
-			expect(game.fog.can_see(point) and not world.road_tiles.has(cell.y*GameData.MAP_W+cell.x) and not world.collides(point.x,point.y,15),"visible, walkable and off-road "+h.id+" "+str(cell))
+			expect(game.fog.can_see(point) and not world.road_tiles.has(GameData.surface_index(cell.x,cell.y)) and not world.collides(point.x,point.y,15),"visible, walkable and off-road "+h.id+" "+str(cell))
 		var shot:String="res://shot_tracks_"+h.id+".png"
 		expect(game.get_viewport().get_texture().get_image().save_png(shot)==OK,"capture surface tracks "+h.id)
 		print("SOUTH TRACKS ",h.id," mask=",tracks.shown," shot=",shot)
@@ -361,7 +368,7 @@ func _check_ui() -> void:
 	expect(game.journal.visible and game.journal.active_page=="map","M opens actual journal")
 	game.minimap_ui.set_mode("wildlife")
 	await game.get_tree().process_frame
-	expect(game.minimap_ui.wildlife_view.visible and game.minimap_ui.wildlife_rows.get_child_count()==12,"bestiary exposes ten original and two southern animal habitat cards")
+	expect(game.minimap_ui.wildlife_view.visible and game.minimap_ui.wildlife_rows.get_child_count()==32,"bestiary exposes twelve original and twenty regional animal habitat cards")
 	var first:HBoxContainer=game.minimap_ui.wildlife_rows.get_child(0)
 	var details:VBoxContainer=first.get_child(1)
 	var button:Button=details.get_child(details.get_child_count()-1)
@@ -370,7 +377,7 @@ func _check_ui() -> void:
 	await _check_mark(gui,10,"huanglong_deer")
 	await _check_mark(gui,11,"baigu_bear")
 	game.minimap_ui.set_mode("beasts")
-	expect(game.minimap_ui.wildlife_rows.get_child_count()==4,"three original and one southern monster habitat on separate bestiary page")
+	expect(game.minimap_ui.wildlife_rows.get_child_count()==9,"four original and five regional monster habitats on separate page")
 	await _check_mark(gui,3,"sancha_wolf")
 	await gui.key(KEY_ESCAPE)
 	expect(not game.journal.visible and not game.paused,"bestiary closes back to play")

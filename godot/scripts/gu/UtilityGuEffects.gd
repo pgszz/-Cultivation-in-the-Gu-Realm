@@ -134,6 +134,7 @@ func tick(delta: float, game: Node) -> void:
 			person_status.erase(person.resident_id)
 			continue
 		var state:Dictionary=person_status[person.resident_id]
+		game.weather.soak(game.world,person.position,state)
 		var burned:=minf(delta,float(state.get("burn",0)))
 		state["burn_tick"]=float(state.get("burn_tick",0))+burned
 		state["poison_tick"]=float(state.get("poison_tick",0))+minf(delta,float(state.get("poison",0)))
@@ -165,9 +166,9 @@ func absorb(amount: float, game: Node, element: String = "none") -> float:
 func survey_available(game: Node, reach: float = 850.0) -> bool:
 	if not game.world.on_surface(): return false
 	var pos:Vector2=game.player.position
-	for y in range(maxi(0,int((pos.y-reach)/32)),mini(GameData.MAP_H,int((pos.y+reach)/32)+1)):
-		for x in range(maxi(0,int((pos.x-reach)/32)),mini(GameData.MAP_W,int((pos.x+reach)/32)+1)):
-			if pos.distance_to(Vector2(x*32+16,y*32+16))<reach and not game.fog.explored.has(y*GameData.MAP_W+x): return true
+	for y in range(maxi(GameData.MAP_MIN.y,floori((pos.y-reach)/32)),mini(GameData.MAP_END.y,floori((pos.y+reach)/32)+1)):
+		for x in range(maxi(GameData.MAP_MIN.x,floori((pos.x-reach)/32)),mini(GameData.MAP_END.x,floori((pos.x+reach)/32)+1)):
+			if pos.distance_to(Vector2(x*32+16,y*32+16))<reach and not game.fog.explored.has(GameData.surface_index(x,y)): return true
 	return false
 
 func cast(game: Node, gu: GuVirtual, aim_position: Vector2 = Vector2.INF, focus: Dictionary = {}) -> bool:
@@ -178,6 +179,9 @@ func cast(game: Node, gu: GuVirtual, aim_position: Vector2 = Vector2.INF, focus:
 	var target_part:String=game.body_ui.selected_part
 	var found_site:Dictionary={}
 	if game.paused or p.dead: return true
+	if kind=="utility_stream":
+		game._action_message(gu.name+"只能长按持续喷射。")
+		return true
 	if kind=="relic":
 		CultivationGu.use_relic(game,gu)
 		return true
@@ -381,13 +385,14 @@ func draw_world(canvas: CanvasItem, game: Node) -> void:
 	for actor in game.active_npcs()+game.active_enemies():
 		if actor.dead or not game.fog.can_see(actor.position): continue
 		var state:Dictionary=actor.status if actor is Enemy else person_status.get(actor.resident_id,{})
+		var at:Vector2=actor.visual_position()
 		if float(state.get("frozen",0))>0:
-			canvas.draw_rect(Rect2(actor.position+Vector2(-17,-42),Vector2(34,43)),Color(0.6,0.85,0.98,0.3))
+			canvas.draw_rect(Rect2(at+Vector2(-17,-42),Vector2(34,43)),Color(0.6,0.85,0.98,0.3))
 		if float(state.get("bind",0))>0:
-			for i in 3: canvas.draw_arc(actor.position+Vector2(0,-8-i*7),actor.radius+3,clock+i,clock+i+TAU*0.8,20,Color("8fc46f"),1.8,true)
+			for i in 3: canvas.draw_arc(at+Vector2(0,-8-i*7),actor.radius+3,clock+i,clock+i+TAU*0.8,20,Color("8fc46f"),1.8,true)
 		elif float(state.get("slow",0))>0:
-			canvas.draw_arc(actor.position,actor.radius+5,0,TAU,24,Color("9bd8ee"),1.5,true)
+			canvas.draw_arc(at,actor.radius+5,0,TAU,24,Color("9bd8ee"),1.5,true)
 		if float(state.get("burn",0))>0:
-			for i in 3: canvas.draw_line(actor.position+Vector2(-8+i*8,-8),actor.position+Vector2(-7+i*8,-22-sin(clock*8+i)*4),Color("ef9755"),2.8,true)
+			for i in 3: canvas.draw_line(at+Vector2(-8+i*8,-8),at+Vector2(-7+i*8,-22-sin(clock*8+i)*4),Color("ef9755"),2.8,true)
 		if float(state.get("poison",0))>0:
-			for i in 3: canvas.draw_circle(actor.position+Vector2(sin(clock*2+i)*12,-16-i*8),2.5,Color("a9ce68"))
+			for i in 3: canvas.draw_circle(at+Vector2(sin(clock*2+i)*12,-16-i*8),2.5,Color("a9ce68"))

@@ -15,6 +15,7 @@ func run(main:Node) -> void:
 	_precision()
 	_gu_arts()
 	_waves()
+	_stream_rules()
 	_matchups()
 	await test.start_character(false)
 	game.player.position=Vector2(512,1040)
@@ -141,6 +142,7 @@ func _practice() -> void:
 	test.expect(room.duel.fighters[0].action=="wind_shear" and room.duel.fighters[0].cooldowns.has("wind_shear"),"ninth slot takes independent input")
 	await shot("training_nine")
 	if OS.get_environment("GUDAO_DUEL_PREVIEW")=="1": await _capture_waves(room)
+	await _practice_streams(room)
 	room._restart()
 	room.duel=_pair(118)
 	room.duel.fighters[1].cooldowns["moon_blade"]=100
@@ -594,6 +596,11 @@ func _gu_arts() -> void:
 		f.stamina=55
 		f.effects={"slow":90,"burn":90,"poison":90}
 		var ok:=d.equip(0,[id,"moon_blade" if id=="little_light" else "",""])
+		if ElementJet.only(id):
+			for frame in range(DuelGu.book[id].wind+1):
+				d.step(DuelRules.Intent.new(Vector2.ZERO,Vector2.RIGHT,id if frame==0 else "",id),DuelRules.Intent.new())
+			test.expect(ok and f.channel==id and f.essence==60-DuelGu.book[id].price and d.blades.is_empty(),"paid stream-only release of "+id)
+			continue
 		_press(d,DuelGu.key(id))
 		var item:Dictionary=DuelGu.book[id]
 		_wait(d,item.wind)
@@ -775,3 +782,65 @@ func _matchups() -> void:
 	var healer:=DuelPartner.new()
 	for j in 84: duel.step(healer.intent(duel,0),DuelRules.Intent.new())
 	test.expect(duel.fighters[0].hp>60 and duel.fighters[0].pos.distance_to(duel.fighters[1].pos)>215,"regrowth partner protects the first healing pulse by making space")
+
+func _stream_rules() -> void:
+	var d:=_pair(300)
+	d.equip(0,["sun_ember_scarab","red_lotus_moth",""])
+	_press(d,"sun_ember_scarab")
+	_wait(d,40)
+	test.expect(d.fighters[0].essence==60 and d.blades.is_empty() and d.jets[0]==null,"sustained-only tap is free and creates no blade")
+	for j in 30:
+		d.step(DuelRules.Intent.new(Vector2.ZERO,Vector2.RIGHT,"red_lotus_moth" if j==0 else "","red_lotus_moth"),DuelRules.Intent.new())
+	test.expect(d.blades.size()==5 and d.jets[0]==null,"red lotus remains a single fan while held")
+	d=_pair(300)
+	d.equip(0,["stream_gu","",""])
+	d.equip(1,["ember_moth","",""])
+	var meeting:=0.0
+	for j in 120:
+		d.step(DuelRules.Intent.new(Vector2.ZERO,Vector2.RIGHT,"stream_gu" if j==0 else "","stream_gu"),
+			DuelRules.Intent.new(Vector2.ZERO,Vector2.LEFT,"ember_moth" if j==0 else "","ember_moth"))
+		if j==26 and d.jets[0]!=null: meeting=d.jets[0].tip.x
+	var a:=d.fighters[0]
+	var b:=d.fighters[1]
+	test.expect(a.hp==100 and b.hp==100 and a.clashes==1 and b.clashes==1 and d.clash_ticks>90,"sustained clash protects both and scores once")
+	test.expect(d.jets[0]!=null and d.jets[1]!=null and d.jets[0].tip==d.jets[1].tip and d.jets[0].tip.x>meeting+45,"water drives shared contact toward fire")
+	test.expect(a.essence==42 and b.essence==39 and d.blades.is_empty(),"paid opening and 12-tick renewals during clash")
+	for j in 16:
+		d.step(DuelRules.Intent.new(Vector2.ZERO,Vector2.RIGHT,"","stream_gu"),DuelRules.Intent.new())
+	test.expect(b.hp<100 and b.has("wet") and d.jets[1]==null and d.clash_ticks==0,"release exposes caster to opposing water")
+	a.essence=0
+	for j in 13: d.step(DuelRules.Intent.new(Vector2.ZERO,Vector2.RIGHT,"","stream_gu"),DuelRules.Intent.new())
+	test.expect(d.jets[0]==null and a.essence==0 and a.cooldowns.stream_gu>d.tick,"empty essence ends flow without debt")
+	var first:=ElementJet.new("ember_moth",Vector2.ZERO,Vector2.RIGHT,180)
+	var offset:=ElementJet.new("stream_gu",Vector2(170,27),Vector2.LEFT,180)
+	test.expect(not ElementJet.meet(first,offset,1),"parallel but separate jets do not clash")
+	var cross:=ElementJet.new("stream_gu",Vector2(80,-100),Vector2.DOWN,180)
+	test.expect(ElementJet.meet(first,cross,0) and first.tip.distance_to(Vector2(80,0))<8,"oblique crossing meets at the intersection")
+
+func _practice_streams(room:DuelPractice) -> void:
+	room._restart()
+	room.duel.equip(0,["ember_moth","red_lotus_moth","sun_ember_scarab"])
+	room.duel.equip(1,["stream_gu","rain_needle",""])
+	_aim_at_partner(room)
+	var event:=InputEventKey.new()
+	event.keycode=KEY_1
+	event.pressed=true
+	game.get_viewport().push_input(event,true)
+	var record:=OS.get_environment("GUDAO_STREAM_PREVIEW")=="1"
+	if record: DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://stream_frames"))
+	for frame in 91:
+		if frame==67:
+			event.pressed=false
+			game.get_viewport().push_input(event,true)
+		room._process(1.0/30)
+		if frame==44:
+			test.expect(room.duel.clash_ticks>50 and room.attacks.layers.jet.quads.size()==2 and room.attacks.layers.steam.visible,"held practice key against real partner AI")
+			await shot("stream_duel")
+		if record:
+			await game.get_tree().process_frame
+			RenderingServer.force_draw()
+			var err:=game.get_viewport().get_texture().get_image().save_png("res://stream_frames/%03d.png"%frame)
+			if err!=OK:
+				test.expect(false,"recorded practice streams")
+				return
+	test.expect(room.duel.jets[0]==null and room.duel.fighters[0].hp<100 and not room.attacks.layers.steam.visible,"physical key release stops flow while partner still fires")

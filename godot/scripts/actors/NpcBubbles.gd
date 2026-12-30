@@ -17,6 +17,9 @@ var next_at := 0.0
 var next_by_id: Dictionary = {}
 var nearby: Dictionary = {}
 var speaker: Npc
+var answering:WorldPerson
+var answer_at:=0.0
+var at_tea:=false
 
 static func line(game: Node, person: Npc) -> String:
 	person.social.ensure(person)
@@ -24,6 +27,7 @@ static func line(game: Node, person: Npc) -> String:
 	var tier:=0 if affinity<=-30 else (1 if affinity<0 else (4 if affinity>=60 else (3 if affinity>=30 else 2)))
 	if person.hp<person.max_hp*0.5:
 		return ["别过来！","这点伤，我自己会治。","伤还没好，容我歇歇。","能帮我包扎一下吗？","是你就好……扶我一把。"][tier]
+	if person is WorldPerson and not person.neighbor.is_empty(): return game.population.streets.chatter(person)
 	var time:MountainJourney=game.timeline
 	if tier==2 and time.orders.has(person.resident_id): return time.orders[person.resident_id].speech
 	if tier==2 and time.stage==0:
@@ -44,7 +48,9 @@ static func line(game: Node, person: Npc) -> String:
 	elif time.stage>=1: period="hill"
 	return LINES[period][tier]
 
-func _say(game: Node, person: Npc, words: String) -> void:
+func _say(game: Node, person: Npc, words: String, talking:bool=false) -> void:
+	answering=null
+	at_tea=talking
 	if is_instance_valid(speaker): speaker.speech_left=0
 	speaker=person
 	person.speech=words
@@ -52,6 +58,26 @@ func _say(game: Node, person: Npc, words: String) -> void:
 	next_at=game.social_time+GLOBAL_GAP
 	next_by_id[person.resident_id]=game.social_time+PERSON_GAP
 	if not person is WorldPerson: person.facing=(game.player.position-person.position).angle()
+
+func talk_at_tea(game:Node,first:WorldPerson,second:WorldPerson) -> void:
+	if game.social_time<next_at or not first.visible or not second.visible: return
+	if game.player.position.distance_to(first.position)>175 or not game.world.conversation_clear(game.player.position,first.position): return
+	if not can_hear(game,first,second): return
+	_say(game,first,StreetVoices.noon(first),true)
+	answering=second
+	answer_at=game.social_time+first.speech_left+0.22
+
+func can_hear(game:Node,who:WorldPerson,other:WorldPerson) -> bool:
+	if not game.world.on_surface() or not StreetLife.can_meet(who,other) or who.hostile or other.hostile: return false
+	return who.visible and other.visible and game.player.position.distance_to(who.position)<=200 and game.world.conversation_clear(game.player.position,who.position)
+
+func _respond_at_tea(game:Node,people:Array) -> void:
+	if not is_instance_valid(answering) or game.social_time<answer_at: return
+	var who:=answering
+	answering=null
+	if not is_instance_valid(speaker) or not speaker is WorldPerson or not people.has(speaker) or not people.has(who): return
+	if not can_hear(game,who,speaker): return
+	_say(game,who,StreetVoices.noon(who),true)
 
 func reply(game: Node, person: Npc, topic: String) -> void:
 	# 在菜单里反复点选话题不会叠加道别气泡。包扎成功只替换当前一句。
@@ -61,6 +87,7 @@ func reply(game: Node, person: Npc, topic: String) -> void:
 
 func tick(game: Node, people: Array) -> void:
 	if is_instance_valid(speaker) and not people.has(speaker): speaker.speech_left=0
+	_respond_at_tea(game,people)
 	var now:float=game.social_time
 	var closest:Npc
 	var best:=80.0
@@ -79,4 +106,11 @@ func tick(game: Node, people: Array) -> void:
 			best=distance
 			closest=p
 	nearby=current
-	if closest!=null: _say(game,closest,line(game,closest))
+	if closest!=null:
+		if closest is WorldPerson and not closest.neighbor.is_empty() and closest.route_index==2:
+			var other:WorldPerson=game.population.streets.friend_of(closest)
+			if StreetLife.can_meet(closest,other):
+				if closest.neighbor.slot%2==0: talk_at_tea(game,closest,other)
+				else: talk_at_tea(game,other,closest)
+				if now<next_at: return
+		_say(game,closest,line(game,closest))

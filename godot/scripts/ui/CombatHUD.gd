@@ -45,8 +45,8 @@ static func _limb_target(hud:HUD, vp:Vector2, flow:CombatFlow) -> void:
 		hud.draw_arc(cursor,10,i*PI/2+0.22,(i+1)*PI/2-0.22,8,tint,2,true)
 
 static func _arc(hud:HUD, p:Player, flow:CombatFlow) -> void:
-	var center:=p.get_global_transform_with_canvas().origin
-	var zoom:float=hud.game.zoom_level
+	var center:=p.get_viewport().get_canvas_transform()*GroundPose.project(hud.game.world,p.global_position)
+	var zoom:float=hud.game.camera.zoom.x
 	var target:bool=flow.counter_left>0 and is_instance_valid(flow.opponent) and flow.opponent.is_visible_in_tree() and not flow.opponent.dead
 	var angle:=flow.facing.angle()
 	if target: angle=(flow.opponent.position-p.position).angle()
@@ -60,7 +60,7 @@ static func _arc(hud:HUD, p:Player, flow:CombatFlow) -> void:
 	var tip:=center+axis*r
 	hud.draw_colored_polygon(PackedVector2Array([tip+axis*9,tip+side*5,tip-axis*6,tip-side*5]),CREAM)
 	if target:
-		var feet:=flow.opponent.get_global_transform_with_canvas().origin
+		var feet:=p.get_viewport().get_canvas_transform()*GroundPose.project(hud.game.world,flow.opponent.global_position)
 		hud.draw_set_transform(feet+Vector2.DOWN*8*zoom,0,Vector2(1,0.34))
 		hud.draw_arc(Vector2.ZERO,21*zoom,0,TAU,40,Color(AMBER,0.45),3,true)
 		hud.draw_arc(Vector2.ZERO,21*zoom,-PI/2,TAU*flow.counter_left/CombatBalance.COUNTER_TIME-PI/2,40,AMBER,5,true)

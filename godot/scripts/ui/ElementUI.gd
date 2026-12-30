@@ -20,7 +20,7 @@ func _ready() -> void:
 	var header:=HBoxContainer.new()
 	header.add_theme_constant_override("separation",16)
 	layout.add_child(header)
-	header.add_child(UIStyle.label("蛊术效用",22,UIStyle.GOLD))
+	header.add_child(UIStyle.section("蛊术效用"))
 	search=LineEdit.new()
 	search.size_flags_horizontal=SIZE_EXPAND_FILL
 	search.placeholder_text="搜索蛊名或蛊术"
@@ -37,7 +37,7 @@ func _ready() -> void:
 	stack.size_flags_horizontal=SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation",12)
 	scroll.add_child(stack)
-	var intro:=UIStyle.label("查看每只蛊虫的催动方式、真元消耗与食性。组合效果取决于具体蛊术。\n沙盒反应：溪流灭火、湿身；霜针冻结湿身目标 2 秒、结冰水面 6 秒；焰星融冰、蒸发水分、引燃木质物件。结霜岩块受焰星追加 24 点原始伤害，再按硬度结算。",15)
+	var intro:=UIStyle.label("查看每只蛊虫的催动方式、真元消耗与食性。组合效果取决于具体蛊术。\n沙盒反应：溪流灭火、湿身；霜针冻结湿身目标 2 秒、结冰水面 6 秒；焰星融冰、蒸发水分、引燃木质物件。结霜岩块受焰星追加 24 点原始伤害，再按硬度结算。",14,UIStyle.DIM)
 	intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(intro)
 	for id in GameData.GU_ORDER:
@@ -48,13 +48,17 @@ func _ready() -> void:
 		var icon:=GuArt.portrait(38)
 		icon.texture=GuArt.texture(id)
 		title.add_child(icon)
-		title.add_child(UIStyle.label(GuProgression.title(id)+" · "+g.skill.name,16,UIStyle.JADE))
+		title.add_child(UIStyle.label(g.skill.name+"   ·   "+GuProgression.title(id),18,UIStyle.GOLD))
 		card.add_child(title)
-		var explanation:=UIStyle.label(GuProgression.power(id)+"\n"+g.flavor+"\n"+GameData.activation_hint(id,game.player.aperture.stage,game.player.aperture.rank),15,UIStyle.INK)
+		var explanation:=UIStyle.label("",15)
 		explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		card.add_child(explanation)
 		descriptions[id]=explanation
+		var flavor:=UIStyle.label(g.flavor,14,UIStyle.DIM)
+		flavor.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		card.add_child(flavor)
 	stack.add_child(UIStyle.label("辅光需先开启，再催月刃；两蛊同时扣元，多只小光不叠加。豕蛊增长的是肉身力量，不提高月刃伤害或修行境界。",14,UIStyle.DIM))
+	refresh()
 	_filter("")
 	visibility_changed.connect(refresh)
 
@@ -70,7 +74,7 @@ func _filter(text: String) -> void:
 
 func refresh() -> void:
 	for id in descriptions:
-		descriptions[id].text=GuProgression.power(id)+"\n"+GameData.GU[id].flavor+"\n"+GameData.activation_hint(id,game.player.aperture.stage,game.player.aperture.rank)
+		descriptions[id].text=GuProgression.power(id)+"\n"+GameData.activation_hint(id,game.player.aperture.stage,game.player.aperture.rank)
 
 static func status_text(status: Dictionary) -> String:
 	var text: Array[String]=[]

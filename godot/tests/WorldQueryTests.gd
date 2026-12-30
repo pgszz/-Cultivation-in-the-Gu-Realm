@@ -13,6 +13,7 @@ func _run() -> void:
 	var game:Node=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	var world:World=game.world
 	var points:Array[Vector2]=[]
@@ -20,7 +21,7 @@ func _run() -> void:
 		for offset in [Vector2(-64,-42),Vector2(-54,-40),Vector2.ZERO,Vector2(54,-1),Vector2(61,6),Vector2(0,40)]:
 			points.append(house.pos+offset)
 	for i in 100:
-		points.append(Vector2(16+32*((i*71)%GameData.MAP_W),16+32*((i*53)%GameData.MAP_H)))
+		points.append(TerrainLayers.center(GameData.MAP_MIN+Vector2i((i*71)%GameData.MAP_W,(i*53)%GameData.MAP_H)))
 	var collisions:=0
 	var obstacles:=0
 	var nearby_count:=0
@@ -75,7 +76,7 @@ func _check_area(world:World) -> void:
 	var empty_square:=Vector2(512,1024)
 	var samples:=[Vector2(320,860),empty_square,GameData.BAI_VILLAGE,GameData.XIONG_VILLAGE,HouseInterior.ORIGIN]
 	for id in d.objects:
-		if d.objects[id].tile.x>=0:
+		if id.begins_with("tile:"):
 			# 恰好与触及半径相切，不能遗漏前一格。
 			samples.append(d.objects[id].rect.end+Vector2.RIGHT*DestructionSystem.REACH)
 			break
@@ -99,17 +100,22 @@ func _check_minimap(world:World) -> void:
 	var original:=world.minimap_image.get_data()
 	var tile_id:=""
 	for id in world.destruction.objects:
-		if world.destruction.objects[id].tile.x>=0:
+		if id.begins_with("tile:"):
 			tile_id=id
 			break
 	var cell:Vector2i=world.blocks.mountain_cells["0"][0]
 	var height:=world.blocks.height_at(cell)
+	var tile:Vector2i=world.destruction.objects[tile_id].tile
 	world.destruction.load_data({tile_id:0.0},[],{},{},false)
+	suite.expect(world.tile_at(tile.x,tile.y)==GameData.T_GRASS,"destroyed surface object clears collision at its world tile")
 	world.blocks.load_data({"damage":{world.blocks.key(cell,0,height):0.0}})
 	await world.bake_loaded_map()
 	var expected:=Image.create(GameData.MAP_W,GameData.MAP_H,false,Image.FORMAT_RGBA8)
 	for y in GameData.MAP_H:
-		for x in GameData.MAP_W: expected.set_pixel(x,y,world._minimap_color(x,y))
+		for x in GameData.MAP_W:
+			# 小地图像素从零开始，世界坐标可以为负。
+			var point:=GameData.MAP_MIN+Vector2i(x,y)
+			expected.set_pixel(x,y,world._minimap_color(point.x,point.y))
 	suite.expect(world.minimap_image.get_data()==expected.get_data() and original!=expected.get_data(),"incremental restore matches full surface raster")
 	world.blocks.load_data({})
 	world.destruction.load_data({})

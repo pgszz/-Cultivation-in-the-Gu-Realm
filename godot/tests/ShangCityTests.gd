@@ -28,6 +28,71 @@ func approach(id: String) -> void:
 	game.camera.reset_smoothing()
 	game.camera.force_update_scroll()
 
+func _walkable(path:PackedVector2Array) -> bool:
+	if path.size()<2: return false
+	for i in range(1,path.size()):
+		var steps:=maxi(1,ceili(path[i-1].distance_to(path[i])/3))
+		for j in steps+1:
+			if city.collides(path[i-1].lerp(path[i],float(j)/steps),12): return false
+	return true
+
+func _routes() -> void:
+	var art:={}
+	var map:=city.ui.street_map
+	for id:String in ShangCityData.SERVICES:
+		var icon:=ShangCityData.illustration(id)
+		test.expect(not art.has(icon) and city.ui.buttons["Route_"+id].icon==icon and icon.atlas==RegionArt.SHANG_HOUSES,"own icon in the guide "+id)
+		art[icon]=true
+		test.expect(map.targets.has(id) and Rect2(Vector2.ZERO,map.size).encloses(map.targets[id]),"clickable city entrance "+id)
+		var start:=ShangCityData.destination(id)
+		for dest:String in ShangCityData.SERVICES:
+			if dest==id: continue
+			var path:=city.streets.path(city,start,dest)
+			test.expect(_walkable(path) and path[0]==start and path[-1]==ShangCityData.destination(dest),"collision-free street route "+id+" -> "+dest)
+	var saved:Vector2=game.player.position
+	var turn:=ShangCityData.ORIGIN+Vector2(430,1080)
+	game.player.position=turn
+	var pace:=PlayerStatus.movement(game,Vector2.RIGHT)
+	test.expect(is_equal_approx(pace.value,game.player.speed+game.player.spd_bonus) and not pace.factors.any(func(f):return f[0] in ["湿地","地形坡度"]),"surface under the commercial district cannot slow city movement")
+	var target:Rect2=map.targets.stones
+	await test.pointer(map.global_position+target.get_center(),MOUSE_BUTTON_LEFT)
+	test.expect(city.guide=="stones" and not city.ui.visible and city.route().size()>2 and _walkable(city.route()),"clicking the gemstone shop avoids the inn")
+	city.queue_redraw()
+	await shot("routed")
+	await test.click(game.hud.map_hitbox)
+	test.expect(city.ui.visible and city.ui.mode=="travel","city minimap opens the street guide")
+	if city.ui.visible:
+		await click_action("Route_stones")
+		test.expect(city.guide=="" and city.route().is_empty(),"repeat cancels street route")
+		await test.key(KEY_M)
+		await click_action("Route_gate")
+		test.expect(city.guide=="gate" and city.prompt().contains("南门") and city.prompt().contains("行客栈") and _walkable(city.route()),"gate directions do not hide the nearby inn or vice versa")
+	city.guide=""
+	game.player.position=saved
+	city.queue_redraw()
+
+func _return_trips() -> void:
+	var start:Vector2=game.player.position
+	var p:=TerrainLayers.center(SouthTerrain.destination("shangliang"))
+	game.change_layer(0,p,false)
+	await test.key(KEY_E)
+	test.expect(city.active and city.return_pos==p and city.prompt().contains("商量山山道"),"walk into city at Shang Liang Mountain")
+	if city.active:
+		var character:String=game.character_id
+		game.character_id="missing_profile"
+		var gate:Vector2=game.player.position
+		test.expect(not city.leave() and city.active and game.player.position==gate and city.return_pos==p,"failed return save keeps traveler at city gate")
+		game.character_id=character
+		await test.key(KEY_E)
+		if city.ui.visible and city.ui.buttons.has("LeaveCity"): await click_action("LeaveCity")
+		test.expect(not city.active and game.player.position==p and game._load_save() and game.player.position==p,"click to return to the real mountain entrance and reload")
+	var harbour:=TerrainLayers.center(FiveRegions.destination("e_sail"))
+	game.change_layer(0,harbour,false)
+	test.expect(city.enter() and city.return_title().contains("归帆埠"),"caravan records a real eastern port")
+	if city.active:
+		test.expect(game._load_save() and city.active and city.return_pos==harbour and city.leave() and game.player.position==harbour,"far port survives a city reload and return")
+	game.change_layer(0,start,false)
+
 func run(main: Node) -> void:
 	game=main
 	city=game.shang_city
@@ -38,6 +103,7 @@ func run(main: Node) -> void:
 	game.player.position=Vector2(512,1040)
 	var origin:Vector2=game.player.position
 	city.ui.open()
+	await shot("preview")
 	await click_action("EnterCity")
 	test.expect(city.active and not city.ui.visible and not game.paused,"actual travel button enters walkable city")
 	test.expect(not game.world.on_surface() and game.active_enemies().is_empty() and game.active_npcs().is_empty(),"city isolates Qingmao wildlife and residents")
@@ -51,7 +117,8 @@ func run(main: Node) -> void:
 	test.expect(city.ui.visible and game.paused,"M opens city guide and pauses")
 	await shot("guide")
 	test.expect(game.get_viewport_rect().encloses(city.ui.panel.get_global_rect()),"city guide fits viewport")
-	await test.key(KEY_ESCAPE)
+	await _routes()
+	if city.ui.visible: await test.key(KEY_ESCAPE)
 	var cash:int=game.player.crystals
 	test.expect(not city.buy_stone(1) and game.player.crystals==cash,"cannot purchase remotely")
 	approach("stones")
@@ -143,6 +210,8 @@ func run(main: Node) -> void:
 	test.expect(prop.structure.hp[0]==0 and city.available("stones") and not city.collides(left,12),"city projectile opens one bay while the shop remains usable")
 	game.strike_world(game.player.position,85,3000,"none",Vector2.UP,-1,false,"shang:stones")
 	test.expect(prop.broken and prop.collapse_elapsed==0 and not city.available("stones"),"collapse starts and service closes")
+	var behind:=ShangCityData.ORIGIN+Vector2(430,418)
+	test.expect(city.streets.path(city,behind,"stones").size()==2,"fallen hall leaves a direct path")
 	test.expect(not game.world.collides(ShangCityData.ORIGIN.x+430,ShangCityData.ORIGIN.y+540,12),"collapsed building releases collision")
 	cash=game.player.crystals
 	test.expect(not city.buy_stone(id) and game.player.crystals==cash,"ruined shop cannot transact")
@@ -160,6 +229,8 @@ func run(main: Node) -> void:
 	for item in game.world.destruction.repair_cost("shang:stones"): inv.add_item(item,100)
 	test.expect(game.repair_world_object("shang:stones"),"actual repair restores city building")
 	test.expect(city.available("stones"),"repaired shop resumes service")
+	var detour:=city.streets.path(city,behind,"stones")
+	test.expect(detour.size()>2 and _walkable(detour),"repaired walls invalidate the route")
 	approach("guild")
 	inv.add_item("timber",12)
 	cash=game.player.crystals
@@ -229,6 +300,7 @@ func run(main: Node) -> void:
 	game._load_save(snapshot)
 	test.expect(city.losses==1,"saved forfeiture is not counted twice")
 	test.expect(city.leave() and game.player.position.distance_to(origin)<2 and game.world.on_surface(),"return restores exact Qingmao location")
+	await _return_trips()
 	# Old saves retain all existing behavior and receive an empty city state.
 	snapshot=game._snapshot()
 	snapshot.erase("shang_city")

@@ -24,7 +24,7 @@ func _sync_view() -> void:
 	queue_redraw()
 
 func point_on_overview(pos: Vector2) -> Vector2:
-	return pos/atlas.extent()*size
+	return (pos-TerrainLayers.bounds(atlas.display_layer).position)/atlas.extent()*size
 
 func view_rect() -> Rect2:
 	var top_left:=point_on_overview(atlas.map_to_world(Vector2.ZERO))
@@ -42,7 +42,9 @@ func _draw() -> void:
 	var game:=atlas.game
 	if game.world.layer==atlas.display_layer and game.waypoint!=Vector2.ZERO:
 		var target:=MapPlaces.next_target(game)
-		if target!=Vector2.ZERO:
+		if atlas.display_layer==0 and game.world.travel_guide.update(game):
+			game.world.travel_guide.draw_route(self,point_on_overview(Vector2.ZERO),size/atlas.extent(),1.2)
+		elif target!=Vector2.ZERO:
 			draw_dashed_line(point_on_overview(MapPlaces.origin(game)),point_on_overview(target),AtlasMap.FLAG,1,3)
 	# 仅标出索引筛选出的已知地点，保留寨名、旗标和玩家的显示与点击优先级。
 	for pos in highlights:
@@ -55,6 +57,8 @@ func _draw() -> void:
 			var point:=point_on_overview(village.pos)
 			var text:String=village.name.left(2)
 			var origin:=(point+Vector2(7,5)).clamp(Vector2(24,14),size-Vector2(27,4))
+			if village.pos==GameData.XIONG_VILLAGE or village==WorldLore.SETTLEMENTS[0]:
+				origin=Vector2(maxf(3,point.x-32),point.y+4)
 			village_labels.append({"rect":Rect2(origin-Vector2(1,12),Vector2(26,15)),"pos":village.pos})
 			draw_circle(point,3,UIStyle.GOLD)
 			draw_string_outline(ThemeDB.fallback_font,origin,text,HORIZONTAL_ALIGNMENT_LEFT,-1,12,4,AtlasMap.DARK)
@@ -79,9 +83,9 @@ func _gui_input(event: InputEvent) -> void:
 		if event.pressed:
 			for label in village_labels:
 				if label.rect.has_point(event.position):
-					atlas.focus_position(label.pos,6.0)
+					atlas.focus_position(label.pos,AtlasMap.DISTRICT_ZOOM)
 					return
 	elif not event is InputEventMouseMotion: return
 	if dragging:
-		atlas.focus_position(event.position.clamp(Vector2.ZERO,size)/size*atlas.extent(),AtlasMap.DETAIL_ZOOM)
+		atlas.focus_position(TerrainLayers.bounds(atlas.display_layer).position+event.position.clamp(Vector2.ZERO,size)/size*atlas.extent(),AtlasMap.DETAIL_ZOOM)
 		accept_event()

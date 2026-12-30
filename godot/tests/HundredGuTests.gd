@@ -101,6 +101,12 @@ func run(main: Node) -> void:
 		expect(u.active.is_empty() and u.cooldowns.is_empty() and p.crystals==10000,"no essence causes no partial charge "+id)
 		p.yuan=44
 		cast(id)
+		if sk.kind=="utility_stream":
+			expect(p.yuan==44 and not u.cooldowns.has(id) and game.projectiles.is_empty(),"continuous-only Gu rejects taps "+id)
+			game.streams.press(game,0)
+			game.streams.tick(game,0.3,p.position+Vector2.RIGHT*62)
+			expect(game.streams.hero!=null and game.projectiles.is_empty() and is_equal_approx(p.yuan,40.8),"rank-scaled stream uses one payment "+id)
+			game.streams.release(game,0)
 		expect(p.yuan<44 and u.cooldowns.has(id),"actual cast spends and starts cooldown "+id)
 		if sk.kind=="utility_projectile":
 			expect(game.projectiles.size()==int(sk.get("count",1)),"correct projectile count "+id)

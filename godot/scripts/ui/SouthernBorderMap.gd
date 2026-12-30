@@ -3,6 +3,7 @@ extends Control
 
 signal selected(key: String)
 signal view_changed
+var game:Node
 var zoom := 1.0
 var center := SouthernBorderData.EXTENT*0.5
 var selected_site := "qingmao"
@@ -23,7 +24,7 @@ func _ready() -> void:
 	resized.connect(_changed)
 
 func scale_factor() -> float:
-	return minf(size.x/SouthernBorderData.EXTENT.x,size.y/SouthernBorderData.EXTENT.y)*zoom
+	return minf((size.x-20)/SouthernBorderData.EXTENT.x,(size.y-58)/SouthernBorderData.EXTENT.y)*zoom
 
 func to_map(point: Vector2) -> Vector2:
 	return size*0.5+(point-center)*scale_factor()
@@ -58,7 +59,7 @@ func focus_site(id: String) -> void:
 	_changed()
 
 func label_for(row: Dictionary) -> String:
-	if row.id=="shangliang": return "商家城"
+	if row.id=="shangliang": return "商家城" if show_clans else "商量山"
 	if show_clans:
 		var names:Array[String]=[]
 		for family in SouthernBorderData.CLANS:
@@ -70,27 +71,17 @@ func label_for(row: Dictionary) -> String:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("152c2b"))
-	var outline:=PackedVector2Array()
-	for p in [Vector2(50,90),Vector2(190,25),Vector2(430,60),Vector2(650,35),Vector2(870,55),Vector2(1160,100),Vector2(1190,330),Vector2(1150,540),Vector2(1180,790),Vector2(970,870),Vector2(650,850),Vector2(420,890),Vector2(180,865),Vector2(30,710),Vector2(60,430),Vector2(15,260)]: outline.append(to_map(p))
-	draw_colored_polygon(outline,Color("2b4438"))
-	outline.append(outline[0])
-	draw_polyline(outline,Color("7c8966"),1.5,true)
-	# 固定种子式几何山纹；不把装饰山峰当成原著地名。
-	for y in range(110,850,78):
-		for x in range(80,1150,88):
-			var p:=Vector2(x+sin(y*0.11+x)*26,y+cos(x*0.07+y)*23)
-			var r:=14.0+fposmod(x+y,20)
-			var a:=to_map(p+Vector2(-r,12))
-			var b:=to_map(p+Vector2(0,-r))
-			var c:=to_map(p+Vector2(r,12))
-			draw_colored_polygon(PackedVector2Array([a,b,c]),Color("354e3d"))
-			draw_line(a,b,Color("5b6c50"),1,true)
-			draw_line(b,c,Color("203b34"),2,true)
-	for river in SouthernBorderData.RIVERS:
-		var points:=PackedVector2Array()
-		for p in river.points: points.append(to_map(p))
-		draw_polyline(points,Color("122d30"),maxf(5,8*scale_factor()),true)
-		draw_polyline(points,river.color,maxf(2,4.5*scale_factor()),true)
+	var area:=Rect2(to_map(Vector2.ZERO),SouthernBorderData.EXTENT*scale_factor())
+	if game!=null:
+		var source:=Rect2i(GameData.SOUTH_RECT.position-GameData.MAP_MIN,GameData.SOUTH_RECT.size)
+		draw_texture_rect_region(game.world.map_texture(0),area,Rect2(source))
+		draw_rect(area,Color("102e293a"))
+	draw_rect(area,Color("ac9e78"),false,1.2)
+	for junction in SouthTerrain.JUNCTIONS:
+		var p:=to_map(Vector2(junction.cell-GameData.SOUTH_RECT.position))
+		var radius:float=maxf(3.0,junction.radius*scale_factor())
+		draw_arc(p,radius,0,TAU*0.92,30,Color("fff0c1"),1.6,true)
+		draw_arc(p,radius*0.55,PI,TAU*1.32,24,Color("624734"),1.2,true)
 	if show_routes:
 		for trail in SouthernBorderData.TRAILS:
 			for i in range(1,trail.size()): draw_dashed_line(to_map(trail[i-1]),to_map(trail[i]),Color("c2ad80"),1.2,5,true)
@@ -109,8 +100,8 @@ func _draw() -> void:
 	# 优先选中项和主要地名，碰撞标签可在放大后显示。
 	for pass_index in 3:
 		for row in SouthernBorderData.SITES:
-			var priority:=0 if row.id==selected_site else (1 if row.get("major",false) or (show_clans and row.id in ["wanshe","dapeng"]) else 2)
-			if priority!=pass_index or (priority>0 and not show_names) or (priority==2 and zoom<1.7): continue
+			var priority:=0 if row.id==selected_site else (1 if row.get("major",false) or row.id in ["red_blue","red_yellow"] or (show_clans and row.id in ["wanshe","dapeng"]) else 2)
+			if priority!=pass_index or (priority>0 and not show_names) or (priority==2 and scale_factor()<0.65): continue
 			var p:=to_map(row.pos)
 			if not Rect2(Vector2(10,28),size-Vector2(20,50)).has_point(p): continue
 			var title:=label_for(row)
@@ -128,7 +119,12 @@ func _draw() -> void:
 				draw_string(ThemeDB.fallback_font,rect.position+Vector2(5,16),title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,UIStyle.GOLD if priority==0 else UIStyle.INK)
 				break
 	draw_rect(Rect2(0,0,size.x,27),Color(0.04,0.10,0.09,0.95))
-	draw_string(ThemeDB.fallback_font,Vector2(10,19),"↑ 北    南疆山川 · 方位示意",HORIZONTAL_ALIGNMENT_LEFT,-1,13,UIStyle.INK)
+	draw_string(ThemeDB.fallback_font,Vector2(10,19),"↑ 北    南疆山川 · 三江流域",HORIZONTAL_ALIGNMENT_LEFT,-1,13,UIStyle.INK)
+	var legend_x:=size.x-210.0
+	for river in SouthernBorderData.RIVERS:
+		draw_line(Vector2(legend_x,13),Vector2(legend_x+16,13),river.color,4.0)
+		draw_string(ThemeDB.fallback_font,Vector2(legend_x+20,18),river.name,HORIZONTAL_ALIGNMENT_LEFT,-1,12,UIStyle.INK)
+		legend_x+=70
 	draw_rect(Rect2(0,size.y-23,size.x,23),Color(0.04,0.10,0.09,0.95))
 	draw_string(ThemeDB.fallback_font,Vector2(10,size.y-7),"山形 / 间距 / 商路为推演 · 非测绘疆界",HORIZONTAL_ALIGNMENT_LEFT,-1,12,UIStyle.DIM)
 

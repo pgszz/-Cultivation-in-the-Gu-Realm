@@ -12,6 +12,7 @@ var cells:Dictionary={}
 var gates:Dictionary={} # 门洞中心格 → 墙体延伸方向
 var _banks:Array[Dictionary]=[]
 var _gate_view:Node2D
+var towers:Array[StreetScenery]=[]
 
 func build(world:Node) -> void:
 	cells.clear()
@@ -41,12 +42,12 @@ func _ring(world:Node,rect:Rect2i,doors:Array,color:Color) -> void:
 			# 两侧都留出进出步幅，山体生成也会避开这几格。
 			for depth in range(-2,3):
 				var lane:=q+normal*depth
-				var index:=lane.y*GameData.MAP_W+lane.x
+				var index:=GameData.surface_index(lane.x,lane.y)
 				if world.map[index]==GameData.T_WATER: world.bridge_tiles[index]=true
 				world.map[index]=GameData.T_DIRT
 				world.road_tiles[index]=true
 		for side in [-1,1]: towers.append(door+along*((half+1)*side))
-	var bank:={"tiles":[],"towers":towers,"color":color}
+	var bank:={"tiles":[],"towers":towers,"color":color,"west":a.x}
 	for x in range(a.x,b.x+1):
 		for y in [a.y,b.y]: _tile(world,bank,openings,Vector2i(x,y),false)
 	for y in range(a.y+1,b.y):
@@ -54,7 +55,7 @@ func _ring(world:Node,rect:Rect2i,doors:Array,color:Color) -> void:
 	_banks.append(bank)
 
 func _tile(world:Node,bank:Dictionary,openings:Dictionary,q:Vector2i,vertical:bool) -> void:
-	var index:=q.y*GameData.MAP_W+q.x
+	var index:=GameData.surface_index(q.x,q.y)
 	# 旧商路、栖息地支路、地穴入口各自保留豁口。
 	if openings.has(q) or world.road_tiles.has(index): return
 	cells[q]=vertical
@@ -162,63 +163,79 @@ func show_menu(game:Node) -> void:
 	if reason!="": ui.actions.add_child(UIStyle.label(reason,14,UIStyle.GOLD))
 	ui.actions.add_child(UIStyle.button("检查附近其他地物",func(): ui.show_destruction()))
 
-func mount(props:Node2D) -> void:
-	# 每寨只生成一份静态绘制指令。东门受击仅刷新守具。
+func mount(props:Node2D,nearby:ShaderMaterial) -> void:
+	# 每寨只画一次矮墙。望楼单独按石脚排序，供日影、夜灯和近景淡出共用。
+	towers.clear()
 	for bank in _banks:
 		var view:=Node2D.new()
 		view.z_index=-2
+		view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		view.draw.connect(_draw_bank.bind(view,bank))
 		props.add_child(view)
+		for cell:Vector2i in bank.towers:
+			if not cells.has(cell): continue
+			var tower:=StreetScenery.new()
+			tower.art=LandscapeArt.frame(LandscapeArt.FORT,0)
+			tower.position=TerrainLayers.center(cell)+Vector2(0,16)
+			tower.box=Rect2(-33,-97,66,97)
+			tower.pennant=bank.color
+			tower.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+			tower.material=nearby
+			props.add_child(tower)
+			towers.append(tower)
 	_gate_view=Node2D.new()
 	_gate_view.z_index=-1
 	_gate_view.position=GATE
+	_gate_view.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	_gate_view.draw.connect(_draw_gate)
 	props.add_child(_gate_view)
 
 func _draw_bank(view:Node2D,bank:Dictionary) -> void:
-	# 共用寨屋图集里的石脚、青瓦和木梁，静态裁片不需生成新贴图。
-	var art:=PaintedArt.BUILDINGS
+	var art:=LandscapeArt.FORT
+	var slab:=LandscapeArt.frame(art,2).region
+	var crown:=LandscapeArt.frame(LandscapeArt.CROSSING,0).region
+	# 先合画地脚阴影，再连续提交同一张图集的墙片。花丛不再逐瓣提交。
 	for cell:Vector2i in bank.tiles:
 		var p:=TerrainLayers.center(cell)
-		var tone:=0.67+float((cell.x*7+cell.y*11)%5)*0.034
 		view.draw_rect(Rect2(p+Vector2(-15,-12),Vector2(35,34)),Color("172c2b6e"))
-		var stone:=Rect2(435+(cell.x+cell.y)%3*6,589,55,49)
-		view.draw_texture_rect_region(art,Rect2(p+Vector2(-16,-19),Vector2(32,35)),stone,Color(tone,tone,tone))
+	for cell:Vector2i in bank.tiles:
+		var p:=TerrainLayers.center(cell)
+		var tone:=0.84+float(posmod(cell.x*7+cell.y*11,5))*0.028
 		if cells[cell]:
-			view.draw_texture_rect_region(art,Rect2(p+Vector2(-14,-16),Vector2(23,32)),Rect2(522,420,66,44),Color("c7c7b9"))
+			# 纵墙从上看见铺石甬道，雉堞朝外。只在豁口的断面露出垂直墙身。
+			if not cells.has(cell+Vector2i.DOWN):
+				view.draw_texture_rect_region(art,Rect2(p+Vector2(-15,-3),Vector2(30,19)),Rect2(slab.position+Vector2(5,36),Vector2(145,140)),Color("c4b8a6"))
 		else:
-			view.draw_texture_rect_region(art,Rect2(p+Vector2(-16,-22),Vector2(32,13)),Rect2(522,430,76,46))
-		var merlon:=Vector2(7,-13) if cells[cell] else Vector2(-14,-30)
-		view.draw_texture_rect_region(art,Rect2(p+merlon,Vector2(12,15)),Rect2(789,608,30,34))
-		if (cell.x*7+cell.y*13)%5 in [0,2]:
-			view.draw_texture_rect_region(art,Rect2(p+Vector2(-15,-10),Vector2(28,30)),Rect2(404,582,36,64))
-			for i in 4:
-				var bud:=p+Vector2(i*3-8,8+sin(i+cell.x)*5)
-				view.draw_circle(bud,1.9,Color("9b4354"),true,-1,true)
-				view.draw_circle(bud+Vector2(-0.4,-1),1.1,Color("e6b382"),true,-1,true)
-	for cell:Vector2i in bank.towers:
-		if cells.has(cell): _tower(view,TerrainLayers.center(cell),bank.color)
-
-func _tower(view:Node2D,p:Vector2,cloth:Color) -> void:
-	var art:=PaintedArt.BUILDINGS
-	view.draw_texture_rect_region(art,Rect2(p+Vector2(-24,-14),Vector2(48,33)),Rect2(423,585,86,60),Color("d2cdc3"))
-	view.draw_texture_rect_region(art,Rect2(p+Vector2(-21,-52),Vector2(42,49)),Rect2(1198,146,94,137))
-	view.draw_texture_rect_region(art,Rect2(p+Vector2(-36,-75),Vector2(72,36)),Rect2(1157,18,377,140))
-	view.draw_line(p+Vector2(0,-69),p+Vector2(0,-102),Color("513929"),3)
-	view.draw_line(p+Vector2(-1,-71),p+Vector2(-1,-101),Color("a68660"),1)
-	view.draw_colored_polygon(PackedVector2Array([p+Vector2(1,-101),p+Vector2(22,-98),p+Vector2(16,-91),p+Vector2(22,-85),p+Vector2(1,-87)]),cloth.darkened(0.2))
-	view.draw_line(p+Vector2(2,-100),p+Vector2(19,-98),Color("e9cb89"),1.5,true)
+			var half:=Rect2(slab.position+Vector2(5+143*posmod(cell.x,2),0),Vector2(143,179))
+			view.draw_texture_rect_region(art,Rect2(p+Vector2(-16,-25),Vector2(32.4,41)),half,Color(tone,tone,tone))
+	for cell:Vector2i in bank.tiles:
+		if not cells[cell]: continue
+		var p:=TerrainLayers.center(cell)
+		var width:=-32. if cell.x==bank.west else 32.
+		var from:=Rect2(crown.position+Vector2(0,2+138*posmod(cell.y,2)),Vector2(crown.size.x,138))
+		view.draw_texture_rect_region(LandscapeArt.CROSSING,Rect2(p+Vector2(-16,-34),Vector2(width,32.4)),from,Color("dddeda"))
+	for cell:Vector2i in bank.tiles:
+		var v:=LandscapeArt.variety(cell)
+		if v%5>1: continue
+		var p:=TerrainLayers.center(cell)
+		var width:=28.0+v%11
+		var src:=Rect2(642,85,316,180) if v%3==0 else Rect2(324,86,309,176)
+		view.draw_texture_rect_region(Understory.ATLAS,Rect2(p+Vector2(-width/2,-7),Vector2(width,23)),src,Color("b7c3a7"))
 
 func _draw_gate() -> void:
 	var v:=_gate_view
-	var color:=UIStyle.RED if hp<MAX_HP*0.3 else UIStyle.JADE
-	for side in [-1,1]:
+	var stakes:=LandscapeArt.frame(LandscapeArt.FORT,1)
+	for side:int in [-1,1]:
+		# 两段木栅守住通道两侧。耐久每少四分之一，靠路心的一截木桩倒下。
+		var origin:=Vector2(-12 if side<0 else 18,-77 if side<0 else 68)
 		for i in 4:
-			var p:=Vector2(0,side*(76-i*9))
 			var intact:=hp>MAX_HP*i/4.0
-			v.draw_line(p-Vector2(9,0),p+Vector2(9,-17 if intact else 4),Color("4b3729"),7)
-			v.draw_line(p-Vector2(9,0),p+Vector2(9,-17 if intact else 4),Color("b0895d"),3)
-	v.draw_rect(Rect2(-58,-51,116,29),Color("192b28ec"))
-	v.draw_string(ThemeDB.fallback_font,Vector2(-58,-33),"东门 · F 修缮",HORIZONTAL_ALIGNMENT_CENTER,116,14,UIStyle.GOLD)
-	v.draw_rect(Rect2(-53,-29,106,4),Color("665042"))
-	v.draw_rect(Rect2(-53,-29,106*hp/MAX_HP,4),color)
+			var along:=Vector2(0.83,-side*0.59)
+			var p:=origin+along*i*13.
+			var base:=Rect2(0,-36,13.4,36)
+			var slat:=Rect2(stakes.region.position+Vector2(i*72,0),Vector2(72,198))
+			v.draw_set_transform_matrix(Transform2D(along,Vector2(-0.3,0.29),p))
+			v.draw_texture_rect_region(stakes.atlas,base,slat,Color("0a140e58"))
+			v.draw_set_transform_matrix(Transform2D(along,Vector2.DOWN if intact else Vector2(0.50,side*0.28),p))
+			v.draw_texture_rect_region(stakes.atlas,base,slat,Color.WHITE if intact else Color("a18a6f"))
+	v.draw_set_transform(Vector2.ZERO)

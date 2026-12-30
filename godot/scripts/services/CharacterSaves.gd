@@ -7,6 +7,12 @@ const LEGACY := "user://canon_save.json"
 var directory := ROOT
 var last_error := ""
 static var session_dead := {}
+var _last_path:=""
+var _last_text:=""
+var _last_profile:Dictionary={}
+var _encoder:=Thread.new()
+var _periodic_id:=""
+var _periodic_profile:Dictionary={}
 
 func _init(folder: String = ROOT) -> void:
 	directory=folder.trim_suffix("/")
@@ -38,13 +44,16 @@ func _ensure_directory() -> bool:
 	return error==OK
 
 func _write(path: String, data: Dictionary) -> bool:
+	return _write_encoded(path,JSON.stringify(data,"",false))
+
+func _write_encoded(path:String,content:String) -> bool:
 	if not _ensure_directory(): return false
 	var temp:=path+".tmp"
 	var file:=FileAccess.open(temp,FileAccess.WRITE)
 	if file==null:
 		last_error="无法写入角色存档："+error_string(FileAccess.get_open_error())
 		return false
-	file.store_string(JSON.stringify(data))
+	file.store_string(content)
 	file.flush()
 	var error:=file.get_error()
 	file.close()
@@ -52,10 +61,16 @@ func _write(path: String, data: Dictionary) -> bool:
 	if error!=OK:
 		last_error="角色存档未能保存："+error_string(error)
 		return false
+	_last_path=path
+	_last_text=content
+	_last_profile={}
+	# 已成功提交更新的事务、死亡快照或另一个角色。更早的周期快照不能覆盖它。
+	_periodic_id=""
 	return true
 
 func _lock(id: String, suffix: String, data: Dictionary) -> bool:
 	if not valid_id(id) or not _ensure_directory(): return false
+	if id==_periodic_id: _periodic_id=""
 	# Existence is sufficient: even an interrupted write cannot restore an older live snapshot.
 	var file:=FileAccess.open(_marker(id,suffix),FileAccess.WRITE)
 	if file==null:
@@ -88,6 +103,7 @@ func _has_recorded_death(data: Dictionary, id: String) -> bool:
 
 func _valid_snapshot(data: Dictionary) -> bool:
 	if data.has("shang_city") and not ShangCityData.valid_save(data.shang_city): return false
+	if data.has("explored_runs") and not FogOfWar.valid_runs(data.explored_runs): return false
 	if data.is_empty() or not _number(data.get("version")): return false
 	if int(data.version)<4 or int(data.version)>8: return false
 	if float(data.version)!=float(int(data.version)): return false
@@ -185,13 +201,13 @@ func entries() -> Array[Dictionary]:
 		var aperture:Dictionary=data.get("aperture",{}) if data.get("aperture",{}) is Dictionary else {}
 		var rank:=effective_rank(data)
 		result.append({"id":id,"name":str(profile.get("name","旧角色" if id=="legacy" else "未命名角色")),"status":state,
-			"rank":rank,
+			"rank":rank,"likeness":PortraitArt.safe(profile.get("likeness")),
 			"stage":clampi(int(aperture.stage),0,3) if rank>0 and _number(aperture.get("stage")) else 0,"play_time":float(data.get("play_time",0)) if _number(data.get("play_time",0)) else 0,
 			"updated_at":str(death.get("at",profile.get("updated_at",profile.get("created_at","")))),"death_reason":str(death.get("reason",profile.get("death_reason","此次生命已经结束。"))),"fresh":data.get("fresh") is bool and data.fresh})
 	result.sort_custom(func(a: Dictionary,b: Dictionary): return a.updated_at>b.updated_at if a.updated_at!=b.updated_at else a.id<b.id)
 	return result
 
-func create_character(display_name: String) -> String:
+func create_character(display_name: String, likeness: String = PortraitArt.DEFAULT) -> String:
 	last_error=""
 	var title:=display_name.strip_edges()
 	var pattern:=RegEx.new()
@@ -207,7 +223,7 @@ func create_character(display_name: String) -> String:
 	while FileAccess.file_exists(path_for(id)) or FileAccess.file_exists(_marker(id,".deleted")):
 		id="c_"+Crypto.new().generate_random_bytes(12).hex_encode()
 	var now:=Time.get_datetime_string_from_system()
-	var data:={"version":8,"fresh":true,"rank":0,"aperture":{"rank":0,"potential":randi_range(20,99)},"profile":{"id":id,"name":title,"status":"alive","created_at":now,"updated_at":now}}
+	var data:={"version":8,"fresh":true,"rank":0,"aperture":{"rank":0,"potential":randi_range(20,99)},"profile":{"id":id,"name":title,"likeness":PortraitArt.safe(likeness),"status":"alive","created_at":now,"updated_at":now}}
 	if not _write(path_for(id),data): return ""
 	remember_selection(id)
 	return id
@@ -226,24 +242,80 @@ func load_character(id: String) -> Dictionary:
 		return {}
 	return data
 
-func save_character(id: String, snapshot: Dictionary) -> bool:
-	var previous:=load_character(id)
-	if previous.is_empty(): return false
-	var profile:Dictionary=previous.get("profile",{}).duplicate(true)
+func _same_living_save(id:String) -> bool:
+	var path:=path_for(id)
+	if path=="" or path!=_last_path or _last_profile.get("id")!=id: return false
+	if _death_locked(id) or FileAccess.file_exists(_marker(id,".deleted")): return false
+	return FileAccess.file_exists(path) and FileAccess.get_file_as_string(path)==_last_text
+
+func _payload(id:String,snapshot:Dictionary,unchanged:bool=false) -> Dictionary:
+	last_error=""
+	var profile:Dictionary
+	# 仍核对磁盘全文及独立的死亡、删除标记。外部修改、换档或首次保存走完整校验。
+	if unchanged or _same_living_save(id):
+		profile=_last_profile.duplicate(true)
+	else:
+		var previous:=load_character(id)
+		if previous.is_empty(): return {}
+		profile=previous.get("profile",{}).duplicate(true)
 	profile.id=id
 	profile.updated_at=Time.get_datetime_string_from_system()
 	profile.status="alive"
-	var data:=snapshot.duplicate(true)
+	# 下面只在顶层置换字段。异步编码前另取独立的深副本。
+	var data:=snapshot.duplicate()
 	data.version=8
 	data.profile=profile
 	data.erase("fresh")
 	if not _valid_snapshot(data):
 		last_error="角色状态不完整，未覆盖原存档。"
-		return false
+		return {}
 	if _dead_data(data):
 		last_error="死亡状态不能保存为可继续的角色。"
+		return {}
+	return data
+
+func save_character(id: String, snapshot: Dictionary) -> bool:
+	var data:=_payload(id,snapshot)
+	if data.is_empty() or not _write(path_for(id),data): return false
+	_last_profile=data.profile
+	return true
+
+## 后台只读私有的纯数据并编码。校验、死亡与删除标记、临时文件和替换操作都留在主线程。
+static func _encode_periodic(data:Dictionary) -> String:
+	return JSON.stringify(data,"",false)
+
+func begin_periodic(id:String,snapshot:Dictionary) -> bool:
+	if _encoder.is_started() and not finish_periodic(): return false
+	# 首次存档和磁盘变化必须走完整读档校验。
+	if not _same_living_save(id): return save_character(id,snapshot)
+	var data:=_payload(id,snapshot,true)
+	if data.is_empty(): return false
+	var error:=_encoder.start(_encode_periodic.bind(data.duplicate(true)))
+	if error!=OK: return save_character(id,snapshot)
+	_periodic_id=id
+	_periodic_profile=data.profile
+	return true
+
+func periodic_ready() -> bool:
+	return _encoder.is_started() and not _encoder.is_alive()
+
+func finish_periodic(cancel:bool=false) -> bool:
+	if not _encoder.is_started(): return true
+	var content:Variant=_encoder.wait_to_finish()
+	var id:=_periodic_id
+	var profile:=_periodic_profile
+	_periodic_id=""
+	_periodic_profile={}
+	if cancel or id=="": return true
+	if not content is String or content.is_empty():
+		last_error="角色状态编码失败，保留原存档。"
 		return false
-	return _write(path_for(id),data)
+	if not _same_living_save(id):
+		last_error="自动保存期间角色档案发生变化，保留磁盘上的存档。"
+		return false
+	if not _write_encoded(path_for(id),content): return false
+	_last_profile=profile
+	return true
 
 func mark_dead(id: String, snapshot: Dictionary, reason: String) -> bool:
 	last_error=""

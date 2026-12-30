@@ -2,6 +2,7 @@ class_name WorldPerson
 extends Npc
 
 ## A persistent person; PopulationSystem owns decisions and the outdoor clock.
+var neighbor:Dictionary={}
 var role := "villager"
 var faction := ""
 var home := Vector2.ZERO
@@ -30,6 +31,7 @@ var trail := PackedVector2Array()
 func configure(config: Dictionary, main: Node) -> void:
 	game=main
 	resident_id=config.id
+	neighbor=StreetFolk.profile(resident_id)
 	npc_name=config.name
 	role=config.role
 	faction=config.get("faction","山野行人")
@@ -44,6 +46,7 @@ func configure(config: Dictionary, main: Node) -> void:
 	configure_combat(role)
 	speed=76.0 if role in ["guard","escort","bandit"] else 58.0
 	if CanonPeople.has(resident_id): speed=68.0
+	if not neighbor.is_empty(): speed=[78.0,94.0,82.0,96.0][neighbor.slot]
 	appearance_id=NpcAppearance.restore(config.get("appearance"),resident_id,role,settlement_id)
 	hostile=role=="bandit"
 	radius=12.0
@@ -91,6 +94,12 @@ func _draw() -> void:
 
 func _draw_warning() -> void:
 	var red:=Color("ff775d")
+	if game.streams.bandit==self and game.streams.enemy_age<StreamCombat.WINDUP:
+		var axis:Vector2=game.streams.enemy_dir
+		var tip:Vector2=axis*float(GameData.GU.ember_moth.skill.jet.reach)
+		var side:=axis.orthogonal()*ElementJet.RADIUS
+		draw_colored_polygon(PackedVector2Array([-side,tip-side,tip+side,side]),Color(red,0.24))
+		draw_line(Vector2.ZERO,tip*float(game.streams.enemy_age)/StreamCombat.WINDUP,Color("ffd386"),2,true)
 	if rush_left>0:
 		var buildup:=clampf(1.0-(rush_left-CombatBalance.RUSH_TIME)/CombatBalance.RUSH_WINDUP,0,1)
 		var tip:=attack_direction*(rush_distance+34)
@@ -172,6 +181,7 @@ func receive_hit(amount: float, source: Node2D, limb: String = "", blade: bool =
 func inspection_data() -> Dictionary:
 	var title:String=PopulationSystem.ROLE_NAMES.get(role,"行人")
 	if CanonPeople.has(resident_id): title=CanonPeople.PEOPLE[resident_id].title
+	if not neighbor.is_empty(): title=neighbor.job
 	var current:=activity
 	if ice_trapped(): current="困在冰隙中"
 	elif not dead and game.timeline.outcome=="ice":
@@ -201,7 +211,7 @@ func load_data(data: Dictionary) -> void:
 	var pos:Variant=data.get("position")
 	if pos is Array and pos.size()==2:
 		var restored:=Vector2(float(pos[0]),float(pos[1]))
-		if restored.is_finite() and Rect2(32,32,(GameData.MAP_W-2)*32,(GameData.MAP_H-2)*32).has_point(restored): position=restored
+		if restored.is_finite() and TerrainLayers.bounds(0).grow(-32).has_point(restored): position=restored
 	var threat:Variant=data.get("attacker")
 	if threat is Array and threat.size()==2: attacker_position=Vector2(float(threat[0]),float(threat[1]))
 	activity="已死亡" if dead else ("避险逃离" if flee_left>0 else "继续行程")

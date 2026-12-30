@@ -10,11 +10,15 @@ const WARMUP_SECONDS := 3.0
 const SAMPLE_SECONDS := 5.0
 var game: Node
 
-func run(main: Node, scenes: bool = false) -> void:
+func run(main: Node, scenes: bool = false, weather_only:bool = false) -> void:
 	game=main
 	game.performance_testing=true
 	game.start_game()
 	print("PERF_CONFIG "+JSON.stringify({"engine":Engine.get_version_info().string,"renderer":ProjectSettings.get_setting("rendering/renderer/rendering_method"),"device":RenderingServer.get_video_adapter_name(),"window":str(game.get_window().size),"viewport":str(game.get_viewport_rect().size),"vsync":DisplayServer.window_get_vsync_mode(),"max_fps":Engine.max_fps,"warmup_seconds":WARMUP_SECONDS,"sample_seconds":SAMPLE_SECONDS,"minimum_fps":MIN_FPS,"maximum_p95_ms":MAX_P95_MS}))
+	if weather_only:
+		await _weather_scenes()
+		game.get_tree().quit()
+		return
 	await _sample("opening")
 	if scenes:
 		await _sample("walk",true)
@@ -34,14 +38,74 @@ func run(main: Node, scenes: bool = false) -> void:
 		game.enter_house(World.HOUSE_DATA[2])
 		await _sample("interior")
 		game.exit_house(false)
-		var wolf:Enemy=game.wildlife.actors["ridge_wolf:1"]
+		await _regional_scenes()
+		WildlifeTests.initial_population(game)
+		var wolf:Enemy=game.wildlife.actors.get("ridge_wolf:1")
+		if not is_instance_valid(wolf):
+			push_error("Missing ridge wolf after population reset")
+			game.get_tree().quit(1)
+			return
 		game.player.position=wolf.position+Vector2(42,0)
 		game._update_camera(0)
 		game.camera.reset_smoothing()
 		await _sample("wildlife_combat",false,true)
 	game.get_tree().quit()
 
-func _sample(label: String, walking: bool = false, combat: bool = false, traveling: bool = false) -> void:
+func _weather_scenes() -> void:
+	game.change_layer(0,Vector2(512,1040),false)
+	game.dev_console.open()
+	var commands:DevCommands=game.dev_console.commands
+	if not commands.run("sandbox").ok:
+		push_error("Could not start weather benchmark sandbox")
+		return
+	game.dev_console.close()
+	# 以同地点晴昼与深夜为参照。雷光和浪峰均在五秒采样段内经过。
+	for id:String in ["clear","night","storm","hail","blizzard","sandstorm","tsunami"]:
+		if id=="blizzard": commands.run("goto yueya")
+		if id=="sandstorm": commands.run("goto w_han")
+		if id=="tsunami":
+			# 连续覆盖预热和采样间穿过的两道浪峰。靠岸停止在 weathertest 中另测。
+			var beacon:=FiveRegions.destination("e_current")
+			var open_cells:=0
+			for dx in range(1,129):
+				var pos:=TerrainLayers.center(beacon+Vector2i(dx,0))
+				open_cells=open_cells+1 if game.world.sailing_at(pos) and not game.world.collides(pos.x,pos.y,game.player.radius,true) else 0
+				if open_cells>=14:
+					game.change_layer(0,pos,false)
+					break
+			if open_cells<14:
+				push_error("No open water for the complete wave sample")
+				return
+		var time:="23:00" if id=="night" else ("12:32" if id=="storm" else "12:24")
+		var kind:="clear" if id=="night" else id
+		var area:String={"blizzard":"north","sandstorm":"west","tsunami":"east"}.get(id,"south")
+		if not commands.run("time "+time).ok or not commands.run("weather "+kind).ok or game.weather.region!=area or not game.weather.exposed():
+			push_error("Weather benchmark setup failed for "+id)
+			return
+		await _sample("weather_"+id)
+		if not game.weather.exposed() or game.weather.kind!=kind:
+			push_error("Weather benchmark lost exposure for "+id)
+			return
+
+# 从街心正常绘制角色、雾、实际建筑和跨域行路指引。东海另测行船中的水面与浮标。
+func _regional_scenes() -> void:
+	game.set_waypoint(TerrainLayers.center(FiveRegions.destination("c_bell")),"铜铃关",false)
+	for site:String in ["s_trade","ge_camp","c_dijun","w_shalang","e_sail"]:
+		var street:=TerrainLayers.center(FiveRegions.destination(site)+Vector2i.DOWN)
+		game.change_layer(0,street,false)
+		if not game.world.travel_guide.update(game):
+			push_error("Missing route from "+site)
+			return
+		await _sample("market_"+site)
+	var start:=FiveRegions.destination("e_current")+Vector2i(5,0)
+	game.change_layer(0,TerrainLayers.center(start),false)
+	if not game.world.sailing_at(game.player.position):
+		push_error("Expected a vessel at the Eastern Sea beacon")
+		return
+	await _sample("eastern_voyage",false,false,false,true)
+	game.clear_waypoint(false)
+
+func _sample(label: String, walking: bool = false, combat: bool = false, traveling: bool = false, sailing: bool = false) -> void:
 	var start:=Time.get_ticks_usec()
 	var previous:=start
 	var warmup_us:=int(WARMUP_SECONDS*1000000)
@@ -63,6 +127,13 @@ func _sample(label: String, walking: bool = false, combat: bool = false, traveli
 			# Scripted camera traversal through uncached country at 180 px/s;
 			# keep the simulation live and place the actor on valid ground.
 			game.player.position=game.world.safe_position(origin+Vector2(elapsed*180,0),true)
+		if sailing:
+			# 以每秒三格横越乱流海域，实际碰撞和水面检测均开启。
+			game.world.move_body(game.player,96.0*frame_ms/1000.0,0.0,game.player.radius)
+			game.update_water_state(false)
+			if not game.world.sailing_at(game.player.position):
+				push_error("Unexpected landfall during voyage")
+				return
 		if walking:
 			# Normal movement and collision along the village street, with a
 			# continuously moving camera and streamed prop borders.

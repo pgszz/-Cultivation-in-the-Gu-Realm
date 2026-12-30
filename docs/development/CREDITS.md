@@ -1,6 +1,36 @@
 # 素材来源
 
-记录更新：2026-12-14。[项目首页](../../README.md) · [接入指南](资源获取实操指南.md)。
+本轮人物精修沿用工程已有原画。十二套主角形貌各有原画，新增街坊与店主中 20 人有独立肖像，其余 113 人使用分层组合。纸灯沿用 `regions/street.png` 的灯纸纹样，袖口与工件取自角色和物品图集。抖音的立绘细化、剪影与 NPC 记忆教程只作学习参考，未引入视频画面、音频或第三方角色原图。
+
+记录更新：2026-12-30。[项目首页](../../README.md) · [接入指南](资源获取实操指南.md)。
+
+## 山水、城寨和水火蛊术
+
+[山水素材记录](../../godot/assets/landscape/SOURCE.json)保存九张图集和五幅分域底图的生成提示、尺寸和 SHA-256。使用 OpenAI ImageGen 为本作生成，图集经 [Godot 整理脚本](../../tools/bake_landscape.gd)处理。步声、凿岩与水火声由程序合成。参考视频和图文只用于观察镜头、动作、明暗与地图布局，未收录其中的图像、音轨或角色。
+
+## 人物与行旅街区
+
+[人物与街巷素材记录](../../godot/assets/living/SOURCE.json)包含 23 张既有原创 PNG 的文件名、制作记录、尺寸和 SHA-256。主角构图取材于大都会艺术博物馆开放获取的公版藏品，逐条馆藏链接、作品名、来源和散列见 `references`。三张街坊图集实际取用的 20 格附有姓名、职业和角色标识。分层近景使用项目角色库和五域横幅。
+
+人物表现参考了抖音上的立绘细化、角色剪影、游戏开发和 NPC 记忆教学片段。游戏内没有收录教程画面、语音或其他作品的游戏素材。
+
+## 五域地表素材
+
+[地区来源表](../../godot/assets/regions/SOURCE.json)保留生成提示、原图名、尺寸、作者、散列与三份外部纹理的来源。30 张 PNG 使用内置 image_gen 制作，建筑、山水、横幅、室内、地标与启动插画均为本作美术设计。使用范围见[五域行旅与街巷](ART.md#五域行旅与街巷)。
+
+三张网络纹理由 Poly Haven 以 [CC0 1.0](https://polyhaven.com/license) 提供，取 1K 漫反射图。游戏按区域取样、缩放和叠色，独立行图的街巷也由实地材质生成。
+
+| 文件 | 作者与来源 | 使用位置 |
+| --- | --- | --- |
+| [aerial_beach_01.jpg](../../godot/assets/regions/aerial_beach_01.jpg) | Sergej Majboroda · [Aerial Beach 01](https://polyhaven.com/a/aerial_beach_01) | 海滩、沙地、盐滩与棉田。海面使用既有水纹 |
+| [sandy_gravel_02.jpg](../../godot/assets/regions/sandy_gravel_02.jpg) | Jarod Guest · [Sandy Gravel 02](https://polyhaven.com/a/sandy_gravel_02) | 戈壁、砾地、峡谷与崖壁 |
+| [wood_planks.jpg](../../godot/assets/regions/wood_planks.jpg) | Rob Tuytel · [Wood Planks](https://polyhaven.com/a/wood_planks) | 跨江木桥与沿岸栈道 |
+
+## 天气像素图标
+
+采用 Gerrit Halfmann 的 [Pixelarticons](https://github.com/halfmage/pixelarticons) 2.4.2，遵循 [MIT 许可原文](../../godot/assets/ui/weather/MIT.txt)。[来源清单](../../godot/assets/ui/weather/SOURCE.json) 记录发布包、提交、原始路径和 SHA-256。九张 SVG 分别是日、月、云、日间多云、夜间多云、雪花、闪电、风和波浪。文件内容与发布包逐字节一致，部分文件名的连字符改为下划线。
+
+图标在游戏内通过透明度取色、缩放和组合，雨线、雾带、冰雹与警示细节由项目绘制。Windows 试玩包的「启动说明.txt」附作者与完整 MIT 许可。引用的两段[天气制作演示](ART.md#天色天气与声响)仅供技术参考，游戏不包含作者视频里的视听素材。
 
 ## 素材总索引
 
@@ -8,6 +38,7 @@
 
 | 资源 | 实际范围与状态 | 来源或说明 |
 | --- | --- | --- |
+| 天气 | 左上角、五域预报、雪花粒子 | [Pixelarticons 2.4.2 · MIT](#天气像素图标) |
 | 伤痕与破衣 | 身体页与场景角色共用一张六格透明贴花，血滴和地面痕迹由游戏绘制 | 内置 image_gen 生成，见[素材记录](../../godot/assets/ui/SOURCE.json) |
 | 身体检查 | 一张透明正面经脉人像，由 `BodyDiagram` 叠加交互标记 | 内置 image_gen 生成，见[原画记录](../../godot/assets/ui/SOURCE.json) |
 | 首页 | 水墨月夜山谷背景一张，`StartScreen` 使用 | 内置 image_gen 生成，见[尺寸、创作要点和 SHA-256](../../godot/assets/ui/SOURCE.json) |
@@ -19,11 +50,20 @@
 | 商家城与新地面 | 全景、透明商楼、八种地面，共十张原图 | [shang_city](../../godot/assets/shang_city/SOURCE.json) |
 | 普通物品与肉类 | 七种常用物品、七种肉类插图，`ItemArt` 统一引用 | [items](../../godot/assets/items/painted/SOURCE.json) |
 | 动物与妖兽 | 九张插画及运行时网格动作 | [wildlife](../../godot/assets/wildlife/painted/SOURCE.json) |
-| 程序表现 | 分层山岩/洞网、水帘、梯田、伤势标记、元海、UI、音效；未接外部背景音乐库 | 下方“程序绘制” |
+| 攻击特效 | 26 张攻击序列图及月牙、电弧、对波三个专用着色器 | [署名、原作与调整](#攻击特效--2026-12-29) |
+| 战斗特效材质 | 发光、局部扭曲、轨迹光带、火花和烟尘 | 五个项目自编的 CanvasItem 着色器，技术参考与触发条件见[战斗特效材质](ART.md#战斗特效材质) |
+| 程序表现 | 山岩与洞网分层、水帘与梯田的图集叠绘、伤势标记、元海、UI、音效 | 下方“程序绘制” |
 | 历史资源 | Ninja Adventure、旧蛊 SVG、早期整山图保留对照及许可；不作为当前正式蛊图 | 下方独立署名与历史状态 |
 | 截图与演示 | 按验证快照保存，非运行资源 | [截图索引](../screenshots/README.md) |
 
 新增素材需有正式用途、来源记录、代码引用、干净导入和视觉检查。候选资源、仅生成未引用与仅测试使用分别记录；具体流程见 [接入指南](资源获取实操指南.md)。
+
+## 攻击特效 · 2026-12-29
+
+- 26 张序列图取自 [vinish.dev Free VFX](https://vinish.dev/free-vfx)，作者 **vinish.dev**，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 使用。[逐张记录](../../godot/assets/fx/attacks/SOURCE.json) 包含英文原名、作者页面、原图链接及 SHA-256。PNG 保持原样，项目调整文件名，在运行时选帧、缩放、旋转、调色并组合播放。
+- [月牙](../../godot/assets/fx/attacks/crescent.gdshader) 改编自 REEBOO Labs 的 [Stylized 2D VFX Lite · fx2d_slash](https://github.com/REEBO0/godot-stylized-2d-vfx-lite/blob/0fb078c21e463fe16e93ee25dbb8ca970196e2d3/addons/reeboo_fx2d/shaders/fx2d_slash.gdshader)。Copyright (c) 2026 REEBOO Labs，附 [MIT 许可全文](../../godot/assets/fx/attacks/REEBOO-LICENSE.txt)。按弹体半径重写弧面、刃缘和强化内刃。
+- [电弧](../../godot/assets/fx/attacks/arc.gdshader) 参考 Beider 的 [Transparent lightning](https://godotshaders.com/shader/transparent-lightning/)，原作采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。项目以行程驱动分岔变化，并让两道电弧在弹头收拢。
+- [对波扩散环](../../godot/assets/fx/attacks/clash.gdshader) 由项目编写，颜色与朝向取自双方弹道。接入说明见[美术文档](ART.md#攻击序列图与专用着色器)。
 
 ## 希望蛊插画 · 2026-11-19
 
@@ -124,7 +164,7 @@ Icons made by **Lorc** and **Delapouite**. 来源为 [game-icons/icons](https://
 
 ## 商家城插画与地面 · 2026-11-19
 
-全景、透明商楼及八张地面（青石铺路、黄土巷道、浅色石坪、苔痕庭院、草甸、竹林落叶、湿苔、溪岸碎石），共十张原图由内置 image_gen 分别生成并原样复制。商楼保留真实 alpha。完整提示词、默认输出路径及文件记录见 [SOURCE.json](../../godot/assets/shang_city/SOURCE.json)。建筑分块坍塌由现有 CollapseAnimation 对原图实时绘制；原图没有裁成独立图片或被手工涂改。原创布局与美术不宣称小说官方场景。
+全景、透明商楼及八张地面（青石铺路、黄土巷道、浅色石坪、苔痕庭院、草甸、竹林落叶、湿苔、溪岸碎石），共十张原图由内置 image_gen 分别生成并原样复制。历史透明商楼 `merchant_hall.png` 留作生成记录，现行街景按建筑使用[五域素材表](../../godot/assets/regions/SOURCE.json)中的 `shang_houses.png`。完整提示词、默认输出路径及文件记录见 [SOURCE.json](../../godot/assets/shang_city/SOURCE.json)。建筑分块坍塌由现有 CollapseAnimation 对原图实时绘制；原图没有裁成独立图片或被手工涂改。原创布局与美术不宣称小说官方场景。
 
 ## 肉身二十蛊插画 · 2026-11-19
 

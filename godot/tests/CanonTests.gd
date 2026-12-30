@@ -57,6 +57,8 @@ func run(main: Node) -> void:
 	game.set_process(false)
 	await start_character()
 	expect(game.running,"real GUI start click")
+	var birth:Vector2=game.player.position
+	expect(not game.world.collides(birth.x,birth.y,12) and birth.distance_to(game.world.random_spawn_position(game.character_id.hash()))<0.1,"fresh character keeps a deterministic random birthplace on walkable ground")
 	await key(KEY_Q)
 	expect(game.journal.active_page=="aperture" and game.journal.visible,"Q opens independent aperture page")
 	await click(game.journal.tabs.inventory)
@@ -413,32 +415,33 @@ func _check_live_systems() -> void:
 
 func _check_routes() -> void:
 	var start:=Vector2i(16,32)
-	var queue: Array[Vector2i]=[start]
-	var visited:Dictionary={start:true}
-	var index:=0
-	while index<queue.size():
-		var point:=queue[index]
-		index+=1
-		for step in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
-			var next:Vector2i=point+step
-			if next.x<1 or next.y<1 or next.x>=GameData.MAP_W-1 or next.y>=GameData.MAP_H-1 or visited.has(next): continue
-			var pos:=Vector2(next)*32+Vector2(16,16)
-			if game.world.collides(pos.x,pos.y,12): continue
-			visited[next]=true
-			queue.append(next)
+	var visited:=preload("res://tests/SurfaceRoutes.gd").new()
+	visited.build(game.world,start)
+	expect(visited.water_count>800000,"east sea is navigable from the connected shore")
 	for h in World.HOUSE_DATA:
-		var door:=Vector2i((h.pos+Vector2(0,50))/32)
+		var door:=TerrainLayers.cell_at(h.pos+Vector2(0,50))
 		expect(visited.has(door),"walkable route to "+h.id)
 	for site in World.EXPLORATION_SITES:
 		expect(visited.has(site.pos),"walkable route to wilderness "+site.id)
 	for habitat in WildlifeSystem.HABITATS:
 		expect(visited.has(habitat.tile),"walkable route to wildlife habitat "+habitat.id)
-	expect(visited.size()>9000,"expanded world has substantial traversable area")
+	expect(visited.reached>2000000,"expanded world has substantial traversable area")
+	for site in SouthernBorderData.SITES:
+		expect(visited.has(SouthTerrain.destination(site.id)),"gazetteer walkable "+site.id)
+	var regions:={}
+	var safe:=true
+	for seed_value in 256:
+		var spawn:Vector2=game.world.random_spawn_position(seed_value)
+		var cell:=TerrainLayers.cell_at(spawn)
+		regions[Vector2i(signi(cell.x),signi(cell.y))]=true
+		safe=safe and visited.has(cell) and not game.world.exploration_at(spawn).is_empty()
+	expect(safe and regions.size()==4,"safe mortal starts in all quadrants of the southern map")
+	expect(World.EXPLORATION_SITES.filter(func(site): return site.kind=="camp" and not site.has("region")).size()==15,"twelve original southern and three original northern supply camps")
 
 func _check_exploration() -> void:
 	var p:Player=game.player
 	var inv:Inventory=game.get_node("/root/Inv")
-	expect(GameData.MAP_W*GameData.MAP_H==230400 and World.EXPLORATION_SITES.size()==44,"continuous southern surface covers 480x480 tiles with 44 sites")
+	expect(GameData.MAP_W*GameData.MAP_H==4669440 and World.EXPLORATION_SITES.size()==203,"continuous surface covers 2432x1920 tiles with 203 sites")
 	expect(HouseInterior.ORIGIN.x-HouseInterior.BOUNDS.size.x>GameData.MAP_W*32,"interiors stay outside enlarged outdoor world")
 	for chunk in game.world.terrain_chunks.values():
 		expect(chunk.texture.get_width()<=1024 and chunk.texture.get_height()<=1024,"terrain textures fit 1024 pixel chunks")
@@ -579,7 +582,7 @@ func _check_commissions_and_camps() -> void:
 	ui.show_commissions()
 	expect(ledger.progress("timber",game).contains("还缺 4") and ui.order_buttons.timber.disabled,"partial timber supply gives exact deficit")
 	await _click_order_route("timber")
-	expect(game.waypoint==MountainJourney.surface_point(World.EXPLORATION_SITES[4]) and game.poi_cd.bamboo_hollow>0 and inv.get_item_count("timber")==2,"gathering points to ready timber using the outdoor doorway and never harvests on click")
+	expect(game.waypoint==TerrainLayers.center(Vector2i(44,12)) and game.poi_cd.bamboo_hollow>0 and inv.get_item_count("timber")==2,"gathering points to ready timber using the outdoor doorway and never harvests on click")
 	var previous_cooldowns:Dictionary=game.poi_cd.duplicate()
 	for site in World.EXPLORATION_SITES:
 		if site.kind=="timber": game.poi_cd[site.id]=45.0

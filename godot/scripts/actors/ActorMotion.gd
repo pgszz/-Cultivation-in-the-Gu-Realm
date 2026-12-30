@@ -13,7 +13,7 @@ static func npc_manner(id: String) -> int:
 static func transform(action: String, p: float, angle: float, manner: int, beat: int, form: String, style: String = "") -> Transform2D:
 	var dir:=Vector2.from_angle(angle)
 	var sign_x:float=1.0 if dir.x>=0 else -1.0
-	var load:=sin(PI*minf(p/0.27,1))
+	var load:=sin(PI*smoothstep(0.0,0.27,p))
 	var push:=smoothstep(0.10,0.33,p)*(1.0-smoothstep(0.40,1.0,p))
 	var pulse:=sin(p*PI)
 	var offset:=Vector2.ZERO
@@ -101,29 +101,22 @@ static func strike_center(angle: float, beat: int) -> Vector2:
 static func strike_marks(c: CanvasItem, angle: float, beat: int, t: float) -> void:
 	var d:=Vector2.from_angle(angle)
 	var center:=strike_center(angle,beat)
-	var tint:=Color("f5d39a",sin(PI*t)*0.9)
-	var power:=smoothstep(0.04,0.68,t)
+	var tint:=Color("ffe0a9",1.0-smoothstep(0.62,1.0,t))
 	match beat:
-		0,5:
-			var tip:=center+d*(22+power*(26 if beat==5 else 20))
-			for i in [-1,1]:
-				GuSpellArt.shard(c,tip-d*8+d.orthogonal()*i*4,d*10-d.orthogonal()*i*2,1.1,tint)
-			if beat==5: GuSpellArt.sweep(c,tip-d*5,Vector2.ONE*(5+8*t),angle-1.6,3.2,3,tint)
+		0:
+			AttackArt.stamp(c,AttackArt.THRUST,center+d*22,Vector2(61,46),2+t*44,angle,tint)
 		1:
-			for i in 2: GuSpellArt.sweep(c,center,Vector2.ONE*(23+i*5),angle-1.8+power*1.65,1.65,4-i*2,tint)
+			AttackArt.stamp(c,AttackArt.SLASH,center+d*5,Vector2(73,73),2+t*45,angle,tint)
 		2:
-			var at:=center+d*(24+power*10)+Vector2.DOWN*t*2
-			for i in 7:
-				var ray:=Vector2.from_angle(i*TAU/7+angle)
-				GuSpellArt.shard(c,at+ray*(3+power*9),ray*(2+i%3),1,tint)
+			AttackArt.stamp(c,AttackArt.DASH,center+d*9,Vector2(57,57),3+t*44,angle,tint)
 		3:
-			var facing:=1 if d.x>=0 else -1
-			GuSpellArt.sweep(c,center+Vector2(0,-3),Vector2(22,27),PI*0.5-facing*power*1.5,-facing*2.02,4,tint)
+			var up:=smoothstep(0.0,0.52,t)
+			var pivot:=center+d*4+Vector2.UP*(13*up*absf(d.x))
+			AttackArt.stamp(c,AttackArt.SLASH,pivot,Vector2(75,80),3+t*43,angle-d.x*(0.24+0.76*up),tint)
 		4:
-			GuSpellArt.sweep(c,Vector2(0,3),Vector2(34,10),angle-2.8+power*1.8,3.4,4,tint)
-			for i in 5:
-				var fleck:=Vector2.from_angle(angle-0.9+i*0.45)
-				GuSpellArt.shard(c,Vector2(0,3)+fleck*Vector2(34,10)*power,Vector2(fleck.x,-1)*2.0,0.8,tint)
+			AttackArt.stamp(c,AttackArt.SWEEP,Vector2(0,1)+d*10,Vector2(91,48),3+t*41,angle,tint)
+		5:
+			AttackArt.stamp(c,AttackArt.WIND,center+d*(20+t*19),Vector2(61,59),t*42,angle,tint)
 
 static func cast_marks(c: CanvasItem, form: String, id: String, angle: float, p: float, low: bool, style: String, extra: bool) -> void:
 	if p<=0.001 or p>=0.999: return
@@ -168,9 +161,9 @@ static func cast_marks(c: CanvasItem, form: String, id: String, angle: float, p:
 			else: GuSpellArt.sweep(c,hand,Vector2.ONE*(5+6*p),axis.angle(),1.5,2,col)
 	match form:
 		"crescent":
-			for i in 2:
-				var a:=angle-1.9+2.4*p+i*0.2
-				GuSpellArt.sweep(c,center,Vector2.ONE*(radius+3*i),a,1.65,4-i*2,col)
+			var swing:=smoothstep(0.0,0.63,p)
+			var a:=angle-1.17+1.15*swing
+			GuSpellArt.sweep(c,center+dir*9,Vector2.ONE*(12+12*swing),a,1.42,2.2,col)
 		"thrust":
 			for i in [-1,0,1]:
 				var at:Vector2=hand+dir.orthogonal()*i*4

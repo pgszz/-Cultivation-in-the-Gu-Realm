@@ -149,12 +149,12 @@ func save_data() -> Array:
 func _bounds(area: String) -> Rect2:
 	if area=="shang": return Rect2(ShangCityData.ORIGIN,ShangCityData.SIZE)
 	if area in ["layer:0","layer:1","layer:2"]:
-		return Rect2(Vector2.ZERO,TerrainLayers.extent(int(area.right(1))))
+		return TerrainLayers.bounds(int(area.right(1)))
 	for house in World.HOUSE_DATA:
 		if area=="house:"+house.id: return Rect2(HouseInterior.ORIGIN+HouseInterior.BOUNDS.position,HouseInterior.BOUNDS.size).grow(24)
 	return Rect2()
 
-func load_data(rows: Variant) -> void:
+func load_data(rows: Variant, source_width:int=GameData.MAP_W) -> void:
 	areas.clear()
 	if rows==null:
 		areas["layer:0"]={}
@@ -168,6 +168,7 @@ func load_data(rows: Variant) -> void:
 		if not row is Dictionary or not row.get("area") is String or not row.get("items") is Dictionary: continue
 		if typeof(row.get("x")) not in [TYPE_INT,TYPE_FLOAT] or typeof(row.get("y")) not in [TYPE_INT,TYPE_FLOAT]: continue
 		var pos:=Vector2(row.x,row.y)
+		if row.area.begins_with("house:"): pos.x+=HouseInterior.migration_offset(source_width)
 		if not pos.is_finite() or not _bounds(row.area).has_point(pos): continue
 		var items:={}
 		for id in row.items:

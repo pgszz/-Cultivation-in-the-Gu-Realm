@@ -1,0 +1,639 @@
+{
+  "date": "2026-12-29",
+  "generated_by": "image_gen",
+  "notes": "图集原样使用，画面为原创游戏表现。AtlasTexture 取图和地区横幅分条均在运行时处理。",
+  "generated": [
+    {
+      "file": "wayside.png",
+      "use": "中洲、西漠、东海行旅建筑",
+      "prompt": "Use case: stylized-concept. Deliver a production transparent sprite sheet for an original top-down ancient Chinese adventure RPG. ONE square image, a perfectly aligned 3 by 3 grid of nine different individual single building sprites on a genuinely transparent background, each exactly centered within its own equal square cell. No grid lines, no text, no symbols or lettering, no characters, no landscape, no frame or props spilling across a cell edge. Every building fully visible and isolated with generous clear padding (12% at least) on all sides in its cell. All nine are seen from exactly the same south-facing, straight-on, elevated 35 degree three-quarter TOP DOWN orthographic game camera, roofs visible, front steps and a single open central door at bottom center. Not a side view or a 45 degree rotated diamond. Polished, painterly fine ink and gouache Chinese architecture with strong dark eave outlines, precise warm wood details, muted green-blue slates, small lanterns, sunny day light from upper left. Silhouette legible at 180px. Arrange exactly:\nROW ONE central plains: left a grand multi-tiered Chinese tiled roof inn with vermilion pillars, center a small pale celadon-roof pharmacy pavilion with herb baskets and round windows, right a richly carved old two-story merchant store with amber awning and crates.\nROW TWO desert oasis: left sand-colored rammed earth caravanserai with flat tower and crimson rugs, center a bright turquoise canopied sandstone spice market with clay jars, right adobe apothecary with green striped canopy, a palm and medicine pots. \nROW THREE eastern islands: left a Japanese-free Chinese coastal timber boathouse on stilts with curved blue tiled roofs, red lanterns, rope coils; center a teal shingled little stilt-house fish market with a sun sail and nets; right a thatched round fisherman's cottage on wooden platform with basket traps and a few coral details. Render absolute top quality, intentional regional palette differences and delicate weathering, restrained shadows tight under each building. No ground squares, no water or backdrops, transparent alpha, no captions.",
+      "sha256": "2a623c87f0962b20aa91a71dff70090db04a11b768e0304a1de0fbac2d81d321",
+      "original": "exec-fad6bebe-a74d-45e6-901a-6439584ef2f6.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        0,
+        8
+      ]
+    },
+    {
+      "file": "landmarks.png",
+      "use": "北原营帐、城门、山门、沙雕、棕榈、帆船",
+      "prompt": "Use case: stylized-concept. Original game art. A square production sprite sheet for a Chinese historical fantasy exploration RPG. Exactly 3 rows and 3 columns of completely separate objects evenly spaced in a precise 3 by 3 invisible grid. Purely transparent background. ALL nine sprites viewed from above and from the south at the same 35-degree elevated orthographic RPG camera; straight front-facing at bottom, upper faces visible. Gorgeous hand-painted realist gouache with crisp fine ink textures, natural muted rich colors, calm sunlight upper left, miniature scale. No text, no opaque background, no grid lines or border, no people, no backdrop, no lettering, no terrain tile, no large shadows. Every silhouette ends well within its own equal square cell with clear margins, centers at 1/6, 3/6, 5/6 both axes.\nTOP ROW: three distinct northern steppe buildings, fully round felt yurts, central door facing bottom center: a majestic ivory guest yurt with turquoise and gold motifs and a blue standard, an ochre and red steppe trading tent with red striped awning crates and hides, a green and white smaller healer yurt with leather bags and hanging dried herbs. \nMIDDLE ROW: three tall impressive landscape landmarks, first a grey stone foundation Chinese city gate with ornate two-story vermilion wooden tower and green slate eaves above its archway, then a Chinese mountain temple ceremonial gate with wide sweeping jade tiled roof over a carved pale granite archway with stone stair foot, then a very tall stepped sandstone archway with crenellated squat square forts left and right of the central arched desert trade gate, rust banners, weathered. \nBOTTOM ROW: first one tall slender date palm with big rich green fronds and a crooked trunk seen from high angle with roots near bottom center, then a small cluster of angular wind-eroded desert sandstone spires with a partially carved ancient giant face and warm strata, then a small traditional Chinese wooden fishing boat rigged with a single orange-yellow battened junk sail, bow facing right, viewed from above with side visible, without sea or ocean around it. All nine isolated cutouts, equal clear padding, elegant polish, high legibility for a game at 150px.",
+      "sha256": "3e8aae0131955d78a4fbc1b0a5789a9a99148646fc86fb1a8798dfb0d1719d6c",
+      "original": "exec-85ec77a9-0e0b-48a4-bec4-d382ba6b6ef7.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        9,
+        17
+      ]
+    },
+    {
+      "file": "scenery.png",
+      "use": "五域地标与栈桥",
+      "prompt": "Use case: stylized-concept. Original polished painted RPG sprite sheet of 9 DISTINCT stand-alone miniature Chinese fantasy landscape features on TRANSPARENT background. A square image, perfectly regular equal 3 by 3 grid, exactly ONE isolated object centered in each equal cell, no cutoffs, clear transparent margins between cells and around entire sheet. No lines between sprites, no frames, absolutely NO text or lettering or people. Consistent elevated orthographic 35-degree camera looking north, fine ink outlines and richly hand-painted gouache and jade accents inspired by traditional Chinese shanshui scrolls. Distinct values, bright daylight. Tight silhouettes readable when scaled to 190px in game. VERY IMPORTANT NOTHING sticks out beyond its cell, leave transparent gutters.\nTop row left: a tall impossibly powerful sparkling white waterfall falls straight down from the middle of a single cottony cloud, surrounded by tiny cloud coils into an oval turquoise pool with white foam. Top center: jade-green mountain needle with a winding carved STAIRCASE from base to peak, tiny red shrine at the peak and a pair of pines. Top right: a walled many-tiered imperial palace with golden glazed tiled roofs and red columns on a tiny green island, wooden water pavilion at the bank.\nMiddle row left: a dark massive overhanging karst cliff pierced by a huge deep cave containing a cluster of 4 small warmly lit bamboo houses on stilts with a wooden plank entrance bridge and green vines on the cliff. Middle center: huge bleached ivory animal ribcage and horned animal skull half buried among tufts of golden grass. Middle right: whiteish sandstone eroded by wind to form a dramatic natural rock arch with red and gold banding, a dry shrub at its foot.\nBottom left: a red and pink coral garden growing out of a few black ocean rocks, some white foam at the base. Bottom center: tiny grey mossy stone port with short timber dock projecting down, mooring posts, lantern, coiled rope, barrels, a simple white canopy, NO boat. Bottom right: floating, inverted conical Chinese mountain with a cherry blossom tree and delicate green tiled temple, long wispy cloud ribbons wrapping it and a couple small cranes. Beautiful clear and detailed video game art. No broad landscape backgrounds or boxed bases. Transparent PNG.",
+      "sha256": "af1cab726bb7ad067ba0ec3e88421b4fbda8d3ec35a89e18815fbd4c8245efaf",
+      "original": "exec-53786946-9649-4e1c-b309-85abb21a05ff.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        18,
+        26
+      ]
+    },
+    {
+      "file": "banners.png",
+      "use": "五域街市和营地界面横幅",
+      "prompt": "A polished professional painted video game UI art asset. Make ONE square image filled edge to edge by EXACTLY FIVE stacked panoramic horizontal landscape paintings of equal height, each is a complete narrow very wide rectangle aspect ratio 5:1, with straight horizontal color changes at 20%, 40%, 60%, 80% height. A sheet of five very wide, cinematic, banner-style vignettes for a Chinese fantasy game. No empty gutters, no lettering or frames, no icons. Sensitive evocative traditional Chinese mineral-pigment painting on xuan paper, distant mountains in layers with atmospheric haze, warm golden rim light, vibrant but refined accents and trees painted with tiny deliberate ink brush details. Each strip is a breathtaking landscape vista of a distinct place in a unified original ancient Chinese xianxia universe. The chief architectural feature is on the RIGHT HALF of each strip. The FIVE full-width strips are arranged as follows starting from TOP:\n1. Green humid southern Chinese karst hills draped in white mist with a subtropical bamboo forest, a bamboo stilt village and a wooden bridge near a jade river on the right. Fresh emerald green early morning.\n2. Golden grass plains, mounted tiny travelers silhouetted in far distance, ivory yurt tents under blue ribbons at the right on the banks of a crescent lake, high snowy peaks beyond. Pale powder blue sky.\n3. Central plains in peach dawn. A majestic scarlet-walled imperial Chinese city with layers of golden tile upturned roofs, a great red gatehouse on the right. Tall steep mountain spire in background, waterfalls and pink blooming trees.\n4. West desert luminous saffron dunes with a caravan of tiny distant camels, a walled adobe oasis city with turquoise canopies and date palm trees at the right, reflections in water.\n5. East sea at sunset, sparkling turquoise rolling surf, rocky green islets in deep blue haze, an elegant traditional Chinese sailing junk with a vermilion sail at the right, boats and stilt houses. \nNo captions, typography, separators or watercolor paper edge fade. Each horizon centered in its own strip. Exactly FIVE even height horizontal bands on one square canvas.",
+      "sha256": "cf85b42a70d3a15b3a1bf010c173a70af5b606534f008044cf8ed5d2ee964faf",
+      "original": "exec-86411195-a635-4e90-9d60-48b6738c7f27.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "interiors.png",
+      "use": "五域地毯和柜台陈设",
+      "prompt": "Professional original sprites for a hand-painted ancient Chinese exploration RPG. SQUARE transparent PNG packed as a strictly even 3-by-3 sprite sheet. EXACTLY 9 isolated items, one centered in each equal cell, transparent clear whitespace padding around every item. No environment, card, caption, lettering, grid, watermark, characters, numbers. Small crisp details, light on upper left, colored ink outlines, subtly weathered gouache. The five flat rugs must all be seen from directly ABOVE like a texture viewed from overhead with no perspective, long axis vertical. Each is a UNIQUE floor covering. The four standing items are south-facing upright, slightly from above like a top-down role-playing game with the fronts visible, and must each have a legible silhouette.\nTOP LEFT: Northern plains round ivory felt rug with woven cobalt-blue stepped tribal geometric border and a dark blue circular medallion with 2 horses.\nTOP CENTER: Rectangular opulent red and saffron Persian caravan rug with turquoise and golden intricate diamond motifs and cream fringe.\nTOP RIGHT: Teal rectangular woven seagrass rug with pale wave patterns and a white leaping carp motif for a coastal fisherman's house.\nMIDDLE LEFT: Rectangular celadon and red-gold elaborate imperial Chinese silk rug with pale cranes on a dark red central medallion.\nMIDDLE CENTER: Rectangular golden green woven bamboo mat with lush green edging and embroidered bamboo leaves.\nMIDDLE RIGHT: Antique honey-brown traditional Chinese apothecary medicine drawers wooden cabinet, tiny brass drawer pulls, white and blue herb jars and herb baskets on top. No words on cabinet.\nBOTTOM LEFT: Low merchant's wooden display shelf of rolled fine silks, small wooden boxes, coins, jars, weighing scale.\nBOTTOM CENTER: Low round red lacquered Chinese tea table with a lovely ivory ceramic tea pot and two cups, tiny red floor cushions on its sides.\nBOTTOM RIGHT: Fisherman's harpoons, coiled nautical rope, woven fishing nets, a dark brown barrel and wicker basket as a single grouped prop.\nArrange with no overlap. Each sprite must be centered fully inside its own third of image in both directions and independently usable as a transparent cutout. No ground and no cast shadows beyond the edge of any sprite.",
+      "sha256": "ec77ccb9c862ca41f11374a0fe7febd24fd5af5318eb5170a3e623b130a2b707",
+      "original": "exec-88b6e50f-bd6a-4bb8-a147-530b306f8b11.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        27,
+        35
+      ]
+    },
+    {
+      "file": "street.png",
+      "use": "露天街景、港口、雨山竹楼",
+      "prompt": "Game sprites for an original, richly detailed Chinese fantasy adventure. Square transparent PNG sprite sheet, tightly arranged FOUR rows of FOUR distinct freely standing props each = exactly 16 objects in equally sized invisible square cells. Every single sprite fully inside its own cell, leave comfortable transparent padding on ALL sides of each, no touching. Flat straight-on south-facing 35 degree TOP DOWN orthographic RPG view, front faces viewer, charming detailed hand-painted Chinese ink and gouache outlines with subtle weathering, warm afternoon light on left, consistent scale and legibility at 96 pixels. No frames, no grid lines, no lettering, no human figures, no sky or scenery backdrops. Separate sprites must have clear alpha silhouettes, no ground squares or cast shadows.\nROW 1 FOUR different beautiful architectural ornaments. Left: carved tall wooden lantern post with a pair of red paper lanterns hanging from a curved Chinese tiled cap and tassels. Next: old covered two-wheeled Chinese timber produce cart with baskets of tangerines and a maroon sunshade. Next: a single glorious asymmetrical pink-blooming peach tree, spreading branches, mossy stone base. Right: a tiny square Chinese stone well with mossy green tiled roof, pulley and wood bucket.\nROW 2 FOUR desert or nomad props. Left: a turquoise and red awning above a desert open stall with heaps of spice sacks and red-yellow pottery. Next: neat semi-circle of three carved sandstone columns with a small clay fountain full of clear water. Next: a hitching rail with an unsaddled bay horse in profile tied to it. Right: magnificent blue pennant with gold horse emblem and streamers on wooden pole anchored by saddle and crates.\nROW 3 FOUR Chinese seaport props. Left: fishermen's portable fish stall with a turquoise sunshade, fish on trays and hanging nets. Next: small beached Chinese rowboat with a pair of crossed oars. Next: three large different white conch shells, pebbles, one starfish, no sand base. Right: lonely crag of wet black volcanic stone with subtle white ocean spray around the foot.\nROW 4 FOUR Chinese mountain village items. Left: grand three-story dark timber inn with green bamboo wall, thatched roof, red lantern and stone steps. Next: humble bamboo two-story thatched shop with reed awning, suspended herbs, baskets of goods. Next: smaller bamboo thatched mountain apothecary with chimney, hanging herbs and green ceramic jars. Right: tall moss-covered standing stone with a graceful incised cloud relief, roots and ferns at its base. No background, no text. All four rows and all four cells in each row must be equally spaced.",
+      "sha256": "756a2270cb7ff1bc378b38e4cfd22c9b48ac0d0e572b99a76a040d845ad084a5",
+      "original": "exec-a26e130b-2713-4b5e-9940-b8e0dffc53bc.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        36,
+        51
+      ]
+    },
+    {
+      "file": "wonders.png",
+      "use": "山谷洞口、草原营帐、冰壁、绿洲、风蚀岩、珊瑚礁与海灯",
+      "prompt": "Exactly SIXTEEN separate miniature environment landmark sprites for a richly painted 2D Chinese fantasy geography RPG. Square transparent 4 by 4 sprite sheet with a strict invisible square lattice. Each of the FOUR rows has exactly FOUR isolated objects, full freedom of shape INSIDE the cell, generous clear gutter between each pair, nothing cropped, no overlapping. All with a transparent alpha background. NO grid, no borders, no stickers, no lettering, no characters, no lettering on any banner. All viewed from above looking down at the front face from the south about 37 degrees elevation. Beautiful old ink painting and fine gouache with crisp deep brown outlines, many subtle painterly details, warm sidelight from above left. Each object should stay clear at 150 px and should have a detailed irregular silhouette without a base, plate or backdrop. Miniature landscape diorama style.\nFirst row, from left: 1 a dark deep rocky vertical ABYSS with a split in the earth and a precarious traditional rope bridge, two hanging tiny lanterns. 2 an extraordinary snowy Chinese pavilion palace atop a sharp mountain pinnacle, red and gold accents. 3 a mossy fantasy small cave of black jade, green crystals, a curved carved serpentine stone guardian. 4 a tortoise-shaped stone arch over a turquoise spring beside green curled pines.\nSecond row from left: 1 a huge grey-capped mushroom hut with thatched stalk and a tiny wooden door and hanging copper kettle suited to a Mongolian campsite. 2 a luminous shallow crater edged with shards of sparkling iridescent jade and blue crystal. 3 a grand translucent cobalt blue sharp glacier cliff and frozen waterfall. 4 a ring of pale split standing stones above a small red-orange campfire, like an ancient nomads' gathering place.\nThird row from left: 1 a spiky green cactus-like giant ancient tree with deep roots, golden needles and little oasis pool. 2 three eroded sandstone statues of different strange desert animals (camel hawk and wolf) rising from blowing gold sand. 3 cluster of dark indigo crags with flickering wisps of pale green fire over black gravel. 4 enormous crumbling crimson sandstone columns forming a natural wind-carved arch with a tattered cloth tied on.\nFourth row from left: 1 a gemlike pink coral palace with pearly clam dome, sea fans and nacre shells, grotto of the merfolk on a tidepinned rock. 2 a solitary ornate Chinese cliffside lighthouse on rock lit by a gold flame with red pagoda eaves and a small pine tree. 3 a traditional Chinese red roofed coastal lookout fort with junks moored alongside and an ocean gate. 4 bushy tropical island trees and fruits, a burning charcoal brazier with skewers of fish on the beach at foot of a volcanic rock. Keep a transparent gutter at ALL four edges of each sprite. Equal spacing. No text.",
+      "sha256": "d386b7f8bbd4dfdc8e91ddcbe68cf4499dc2447dee7dc260ce971eb4a53db060",
+      "original": "exec-ac015e92-be20-4b6a-a0d0-1b8fa3cd9364.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        52,
+        67
+      ]
+    },
+    {
+      "file": "province.png",
+      "use": "紫幽山、天坑、地沟外缘、月华丘、西漠矿岭、气海和东海群岛等地表景观",
+      "prompt": "Outstanding original Chinese hand-painted fantasy overland RPG landmarks. A completely transparent SQUARE PNG sprite atlas containing exactly 16 individual miniature landscape props in an invisible grid of FOUR columns by FOUR rows, each sprite bounded inside its own equal square cell, all with visible empty transparent safety gutters on all sides. Transparent background. Each object isolated, no panels, no borders, no outlines on the grid, no text, no calligraphy, no humans. Looking down at an angle of 35 degrees in south-facing orthographic RPG game perspective. Beautiful traditional detailed earthy ink lines, natural painted color and gold sunlight, with a restrained fantastical glow in the details. Strong recognizable irregular silhouettes, legible when scaled to 170 pixels. No flat iconography, no pedestals, no square terrain patches. Each diorama a little jewel of scenery, with small pine trees or bushes for scale.\nRow 1 (four props left to right): A jagged VIOLET Chinese karst mountain covered in little dark purple plants, crags of purple stone, and an old thatched bamboo stilt hamlet. / A collapsed circular sinkhole in the green mountains, surrounded by inward FALLING thin crimson-water waterfalls. / Narrow steep vertical karst gorge cleft in mossy ancient green cliffs, wispy smoky blue mist, red leaves, dark tunnel at the bottom. / A massive sinister black iron fortress on a dark cliff with three gloomy Chinese pagoda towers, orange lit narrow windows and hanging heavy chains like a citadel guarding a trench.\nRow 2 (four props): A hill of silvery blue boulders and tiny white flowers with a luminous crescent moon shaped silver jade boulder. / A temple with tall grey stone qi cleansing gate, two tall narrow pagodas and large white temple arches on a pine-covered hill, amber tiles. / A gaping curving earthy trench of striated brown stone sides and steep switchback steps descending underground to an ochre cave. / A drifting ocean vortex made entirely of LUMINOUS PALE BLUE AIR hovering without rocks or water. Bright white translucent thin spiral trails and little curls of cloud, dark teal center.\nRow 3 (four props): A golden desert mine with piles of raw blue crystals in rusty rocks, broken mine carts and an old wooden derrick. / A semi arid red-pebbled shoal with patches of brilliant red reed grass growing beside a meandering thin vermilion brook. / A dune over dark violet sand with golden glowing fireflies and tiny sunset-orange flowers. / A group of five little tropical islands in a round turquoise lagoon, each like an emerald tuft of jungle with a bright white rim.\nRow 4 (four props): Exposed roots of a magnificent twisted green-crowned SEA TREE overflowing from a tiny green islet into the water, climbing vines. / A small brilliant seaside garden of pink flowering vines, with little golden honeycombs, gourds of honey and a scattering of tiny bees. / A miniature golden coral island with stone outcrop and beautiful big golden scarlet fish leaping out of a little patch of teal sea. / A small islet with giant striped orange and violet coral fans, pale blue anemones, starfish, shells and colorful seaweed.\nAll 16 sprites separated with clear empty transparent margins around every item. Each distinct. No scenery behind them, no text, no grid lines.",
+      "sha256": "5e885a2e9d31a97d19936688d4dffccdd14c1d6ecae4558449c1bece71d23dbf",
+      "original": "exec-1b8d886e-cb1f-4ad7-b901-76541a6707ef.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        68,
+        83
+      ]
+    },
+    {
+      "file": "journey.png",
+      "use": "初入五域 · 行旅开场图",
+      "prompt": "Use case: stylized-concept, production landscape key art for the loading screen of an ORIGINAL 2D Chinese cultivation adventure game. Create one dramatic cinematic panoramic wide landscape image, ASPECT 16:9 landscape or wider as close as possible. There must be absolutely NO text, no characters of any alphabet, no labels, no seal, no frame, no UI, no watermarks. Museum-quality detailed traditional Chinese shanshui scroll painting in mineral pigment gouache on fine silk with exquisite fine ink contour work, atmospheric layers of malachite, deep blue-green, burnished gold, luminous cream mist. NOT a map diagram. A single continuous imaginary panorama seen from a very high cliff at sunrise, a gorgeous journey through five linked landscapes, harmoniously integrated, no split panels. Left distance wind-carved ochre desert, caravan on a ridge, several oasis domes, gradually turning to green rolling grasslands and a line of silver snow mountains at the very top middle far horizon. CENTER focal point: a classic ancient walled Chinese river capital with vermilion pavilions, dense black tiled rooftops and tiered city gates where two sweeping golden rivers meet, on the high cliffs behind it a breathtaking vertical white waterfall emerges from high cloud through a spire of turquoise mountains. Right side the river opens to the vast light jade and indigo sea with steep lush islands, a few gorgeous orange Chinese junk sails and white birds. In foreground on left and right, southern misty bamboo karst hills, dripping pines, a hanging lantern on a timber stilt inn, a winding cliff path, one tiny original lone anonymous traveler seen from behind with a pale circular straw hat, facing the magnificent vista at middle left for scale. Slight asymmetry, winding leading lines, a touch of narrative, painterly depth. Keep upper central and middle of composition richly detailed for uncluttered full-screen viewing. Bottom 21 percent transitions naturally to calm very dark blue-green ink silhouettes of near forest with very little detail or contrast suitable for overlaying a game caption later. Focal imagery stays within the middle 68 percent of image height so widescreen crop is safe. Refined hand-made brushwork, confident elegant silhouettes, natural rustic textures, no photorealism, no modern objects, no oil impasto, no neon, no giant figures, no anime.",
+      "sha256": "51ff176a87e150f051aa3b8eed29ecca38255504cd0b5f49e80bd5ee011fffe0",
+      "original": "exec-125ff97d-234b-46f5-b9df-ee186afd8d07.png",
+      "size": [
+        1672,
+        941
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "field.png",
+      "use": "荒漠矿石、冰岩、松木、棉与海滩贝壳",
+      "prompt": "Use case: stylized-concept. Produce an ORIGINAL TRANSPARENT square 4 by 4 sprite atlas of 16 separate high quality environment props for a 2D ancient Chinese wuxia travel adventure RPG. The composition MUST be an exactly aligned FOUR ROW by FOUR COLUMN grid with equal square cells, one single isolated object and nothing else centered IN EACH CELL with generous clear transparent empty space on all sides, 12 percent guardband between object and EACH edge of each square. No elements touching. No visible grid, no letters, no numbers, no watermark, no terrain squares, no text, no gradient, no backdrop. Transparent alpha. A consistent three-quarter slightly elevated orthographic top down view looking from the south at about 30 degrees above horizon. Detailed, natural, tactile gouache with brushed fine dark outlines, Chinese mineral watercolor colors rendered with rich jewel tones, precise small shapes legible at game scale. Focus on silhouette and regional character. A tiny contact shadow at base of each object only. Show objects in full.\nROW 1 from left to right: [1] a little cluster of eroded layered orange-red desert sandstone rocks, DRY without plants. [2] a sparkling pale-white salt crystal rock tuft on ochre gravel. [3] three rough slate grey and amethyst boulders amid golden sands with ZERO grass. [4] a small sunbleached desert ibex skull with horns, two curved ribs and a few dry pebbles.\nROW 2 from left to right: [1] an elegant gnarled almost bare desert poplar tree with a crown of bright gold leaves. [2] a slender palm with spiky emerald leaves and brown dates. [3] a single tall and narrow dark green mountain pine tree, clean trunk visible. [4] a single snow-covered conifer fir tree with blue-white branches.\nROW 3 from left to right: [1] a big luminous icy blue jagged glacial boulder. [2] natural cluster of grey sharp slate stones with a red autumn grass tuft. [3] a single large bent classical Chinese ink-painting pine tree, crown swept towards the right, exposed roots. [4] a single large blossoming pale white and pink fruit tree supported by a dark brown trunk.\nROW 4 from left to right: [1] a tiny low sandy grey-green desert thorn bush and a few grass blades. [2] a tiny cluster of several deep red spiky grasses with little scarlet flowers. [3] a small neat bundle of three fluffy white cotton plants with a few blue-green leaves on the lower branches. [4] a little cluster of fallen orange-red coral, a large ivory scallop and a spiral conch. \nThe result must actually have fully transparent background and look like a professional production sheet of independent objects.",
+      "sha256": "42c74a6bb3f74cfec9dc4995e80e142911e9b1c6c6f91e3ac02791e5c631d16b",
+      "original": "exec-2532b0bb-cc42-49d1-a1bc-06eef5473f32.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        84,
+        99
+      ]
+    },
+    {
+      "file": "trail.png",
+      "use": "五域沿途营舍、采集点、渡牌、路碑、海上浮标（16 格）",
+      "prompt": "Use case: stylized concept. Produce an ORIGINAL, truly transparent square 4 by 4 game sprite sheet, exactly SIXTEEN separate detailed props for a hand-painted ancient Chinese exploration RPG. Four columns by four rows of equal square cells in a rigorously aligned invisible grid. Each independent sprite is centered inside its cell with a 12% transparent guard band on all sides, preserving the full silhouette. No grid lines. No background. NO LETTERS OR TEXT OR NUMBERS whatsoever. Each object hand painted with ochre ink outlines and natural mineral watercolor and gouache, rich texture and warm sunlight from upper left. Perfectly consistent three-quarter top-down orthographic perspective seen from the south at about 32 degrees above the horizon. Clean readable silhouettes suitable for small size. No people. No frames or terrain squares or large shadows. Each of these is a SEPARATE prop.\nROW 1 left to right: (1) A neat triangular stack of cut cedar logs, carved axe in a chopping block and a fern, end grain clearly visible. (2) Horizontal bundle of thick cut bright green bamboo poles with golden rope bindings and leafy twig. (3) A broken pile of grey slate stones in various sizes with a pickaxe leaning against it, touch of moss. (4) Small cluster of ochre stone and shiny striped desert sandstone with a bronze pickaxe resting against it.\nROW 2 left to right: (1) Rustic Chinese bamboo open-sided hillside camping shelter, A-frame thick thatch roof supported by bamboo poles, firewood, lantern and bench, moss. (2) Sturdy little green hunter's tent with vermilion pennant, furs and pot on campfire outside. (3) Lightweight riverside reed hut on four short stilts, wicker fish trap and oars leaning on it. (4) A folded ochre caravan awning shading three bundles of bright woven goods and hanging gourds, pots and an unlit lamp, central Asian style.\nROW 3 left to right: (1) Distinctive ancient Yangtze river ferry marker, two short thick rope-wrapped wooden mooring posts with an elegant turquoise swallowtail pennant on a taller mast, a brass bell and coiled rope. (2) Chinese stone trail marker, one tall carved stone stele with a RAISED CARVED MOUNTAIN SYMBOL, no lettering, a red silk tassel and grass. (3) A small shrine-style wooden trail marker with curved tiled roof, bright orange lantern hanging from one side, an openwork carved golden outline of a mountain in the middle, no lettering. (4) Steppe horsehair banner, blue and gold windblown silk on a wooden pole supported by a cairn of stones with antlers and bright silk ties.\nROW 4 left to right: (1) Small alpine peak cairn of rough stacked stone slabs, scarlet ribbon and wildflowers. (2) Tangerine and ivory striped desert trade pennant over a stone cairn, wooden crossed camel sticks and a round bronze compass. (3) Coastal signal beacon with red fish-shaped streamer, teal glazed tiles, a small lit brazier and driftwood piles. (4) A floating small round woven bamboo buoy with a single red-orange triangular silk flag, gold finial, cork floats and a rope ring; fully isolated without water.\nAll 16 isolated sprites fully visible, fully transparent margins and background. Keep the grid strictly aligned and do not add any writing or labels.",
+      "sha256": "cb62d84eafce074fb8e404d4e5421b30e3312afcd6c35e4a1cd73b0d5afb6b04",
+      "original": "exec-73a1fbbc-f478-4c7e-811d-3bb5b426248d.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        100,
+        115
+      ]
+    },
+    {
+      "file": "summits.png",
+      "use": "南疆三江沿岸和家族驻山，共十六处山川的游戏意象",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a little atmospheric fragment of a larger world at ground level.\nSIXTEEN different southern Chinese mountain silhouettes with unique details.\nROW 1, left to right: (1) Jagged dark emerald Chinese mountain where a small red-roofed stone fort on top overlooks an enormous winding green snake-shaped ridge covered in vines. (2) A high misty mountain village with golden roofs on a slender peak, immense eagle-shaped rock wings silhouetted at the summit. (3) A sombre chain of a dozen dark cold blue mountains on parallel ridges fading into luminous turquoise mist in the valleys. (4) Eerie narrow black stone columns rising into a crooked hand-like shape with five fingers, thin waterfall, ghostly mauve moss.\nROW 2: (1) A circular grove of orange and yellow fruit trees sprouting from a green mountainside, with a bright golden river spring falling from the rock. (2) A magnificent tiered martial clan mountain capital with several tall dark green tiled pavilions, long white steps and a double stone gateway on a rugged cliff. (3) A shadowy blue cliff with a misty natural limestone arch above a shallow river on golden shingle. (4) A broad tortoise shell-shaped terraced mountain of black hexagonal rock plates overlooking a warm river.\nROW 3: (1) A populous green mountain densely covered with many tiny wooden houses and glowing amber windows, drifting white kitchen smoke. (2) A massive rectangular red walled Chinese mansion compound with four gate towers on a low shoulder of mountain, pines. (3) An elegant Chinese palace on a peach-colored mountain with very old gnarled pines, a golden gourd and white blossom trees. (4) One enormous ominous dark maroon titan arum flower towering from a black outcrop among large purplish leaves, spadix pointing towards sky.\nROW 4: (1) An untouched green mountain peak with an empty grassy saddle and two small stands of cypress trees, NO BUILDINGS. (2) Purple-grey jagged magnetic iron mountain with a small swirl of hovering black stones and a bright white branching lightning arc. (3) A radiant gold mountain with two separate villages, left village dark red wooden architecture and right village yellow tiled roofs, high narrow cleft dividing the two settlements. (4) A formidable charcoal iron-clad Chinese mountain fortress with black tiled pagoda towers, red banners, chain bridge over a ravine.\nExactly 16 distinct, fully isolated transparent sprites. No foreign fragments crossing cell boundaries.",
+      "sha256": "108f4bf568274105407b98c1ba17ce566e7ae97ad7c367a682a191ebed9eebdd",
+      "original": "exec-c3c095c8-b9d5-4883-87a1-3eb917979805.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "initial_image": "exec-d1d0006e-2f66-4da4-b7b5-42add30f9527.png",
+      "edit_prompt": "Remove the entire white or off-white background, at the outer margins AND between the 16 separate mountainous miniatures. Return an ACTUAL transparent alpha PNG with only the 16 isolated game sprite cutouts surrounded by fully TRANSPARENT empty space. No white backplate, no checkerboard. Keep the correct 4 by 4 grid arrangement. Each of the sixteen clearly separate miniature landscape props should have a 7% TRANSPARENT gutter on every side so they are fully separate. Preserve the same specific subjects and the details, colors and compositions of all the 16 Chinese fantasy mountain sprites. Exact original ordering. Especially keep the eagle mountain, the giant hand of rock, the golden river spring, the castle, the turtle ridge, the titan arum flower, the lightning stones and the two villages on one golden mountain. Nothing else should be added, no words.",
+      "frames": [
+        116,
+        131
+      ]
+    },
+    {
+      "file": "tides.png",
+      "use": "东海十一处海域与中洲五处山河地貌的游戏意象",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a little atmospheric fragment of a larger world at ground level.\nGame sprite sheet of ELEVEN coastal landscape props and FIVE mountain river landscapes. Each is a little isolated jewel of natural scenery, just a SMALL independent irregularly shaped patch of waves or hills with STRONG silhouette and transparent empty space between props. Each fits inside its cell.\nROW 1 from left to right: (1) An intense cluster of tall dark navy blue ocean waves breaking across a black triangular reef, contrasting white foam. (2) Several small violet and emerald ocean eddies with curved turquoise opposing streams, splashing currents crossing between a few little floating stones. (3) Two narrow black sheer sea cliffs with a narrow strait of turquoise water in between, surrounded by curling white mist and a tiny wooden hut nestled high up on a ledge. (4) A flat green rocky headland with three separate pennants of red, gold and blue, a natural steep path of broken ascending stone steps leading to a cloud.\nROW 2: (1) Eerie dull pale lemon yellow sea whirlpool, lifeless, a few dark weathered rocks and no plants. (2) A poetic richly blue patch of luminous rippling sea with rose-colored flowers scattered like brushstrokes around a tiny white crescent silhouette of a distant volcanic rim below the water. (3) A still glassy blue mirror pool holding the clear smooth reflection of a beautiful pink cloud and a single elegant sea arch. (4) An intense luminous cluster of cyan ocean wavelets with many golden glints and tall slim beams of light rising as delicate threads from the surface.\nROW 3: (1) Two silver needlefish with long beaks leaping out of aquamarine waves on a narrow jets of spray. (2) Several dark triangular shark fins moving through an oval of agitated blue-green water with curved white wakes and little black reefs. (3) Small patch of colored ocean ripples reflecting a low glowing pink-orange sunset-colored cloud above the surface with delicate red seabirds. (4) A bare pale windswept long chain of gentle Chinese northern mountains with a few dark gnarled pine trees bent to one side by the strong wind, long curving pale wind streaks.\nROW 4: (1) A sinuous labyrinth of narrow ochre and grey gorges in green mountains; a tiny winding path which snakes in a tight S across the little valley. (2) A languid little arc of jade river, graceful weeping willows along both banks with wispy branches reaching into the water, green pitcher plants among reeds. (3) Three imposing golden sunlit ochre mountains in mist with a single sculptural tall green pine and a very small copper sun disk behind the peaks. (4) A tall dark emerald craggy forested mountain rising above deep mossy green foothills and a very steep flight of stone stairs leading into the mist at its peak, no buildings.\nExactly 16 independent separate cutouts with a REAL FULLY TRANSPARENT alpha background, clean space between, no writing, no bases or white backing.",
+      "sha256": "e262980ba89fc416d635c7c7032e89639d34529b533b74c9b4e66c4807f3123f",
+      "original": "exec-34fd8fbd-e953-4740-8a0f-2e6013bdca14.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        132,
+        147
+      ]
+    },
+    {
+      "file": "expanse.png",
+      "use": "西漠九处沙区和绿洲、北原七处谷地与草场的游戏意象",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a little atmospheric fragment of a larger world at ground level.\nMake SIXTEEN separate landscape cutouts suitable for transparent-background game assets. Desert and steppe. Distinct colors, painted textures and readable silhouettes, absolutely no white background, no scenery behind the isolated props.\nROW 1: (1) A lush oasis in amber sand around a circular ancient stone well with wooden crane and bucket. Date palms, little adobe roofs and a narrow turquoise canal. (2) A falcon with outstretched wings riding a spiral of sand above a red desert rock formation caught in a wind gust. (3) A dense grove of unusually tall pine trees and a glinting blue spring surrounded by a narrow ring of sand. (4) A mass of warm ivory sand curling over like a giant breaking ocean wave throwing spray, entirely made of pale sand, no water.\nROW 2: (1) Empty pure golden desert rolling sand dunes winding in a graceful S curve, several soft high peaks and wind-swept pale edges. Only golden sand, NO structures, rocks or plants. (2) A trembling broken cracked red desert floor, dark fissures, stones bouncing up in the air, dust. (3) A weathered black wolf-head rock outcrop with prickly low sagebrush amongst red dunes, crescent moon rising. (4) A honeycomb of cave mouths and winding tunnels eroded into an ochre ridge with little trickles of sand falling into the void.\nROW 3: (1) A sweep of gravel desert with countless bright golden fireflies rising from an old flat stone under violet twilight. (2) A muddy little bright turquoise hot spring in a green steppe valley, little tufts of yellow reeds, rising steam. (3) A smouldering volcanic valley amongst black crags crisscrossed by bright red and orange fire seams and a few tiny flames. (4) A pale silver weeping willow growing alone over a grassy hummock enveloped in a swirling purple ground mist, thin icy white twigs.\nROW 4: (1) A forest of dramatic tall stone spires in distinct colors: chalk grey, deep amethyst, mossy yellow; lush lakeshore reeds at the base. (2) A wide gently sloping green steppe valley carpeted in lush wild onion shoots and little spherical white blossoms; smooth stone crags on two sides. (3) A majestic tusked elephant with a few dark green scaled plates on its broad back and Chinese dragon motifs, standing in a small meandering wetland with long green grass as a scenic detail. (4) A thicket of enormous wide grass blades dwarfing the trees, very tall pale green stalks with feathery gold seed heads high above a tiny ancient wooden fence for scale.\nReturn 16 completely SEPARATE transparent sprite cutouts each with space around, no words, no frames, and fully transparent alpha in all negative space.",
+      "sha256": "a998eea76b139f7909ff279c98f68c0a87b62320a91b1ec027a3702426126e97",
+      "original": "exec-0a549177-3512-4626-b4a0-12848c6f1a90.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        148,
+        163
+      ]
+    },
+    {
+      "file": "outposts.png",
+      "use": "南疆商道与山地、北原三处会地、西漠鸣沙坑与弦月盐湖",
+      "prompt": "Use case: stylized concept. Paint an ORIGINAL, strictly aligned THREE by THREE square transparent game sprite sheet with NINE fully independent miniature landscape dioramas in an invisible grid of 3 equal columns x 3 equal rows. A single small Chinese classical adventure RPG landscape prop centered within each square, with generous TRANSPARENT margins on all sides, each complete irregular silhouette fits without touching the next. Each cutout seen from the south at an elevated 33-degree angle, orthographic. Beautiful, exquisite Chinese mineral watercolor and gouache landscape miniatures with warm ink brush lines, rich natural colors and gold accents, highly legible when scaled to 180 pixels. No background, no pedestals, no grid or frames, no gradients, absolutely no letters, numbers or calligraphy. No people. Only the following 9 separated landscapes on a real, fully TRANSPARENT ALPHA background.\nROW ONE from left to right: (1) A grey cliff covered with wild tropical green forest, tangled vines, a monkey and two tiny monkeys sitting in separate branches guarding the zig-zag mountain path. (2) A steep haunted ravine pierced by dozens of tall ancient vertical Chinese gravestones, dark blue shadow, fog and a crooked cypress. NO visible writing. (3) A chilly teal karst mountain with two little Chinese gabled pavilions on the ridge, frost-lined ledges, wisps of white mist. \nROW TWO: (1) One magnificent huge rock standing on a narrower rock like a balancing boulder, a wooden red-roofed Chinese settlement on a moss-green shelf below, bright yellow flags. (2) An ochre and green steppe hill with a large traditional tribal gathering drum, banners and two white yurts, in clear daylight, stone cairn. (3) A lush rolling grass steppe with a group of three very small Mongolian horses, one white, one bay and one black, two conical steppe tents on the horizon and a short wooden fence, clover.\nROW THREE: (1) A grand ceremonial grassland chieftain's round tent with a dark royal blue crown, white canvas and waving scarlet and gold pennants, fire pit in front, a pair of antlers. (2) A large sloping depression in golden orange sand dunes around the mouth of a deep circular sandy pit, little cascades of sand falling in on all sides like a funnel. (3) An exquisitely crescent-shaped shallow turquoise desert salt lake with irregular crystallized ivory salt rim and hexagonal cracked warm beige earth with three white gleaming salt crystals.\nExactly three cutouts across and three down. Nine wholly separated cutouts. All the rest empty transparent pixels.",
+      "sha256": "0c28324a8ec7520ccf154e925e314d34bee8d473ce7330ad7d12d4ea1b39768e",
+      "original": "exec-28f2b922-5867-4ad4-886c-f8279683e037.png",
+      "size": [
+        1278,
+        1230
+      ],
+      "mode": "RGBA",
+      "frames": [
+        164,
+        172
+      ]
+    },
+    {
+      "file": "counters.png",
+      "use": "五域各三种可破坏的客舍茶桌、商铺柜台及药柜，与对应服务界面共用",
+      "prompt": "Use case: game sprites / stylized concept. Create a precisely organized, usable SPRITE SHEET of FIFTEEN distinct miniature shop counter furniture assets for an original 2D ancient fantasy China role-playing game. Landscape props seen from the south elevated at 35 degrees, no humans, no animals. Square canvas with TRANSPARENT ALPHA. 3 equal columns × 5 equal rows (three across and five down), exactly ONE cutout counter per invisible rectangular cell. All items are low, horizontal, wider than tall: each counter spans 80 percent of its slot's width and at most 78 percent of its height, with equal clear vertical and horizontal gaps. Each front faces SOUTH toward the viewer. Center each silhouette with clear transparent margins; no ground, no substrate, no floor tiles, no platforms, no wall, no room, no frames or grid lines, no caption, no lettering or signage. Give all fifteen objects the same beautifully detailed, hand-painted high-end Chinese mineral-pigment illustrative game look. Soft dark ink edges, colorful lustrous goods, local woodwork, metal inlays, strong warm daylight on upper left, graphic clarity at small scale. Desktop is visible from above; front panels and legs visible. NO attached background shadows. \nEach row contains on the LEFT a hospitality tea table, in the MIDDLE a retail counter laden with the appropriate regional goods, on the RIGHT an herbalist's pharmacy cabinet with many small drawers and mortar and herbs. Each is an entirely separate piece of furniture.\nTOP ROW 1 southern mountains: (1) lacquered bamboo tea table with pale porcelain tea service, green jade accents and woven runner; (2) green bamboo counter displaying colorful exotic mushrooms, trussed bamboo, woven baskets and red berries; (3) bamboo pharmacy with pale green drawers, green hanging herbs and an ochre pestle.\nROW 2 northern steppe: (1) carved black round table draped in scarlet and blue woolen saddlecloth with brass milk tea urn and cups; (2) antler-decorated northern trader's table with stacked rolled carpets, dark fur rolls and leather saddle bags; (3) black carved healer's counter with silver flasks, bone mortar, little drawers and bunches of red medicinal fruits.\nROW 3 central China: (1) refined red Chinese wooden tea table with a blue porcelain teapot, peaches and a flowering branch in a vase; (2) ornate ebony shop counter with folded jade silks, red bolts of cloth, brass scales and a Chinese abacus; (3) magnificent polished red apothecary cabinet with gold handled drawers, ceramic medicine jars, a small bronze furnace and ginseng roots.\nROW 4 western silk-road desert: (1) low octagonal tea table with turquoise and terracotta mosaic, gold teapot and a bowl of dates; (2) Persian-influenced merchant counter with heaped saffron yellow, orange and carmine spices in open sacks, turquoise silk and blue amphora; (3) ochre medicine cabinet with brass drawers, purple glass tincture bottles, aloe and white stone mortar.\nBOTTOM ROW 5 eastern islands: (1) sea-weathered dark timber inn table with a bright teal runner, tea service, cut tropical fruit and a conch; (2) rustic fishmonger's counter with detailed silver and coral red fish on ice, basket of shellfish, nets and a boat rope; (3) blue-green pharmacy cabinet with little drawers, pink coral, purple seaweed, tiny white porcelain medicine flasks, mother-of-pearl ornament and stone mortar.\nStrictly fifteen distantly separated game sprites in the specified order on a transparent sheet. Three columns, five rows. Nothing outside of the silhouettes.",
+      "sha256": "649eb783031cc5562f3f277fc32ec7d67acf41fdc8c050ca1910876e5f0ef704",
+      "original": "exec-16eb5767-9227-4433-9560-ee24a10d5ee7.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        173,
+        187
+      ]
+    },
+    {
+      "file": "prairie.png",
+      "use": "北原草甸、葱谷、腐毒草原和太丘的草丛，每种四个方向和形态",
+      "prompt": "Use case: 2D game sprites. Create one production quality square sprite atlas with REAL transparent alpha. Exactly SIXTEEN small separate plant tufts in four columns and four rows (4x4, 16). Equal invisible square cells with centers at 12.5%, 37.5%, 62.5%, 87.5% of canvas on each axis. Every tuft has its own generous clear padding on ALL sides and fills no more than 75 percent of its own cell. No border, no grid, no numbers, no lettering, no terrain, no picture frames, NO pots, no people, no ground patches, no outlines around stickers. Transparent space between individual cutouts. Each plant rooted at its bottom center. For small use in a top-down 2.5D painted Chinese historical fantasy RPG, oblique three-quarter view looking down at a living grass tuft, classic East Asian gongbi painting feel with detailed brushwork on larger leaves but distinct clean simple silhouettes at small size. Light from upper left. Organic, compact, distinct silhouettes, no rocks or scattered fragments. Each row has four well separated VARIATIONS of the SAME species, wind leans right, left, spreading fan, gathered. Top row: four natural little bunches of olive green dry prairie grass with warm tan seed heads and deep green shadow at base, a few chunky readable blades. Second row: four different plump emerald and jade green clumps of wild allium, tubular leaves with one or two tiny white ball-shaped flower heads, no bulbs visible below. Third row: four different moody violet-leafed turquoise wild poison grasses with a few pink lavender seed heads, distinctly purple. Bottom row: four different enormous tall arching, broad blade, lush long wild elephant grass clumps, dark forest green in shade and yellow green on top, strong leaf ribs, compact yet upright. Keep full subjects inside cells, no clipping, no glow, no scenery.",
+      "sha256": "1f7c18fcc1089f771b5f36843179cc79c2bbd604914a3bf2fba3f2626acc46e2",
+      "original": "exec-e4d9b8b7-34af-44f7-9a9c-f57c2a3de6a2.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        188,
+        203
+      ]
+    },
+    {
+      "file": "central_houses.png",
+      "use": "鸳鸯城、飞霜阁、五德山九处建筑，左至右依次是客栈、百货行、医馆",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. Each row is a distinctive settlement. EACH ROW uses column 1 inn / column 2 commercial shop / column 3 traditional apothecary, with NO modern medical emblems. These are nine DIFFERENT vernacular buildings in the mountains and river towns of an ancient Chinese Central Heartland. TOP ROW (Mandarin Duck town): (1) a refined two-floor white limewash canal inn with charcoal tile roof and paired coral lanterns and red plum branch, (2) a recessed-front timber general store with rolled silk bolts under a coral awning, (3) a slim elegant pear blossom clinic with white lattice windows, a medicine chest and ceramic jars. MIDDLE ROW (Flying Frost mountain): (1) a tall mist-blue wooden inn with ice blue silver-edged sharp double eaves, white paper lanterns, dustings of frost on tiles, (2) a sturdy blue-gray stone and timber supply hall selling pale fur blankets, a deep blue sloping canopy with a little icicle fringe, (3) a celadon healer's pavilion with pale medicinal plants, cool silver-blue tiled roof and a frosted pine bonsai. BOTTOM ROW (Five Virtues mountain): (1) a ruddy dark cypress lodge capped with green-glazed patinated copper tiles, five small individual muted silk streamers in natural colors, (2) a walnut and jade roof market store with clay pots, bundles of firewood and woven baskets; (3) a rustic green roof apothecary with a slatted bamboo canopy, a carved stone mortar, tied herbs and hanging roots. All roofs face the same south orientation; use iconic varied shapes.",
+      "sha256": "41428faa0a07949acd846946e0d89f2f9b81cf3350adae24a11a0c8ae62eb9ab",
+      "original": "exec-a7dc228f-80cd-450e-bb80-bc6f6351d0bb.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        204,
+        212
+      ]
+    },
+    {
+      "file": "west_houses.png",
+      "use": "韩家村、宝月绿洲、巨灵绿洲九处建筑，各地依次为驼栈、香料铺、药坊",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. Each row is a distinctive settlement. EACH ROW uses column 1 inn / column 2 commercial shop / column 3 traditional apothecary, with NO modern medical emblems. The nine buildings are from three DIFFERENT oasis settlements of a Chinese xianxia western desert trade road. Color palettes and materials should unmistakably distinguish each row. TOP ROW: poor sparse agricultural settlement under harsh sun. 1. One-storey packed ochre rammed-earth caravan inn with a flat willow pole roof, a faded russet woven doorway drape and small tethering post. 2. An open rustic spice shop of sun-baked bricks with a tattered faded red canvas shade, clay pots, baskets of turmeric and peppers both sides. 3. A humble pale sandstone herb stall under a straw awning supported by raw branches, bundled dry herbs and ointment jars. MIDDLE ROW: blue jewel oasis. 1. Spacious ivory limestone caravanserai with a vivid lapis blue glazed ribbed dome, crescent-shaped curved sculpted parapets, arched central door, brass lamps. 2. An open-front merchant's arcade with cobalt blue tapestry shade, striped cushions and heaped saffron and indigo powders. 3. A white apothecary with tiny cobalt twin cupolas, turquoise mosaic arch, tall green agave in a ceramic pot, medicine bowls. BOTTOM ROW: lush red rock oasis in high sandstone mesas. 1. A heavy terracotta brick inn with thick monumental columns carved into guardian masks, turquoise recessed central door. 2. A terracotta colonnade spice and date shop under a broad vivid green reed canopy, hanging strings of dried peppers and warm contrasting heaps of spices. 3. A temple-like red sandstone and green palm-leaf apothecary, short gold columns and herbs in earthen pots. Isolated buildings, NO background and NO horizon. Nine cutouts.",
+      "sha256": "ecb716db2379eee2b4a333d37a50252baba9c884886d9de7a9b848dcb5b2764b",
+      "original": "exec-a20596a7-fe2e-4a0a-b662-cd6239e0258a.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        213,
+        221
+      ]
+    },
+    {
+      "file": "east_houses.png",
+      "use": "听潮港、夏家外港、渔村小岛九处建筑，各地依次为船舍、鱼市、草药屋",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. Each row is a distinctive settlement. EACH ROW uses column 1 inn / column 2 commercial shop / column 3 traditional apothecary, with NO modern medical emblems. These are nine distinctive SEASIDE buildings in three different islands of a magical ancient Chinese archipelago. A few decorative boats, baskets and nets may lean against the sides. Each is a freestanding full building without water or land under it. TOP ROW: lighthouse port with warm vermilion lanterns. 1. A red painted wooden guest lodge on short pilings attached to a small watchtower with an orange glowing lamp at its peak and a traditional roof. 2. A compact dark wooden fishmonger's stall with a red striped sailcloth canopy, dried fish, buoy floats and a gold lamp, right next to wooden door. 3. A cream-walled red tile doctor's cottage, medicinal coral in woven baskets and hanging herbs lit by crimson lanterns. MIDDLE ROW: a wealthy ocean governor's maritime Chinese town, refined curving layered turquoise roof tiles, gold bronze fittings, carved waves and elegant sun motifs. 1. A two-storey finely detailed marine guest pavilion with carved golden wave and a small gilded sun ornament centered on the blue ridge. 2. A turquoise and ivory market hall selling silvery fish, seashells, and lobsters on ice in open baskets. 3. A stone and jade marine herbal clinic with carved shells, chest of medicine drawers visible in the door, jade jars and kelp under the eaves. BOTTOM ROW: rustic fishing village; 1. A brown reed-roofed stilt bungalow with short steps and a small wooden skiff and oars leaning at side. 2. A thatch roof fisher shack with light blue tattered cotton shade, pale nets and a row of suspended silvery fish above its door. 3. A simple bamboo seaside apothecary on stilts with palm frond thatch roof, clay medicine pot, dangling herbs and little racks of drying green seaweed. No floating backgrounds and no characters.",
+      "sha256": "3c0b3cd8beaba7f6fc8396923d2fca3aae57b3ab315dce0502e2cabb16f0bb68",
+      "original": "exec-4dee0fd8-dd7b-4d81-ac78-433b4e0ffb17.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        222,
+        230
+      ]
+    },
+    {
+      "file": "north_houses.png",
+      "use": "月牙湖与天川六处可进毡帐，北原三营马桩、晒鱼架与雪橇各一",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. Each row is a distinctive settlement. EACH ROW uses column 1 inn / column 2 commercial shop / column 3 traditional apothecary, with NO modern medical emblems. An ancient northern nomad fantasy. The first TWO ROWS have three different round portable wooden and felt gers each, the LAST ROW has three SMALLER non-building settlement props instead of houses. TOP ROW: a grassland encampment beside a crescent lake. (1) A large refined round ivory canvas guest yurt with a turquoise felt strip, waves pattern trim, circular blue dome cap, redwood carved door frame and a rolled carpet. (2) A lake-blue felt and wood trading tent, small open blue canvas awning over piles of dried fish, woven baskets and striped blankets, side poles. (3) A tranquil teal and white herb healer's round felt tent with medicinal herbs drying on racks next to the front door and tiny ceramic urns. MIDDLE ROW: a distant northern snowy mountain camp with bright amber windows, weathered pine forts, pale frost. (1) A bold red and dark blue round northern timber and red felt inn, horn trim, snow on roof, thick dark pelts, warm glowing door. (2) A squat circular heavy-oak market expedition tent, ochre furs and red and black striped blankets over a timber counter, heavy dab of snow and an ox skull ornament above. (3) Light gray round medicine tent on log base with fur-trimmed silver crown, bunches of roots, pale blue and red wind tassels, snowy roof. BOTTOM ROW has only three isolated freestanding non-building objects, one per cell, no houses. Left: wood hitching post with a handsome ornate gilded horsehead on top, hanging indigo nomad prayer streamers and saddle. Middle: a sturdy primitive fishing rack with suspended silvery dried fish, fishing basket traps and turquoise colored net. Right: one distinctive small fur covered antique wooden snow sled packed high with red bedrolls, antlers and supplies. NO humans, no animals, no modern decorations, NO ground. Keep absolutely all objects separate from neighbors.",
+      "sha256": "28d48db8f85cf604121a2f703930346561ca4114b01255e1e83ac71ebaf07624",
+      "original": "exec-741bed7b-4851-496f-bf0e-1ce6ab578f6c.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        231,
+        239
+      ]
+    },
+    {
+      "file": "bai_houses.png",
+      "use": "白家寨会客楼、药堂、商铺、客舍、学堂、民居一、民居二、工坊与元泉洞。三行三列，青瓦白墙。",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. All nine belong to ONE remote mountain village. In row-major order, the nine unique buildings are: ROW ONE: (1) very impressive two-tier clan reception hall flanked by two woven banners, (2) apothecary with herb baskets, medicinal gourds and drying branches, (3) commercial store with textile awning and crates of colorful merchandise. ROW TWO: (4) inviting two-floor guest house with paired hanging lanterns, (5) scholarly academy with an elegant gable, columns, ink brushes and scrolls, (6) modest single family house with cooking pots. ROW THREE: (7) a second, distinctly unique family home with little balcony and flowers on porch, (8) artisan carpenter and mason workshop with wheel, tools, stone blocks, sawn lumber, (9) a sacred spring cavern entrance, a rugged half-round ROCK MOUND with large mysterious DARK arched opening and turquoise glowing spring water at threshold, moss and stone, NO house on it. No modern emblems, no writing. Art direction: a serene refined village of the White clan beside a silver waterfall high on a green southern Chinese mountain. Snow white plaster and light gray carved stone walls, silver and cool blue-grey tiled sweeping imperial Chinese eaves with arched tips, inky dark wood frames, light cyan embroidered stream-pattern pennants, jade blue porches, tiny warm amber lights. Vary the facades and roof profiles so the nine roles are very easy to recognize. The cave is carved into pale limestone with a few wisps of bamboo. Isolate every asset against total transparency, ZERO terrain, ZERO text and labels.",
+      "sha256": "48cd82e56e44930b2751b9e9a430d8af9b6007b8ecd4bda3d4c71322deb7bc66",
+      "original": "exec-420745d5-c2de-4b8b-bd64-9adbf578c6a6.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        240,
+        248
+      ]
+    },
+    {
+      "file": "xiong_houses.png",
+      "use": "熊家寨会客楼、药堂、商铺、客舍、学堂、民居一、民居二、工坊与元泉洞。三行三列，深木红檐。",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. All nine belong to ONE remote mountain village. In row-major order, the nine unique buildings are: ROW ONE: (1) very impressive two-tier clan reception hall flanked by two woven banners, (2) apothecary with herb baskets, medicinal gourds and drying branches, (3) commercial store with textile awning and crates of colorful merchandise. ROW TWO: (4) inviting two-floor guest house with paired hanging lanterns, (5) scholarly academy with an elegant gable, columns, ink brushes and scrolls, (6) modest single family house with cooking pots. ROW THREE: (7) a second, distinctly unique family home with little balcony and flowers on porch, (8) artisan carpenter and mason workshop with wheel, tools, stone blocks, sawn lumber, (9) a sacred spring cavern entrance, a rugged half-round ROCK MOUND with large mysterious DARK arched opening and turquoise glowing spring water at threshold, moss and stone, NO house on it. No modern emblems, no writing. Art direction: a rugged wooden mountain village of the Bear clan at the southern mountain foothills. Sturdy massive dark brown log construction with beautifully carved zigzag eave beams, reddish-brown bark roof shingles and thatched ridges, curved horn ornaments on main hall, stone plinths, bulky timber pillars, tiny amber lights, wine-red embroidered drapes and spare ochre accents. The clan hall has a carved wooden bear head emblem high above door, no living beings. Porches, railings and deep overhanging eaves distinctive of a remote south-west Chinese mountain fort settlement. Distinct silhouettes and different architectural details fitting each of the 9 roles. Cave is a brown slate rock outcrop with an arched dark spring entrance framed by coarse log supports and a couple of little red lanterns. No shared ground, no background whatsoever. NO text, NO marks.",
+      "sha256": "5d66c916c27386b69cb811d14a4db8656e179f286026d70d7e264ed7e3064959",
+      "original": "exec-d247dcb4-ff77-4147-98fa-496e7a73703e.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        249,
+        257
+      ]
+    },
+    {
+      "file": "shang_houses.png",
+      "use": "独立商家城的赌石坊、百货商楼、演武场、行客栈、商队货栈、南门驿站、辎重车、演武鼓与金狮。三行三列。",
+      "prompt": "Use case: original 2D game assets. Create a professional production sprite sheet in a single square canvas, exactly THREE evenly spaced columns by THREE evenly spaced rows of 9 single building cutouts. Follow an invisible 3 x 3 grid: the centers are at 16.7%, 50%, 83.3% horizontally and vertically. Wide transparent gutters between rows and columns. Each individual sprite must fit fully inside 80% of its own square cell with transparent padding. Use actual transparent alpha. Every building has its OWN distinct fully visible silhouette, NO shared ground, no scenery, no characters, no lettering, no writing, no plates with glyphs or business signs, no frame, no marks, no borders or gridlines. A gorgeous miniature hand-painted historical Chinese martial fantasy RPG, fine ink and gouache on individual materials with crisp structured readable silhouettes, warm natural illumination from upper left and calm vivid natural colors. Three-quarter TOP-DOWN FRONT view from 32 degrees above due south as in a top-down adventure RPG. Straight-on, absolutely not side angle or isometric corner view. Upright line of symmetry, roof visible from above, clear LARGE inviting door at CENTER FRONT facing bottom of screen on each building, steps centered at foot, full roof and all eaves in frame. All nine a similar compact arcade footprint and height. A wealthy southern Chinese mountain merchant city, striking emerald glazed-tile sweeping roofs, black lacquer and cinnabar, gold ridges, carved golden brackets, amber silk lanterns and white stone plinths. Maintain very clearly separated sprites, large gutters all around. Nine useful distinct pieces of art in exact row-major order. In the FIRST ROW three buildings: left, a gemstone merchant's pavilion with purple geodes, glowing raw jade boulders on pedestals at either side. Center, a grand two-storey luxury emporium, turned eaves, rolls of silk and porcelain for sale. Right, broad dramatic martial arena hall with two scarlet war banners, drums and spears, red roof finial. SECOND ROW: left, cozy three-story historical Chinese inn with rows of red lights, wooden balcony and an awning. Center, merchant caravan warehouse with long low tiled eaves and square crates, baggage bales, wagon wheel on the facade. Right, the ornate ceremonial entrance gate, open archway for travelers, broad white jade arch, emerald tiled roof, gold trim, pair of hanging red lanterns. THIRD ROW street props only: left, single stationary wooden horse-drawn caravan cart with canopy and colorful wrapped packages, no horse, no person. Center, single pair of large red barrel drums on a carved wooden frame. Right, a single exquisite Chinese auspicious golden lion statue on a grey stone pedestal. Dramatic variation in silhouettes. Absolutely no signs, lettering or ground, no shared scenery, every sprite on a clean transparent background. ",
+      "sha256": "67d61a5d3ea9fdf6efa2986f3060a6a109e837002f3468c1974465db0ca04092",
+      "original": "exec-e56c389d-d0ed-4e53-b527-62cf1508f0c7.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "frames": [
+        258,
+        266
+      ]
+    },
+    {
+      "file": "horizons.png",
+      "use": "地域街市远景。北原三地、商量山、四座中洲城镇、四处西漠聚落与东海四港。",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a little atmospheric fragment of a larger world at ground level.\nExactly four equal columns and four equal rows. Leave every sprite completely inside the inner 78 percent of its equal square cell. Center coordinates are 12.5%, 37.5%, 62.5%, 87.5% horizontally and vertically. Transparent gutters all around. Wide gaps between sprites.\nSIXTEEN DISTINCT SETTLEMENT SKYLINES, small miniature clusters of houses, authentic ancient central and East Asia architecture, NO walls between cells, isolated transparent backgrounds. Harmonious detail and readability. Each silhouette a different town.\nROW ONE from left to right: (1) cluster of white Mongolian yurts with blue banners and two small tawny horses on prairie, (2) round white and turquoise tents by the water of a crescent-shaped azure lake, (3) furred deep red tents beneath a sweeping snow mountain and crystalline blue glacier ice, (4) a wealthy green tiled and gold merchant mountain city with nested city walls and a grand stone cliff rising steeply behind.\nROW TWO: (1) an enormous central imperial capital with tiered golden Chinese palaces and square crimson city gate, (2) rosy market town with two mirroring pink pavilions by a little arched bridge and peach blossoms, (3) icy blue and silver tall frost pagoda surrounded by snowy eaves, (4) a green mountain scholar temple of emerald tile ascended by five white flights of stairs.\nROW THREE: (1) sun-baked yellow adobe village around a desert date palm, (2) desert fortress with carved wolf-head gate and twin red sand watchtowers, (3) vivid cobalt blue domes of a lunar oasis city mirrored in a turquoise pool, (4) a long oasis settlement with monumental eroded red sandstone guardians behind tall palms.\nROW FOUR: (1) East Asian harbor with floating red lanterns and tall coastal pagoda at dusk, (2) a fortified merchant seaport with white sailed junks and blue ceramic tile watchtowers, (3) a small bustling quay with a brown-sailed ship docking at a T-shaped wharf and a gold-lit inn, (4) humble seaweed roof fishing huts on stilts, nets and tiny fishing boats. No writing, no people, no touching or cut off edges. All sixteen separate and fully transparent between.",
+      "sha256": "76a4970e6ab615a4830019ee9cb9912bd3e8da84f72cb7a7feaa97bc333d645b",
+      "original": "exec-ad148b42-a21e-43e0-90b3-5ac7dd0e2357.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "order": [
+        "ge_camp",
+        "yueya",
+        "tianchuan",
+        "shangliang",
+        "c_dijun",
+        "c_yuanyang",
+        "c_feishuang",
+        "c_wude",
+        "w_han",
+        "w_shalang",
+        "w_baoyue",
+        "w_juling",
+        "e_lantern",
+        "e_xia",
+        "e_sail",
+        "e_village"
+      ],
+      "frames": [
+        267,
+        282
+      ]
+    },
+    {
+      "file": "currents.png",
+      "use": "碧龙江、赤龙江、两处交汇、落天河口、苍水界壁、嫁衣湖、渡桥与南境水岸。",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a little atmospheric fragment of a larger world at ground level.\nExactly four equal columns and four equal rows. Leave every sprite completely inside the inner 78 percent of its equal square cell. Center coordinates are 12.5%, 37.5%, 62.5%, 87.5% horizontally and vertically. Transparent gutters all around. Wide gaps between sprites.\nSIXTEEN DIFFERENT 2D waterway landmarks for the same world. From above, focus on land formations, rich contrasting water colors and tiny distinct bridges where requested. Each sprite has its OWN separate irregularly edged small natural fragment of terrain. No base plinths. Leave completely empty, truly transparent gutters and corners.\nROW ONE: (1) bird's eye view of confluence of deep scarlet river and clear BLUE GREEN turquoise river making a Y shape in wooded mountains, red water alongside green. (2) wide curving jade green river around green karst peak cliffs and one tiny white sail. (3) confluence of a vermilion RED river and muddy ochre YELLOW river in a Y shape, separated colors between dry ochre hills. (4) spectacular pointed red rock canyon with crimson red river snaking between its cliffs, tiny waterfall.\nROW TWO: (1) a silver river pouring from a towering white cloud waterfall into a broad fan shaped bright sea delta on the east. (2) sheltered deep turquoise coral bay with tiny southern Chinese warehouses, cargo junks in distance, tiny drifting logs. (3) a translucent wall of dark cerulean water mist like a tall aqua curtain across the middle of an ocean strait, small ocean waves beneath. (4) romantic bridal lake reflecting scarlet red blossom trees, a slender pagoda at water’s edge, arched red footbridge.\nROW THREE: (1) a small deep dark blue secluded forest plunge pool surrounded by towering cedars, fallen logs. (2) an icy silver spring bubbling between white boulders under a young pine. (3) an inky moonlit marsh, pale crescent moon reflected in dark blue pool with purple reeds and white flowering irises, no sky. (4) a tiny natural islet of tawny marsh reeds and three graceful white egrets in shallow green water.\nROW FOUR: (1) a single high arch grey stone bridge in green rocky riverbank with moss. (2) a traditional long covered red Chinese wooden bridge crossing above thin mist, bright mountain stream below. (3) a bamboo raft with a single little blue linen shelter beside cascades of white water on dark ledges. (4) a long rustic suspension bridge with two rope railings and vertical posts crossing a scenic blue mountain stream over stacked rocky ledges. Exactly 16 separate sprites. No letters or numbers or square bases.\\nAlpha edit of exec-231546d4-efb5-435e-b0bc-94679e1be5f7.png Use case: transparent-background edit on supplied original game asset. Remove the ENTIRE white and pale cloudy matte between and behind all sixteen items in the input. Fully isolate the 16 individual sprite cutouts, exactly in a four by four square grid with generous transparent gaps and clear padding. Each artwork should be fully opaque and the rest mathematically 100% transparent. Keep all colors, the shapes of all 16 natural landmark paintings, and positions and ordering intact. Tight alpha edges only on each single sprite, exactly zero opacity in the gutters, no square paper or colored halo, no shadows, no atmospheric haze around sprites. No text or labels. Return a true RGBA transparent PNG sprite sheet for compositing.",
+      "sha256": "763d239b25ccdc3980922da8b08bd441f9434f09f8a5e983f4a116093ba2ea2e",
+      "original": "exec-7510ae4c-0666-41de-ab32-46a5218f4b87.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "order": [
+        "red_blue",
+        "blue_river",
+        "red_yellow",
+        "red_river",
+        "c_outlet",
+        "e_tang",
+        "e_wall",
+        "s_bride",
+        "cedar_pool",
+        "east_cold_spring",
+        "moon_shadow_marsh",
+        "south_islet",
+        "upper_ford",
+        "cloud_bridge",
+        "white_stream",
+        "long_bridge"
+      ],
+      "frames": [
+        283,
+        298
+      ]
+    },
+    {
+      "file": "ranges.png",
+      "use": "蜈蚣峡谷、山龟谷、邪灵沙漠、归空天坑、琉璃风口、霞石滩、血泪山、北原雪脊及青茅山外八处山口。",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a little atmospheric fragment of a larger world at ground level.\nExactly four equal columns and four equal rows. Leave every sprite completely inside the inner 78 percent of its equal square cell. Center coordinates are 12.5%, 37.5%, 62.5%, 87.5% horizontally and vertically. Transparent gutters all around. Wide gaps between sprites.\nSIXTEEN individually isolated distinctive mountain silhouettes for transparent top-down RPG map asset sheet:\nROW ONE: (1) a winding dry ochre gorge flanked by many jagged claw-like stone spires resembling centipede legs. (2) a deep V-shaped green valley between two towering vertical green cliffs, turtle-shell strata on rocks. (3) desert badlands with a violet wind spiral lifting sand around black pinnacles, golden dust and ghostly indigo reflections among dunes; no beings or faces. (4) an enormous circular verdant karst sinkhole with inward collapse, concentric terraces around a dark, seemingly bottomless turquoise opening.\nROW TWO: (1) a narrow wind pass between shards of rainbow glassy mineral in white sand, glinting sky blue sunlight. (2) a shingle beach of pink banded cliffs in the desert at sunrise, orange boulders. (3) a dark red mountain with a single luminous red mineral trickle, like a teardrop winding down a cliff, a few crimson leaves. (4) long snow-covered ridge with a serrated line of exposed angular charcoal rock, ice blue.\nROW THREE: (1) pale white clouds sweeping over two thin grey peaks with a golden path over the saddle. (2) a rocky overhanging peak with a great brown eagle turning in the air. (3) a distinctive saddle shaped grey gneiss mountain with an ancient stone road zigzagging up. (4) three earthen roads meeting like a Y between two green southern mountain chains, decorated by a red tassel on a wooden post.\nROW FOUR: (1) wooden platform jutting above three ridges enclosing a lush valley. (2) curved black stone ridge, below it a muddy golden river bends along the edge. (3) a narrow mist-bound mountain hollow with old mossy crag, a few thin silver firs and a rising sun. (4) a windswept mountain pass with bent yellow grass, a single tall twisted oak leaning sideways. Exactly sixteen clean cutouts, non-overlapping, generous padding, fully transparent gutters and borders. No text, no paper, no sky or backgrounds.",
+      "sha256": "a40ad273d65101a666f277768c2d821349190f72ca4d90f481a87a3496cc81d9",
+      "original": "exec-f13c9e87-6dee-4c94-b7e0-ea8c8586fdfc.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "order": [
+        "c_wugong",
+        "c_shangui",
+        "w_evil",
+        "s_void",
+        "w_glass",
+        "w_dawn",
+        "s_tear",
+        "snow",
+        "cloud_pass",
+        "eagle_pass",
+        "stone_saddle",
+        "central_south_camp",
+        "southland_overlook",
+        "southern_border_camp",
+        "north_mist_camp",
+        "far_east_camp"
+      ],
+      "frames": [
+        299,
+        314
+      ]
+    },
+    {
+      "file": "forests.png",
+      "use": "竹坡、竹湾和竹门，山松、杉林与断木，柳林与胡杨、松涛隘、黄龙江心洲及两处眺望点。",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a tightly isolated cutout fragment of a larger world at ground level.\nExactly four equal columns and four equal rows. Leave every sprite completely inside the inner 78 percent of its equal square cell. Center coordinates are 12.5%, 37.5%, 62.5%, 87.5% horizontally and vertically. Transparent gutters all around. Wide gaps between sprites.\nNo colored background, no paper silhouette, no border haze nor terrain beyond the edges of each small sprite. Full clean transparent RGBA alpha clear to zero in the gutters.\nSIXTEEN completely different ALPHA SPRITES. Characterful trees, fallen timber stacks and small groves seen from slightly above like adventure game assets. Each isolated cutout on pure transparency, no background and no cast shadows. No picture frames of any shape.\nROW 1: (1) several green bamboo stalks beside bundle of cut bamboo lashed with rope on small grassy slope. (2) huge dense emerald bamboo grove with a sunlit path through a natural tall bamboo arch, cut stalks. (3) a small cobalt water inlet framed by pale green leaning bamboo canes with a tiny bamboo raft at the right edge. (4) primitive freestanding bamboo gate made of bound bamboo held up by golden bamboo poles and lush foliage.\nROW 2: (1) wind-bent golden bamboo trees and old broken bamboo trunks leaning low on a stony green slope. (2) an ancient windblown red-bark Chinese stone pine on a stone terrace with a pile of fresh-cut pine logs. (3) two crooked high-altitude pines with miniature white clouds clinging to a rocky cliff, snapped branch. (4) a striking dead bleached pine tree over white limestone boulders, with fallen branches and broken stump.\nROW 3: (1) one beautiful spreading emerald weeping willow tree with roots clutching driftwood in muddy yellow river water. (2) a grove of tall straight and dark coniferous firs, lying timber and wildflowers. (3) windblown yellow-green willow tree on a grassland riverbank with fluttering blue cloth tied to trunk. (4) a single golden yellow desert poplar with a contorted trunk, pale driftwood on bright white sand, a tiny turquoise puddle.\nROW 4: (1) a very tall narrow cleft towered over by two dark evergreen pines in mountain rocks, cut logs in foreground. (2) tiny golden sand river island with willow sapling, a few pale reeds and yellow ochre water. (3) a raised bamboo viewing platform with a small thatched sunshade and steps at the edge of a forest stream. (4) old mossy wooden waypost and a broken cart on low red brown boulders above a green wetland, no writing, no numerals. Perfectly separated 4 by 4 sprite atlas, all backgrounds cut out to transparency.",
+      "sha256": "88a17cb18a960a4d63adf98bf5d70f4968e4b58417a4876e20895eab23f72ae8",
+      "original": "exec-57540b50-9ecd-4395-8868-78d054030944.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "order": [
+        "south_bamboo",
+        "south_grove",
+        "lowland_bamboo",
+        "north_bamboo_gate",
+        "far_south_bamboo",
+        "far_pine",
+        "cloud_outside_pines",
+        "southland_drift",
+        "southland_willow",
+        "southland_fir",
+        "willow",
+        "w_oak",
+        "c_wood",
+        "southland_isle",
+        "south_watch",
+        "southwest_old_post"
+      ],
+      "frames": [
+        315,
+        330
+      ]
+    },
+    {
+      "file": "quarries.png",
+      "use": "十处采石山径、白骨山和南境三处山门、铜铃关、魂木山及赤扇峡。",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a tightly isolated cutout fragment of a larger world at ground level.\nExactly four equal columns and four equal rows. Leave every sprite completely inside the inner 78 percent of its equal square cell. Center coordinates are 12.5%, 37.5%, 62.5%, 87.5% horizontally and vertically. Transparent gutters all around. Wide gaps between sprites.\nNo colored background, no paper silhouette, no border haze nor terrain beyond the edges of each small sprite. Full clean transparent RGBA alpha clear to zero in the gutters.\nSIXTEEN SEPARATE SPRITE CUTOUTS. Environment landmarks of real rock, pebbles and stone gates. Emphasize defined HARD rocky shapes and plant and tool details, fully opaque materials. Absolutely no halos, no mist and no background. 3/4 view from elevated in front, not square patches. Keep all items small enough to be fully isolated with ample true transparent gutters.\nROW 1 left to right: (1) little winding trail of worn grey stepping-stones on mossy green bank leading up to a pile of broken rocks. (2) jagged dry yellow ochre scree slope with wild grass and a few tall upright rusty stones. (3) miniature stream bending through a valley full of smooth grey blue pebbles, two large slabs. (4) wide flat terraced black slate boulders with veins of quartz, chunks fallen in foreground, growing tiny bright orange daylily.\nROW 2: (1) low crescent shingle beach of small wet round black and white stones washed by muddy golden-yellow river eddies and driftwood. (2) the bleached bone-white limestone of a narrow rock gorge entry, many loose white stones on a pale dry slope. (3) three pointed dark basalt crags in a group with tumbled jagged stones at their foot and a flowering vine. (4) weathered broken sheer cliff with a single stubborn windblown Y-shaped pine and old timber supports.\nROW 3: (1) striking red earth bank with layers of red and cream soil, peridot rubble and bristling ochre grasses below. (2) cracked raised square grey natural rock table with broken flagstones collapsed over the stepped sides, a few orange leaves. (3) natural gate formed by TWO giant freestanding vertical white limestone spires, a small trail between, no lintel. (4) aged ancient Chinese trilithon stone doorway draped with green vines and roots.\nROW 4: (1) high narrow arch formed by bent grey peaks and a steep staircase, tiny evergreens. (2) roadside gateway with two crenellated stone towers and a prominent suspended golden bronze bell under a curved red eave, open stone gateway in front. (3) massive ancient twisted black soul tree with gnarled roots draped over dark green mountain rock, tiny eerie lilac lights among branches, log pile. (4) red desert gorge whose steep layered red sandstone cliffs splay out like two wide open scalloped folding fans, orange rubble. Distinct silhouettes. No people, absolutely NO text or marks, no connected background of any kind.",
+      "sha256": "6d32e6b6d66461545f21bcdc00f47d55bfee7c983d0e0dd68b26c231aeec590a",
+      "original": "exec-580f5a8d-48e3-45f1-badc-9a3af1f47e46.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "order": [
+        "south_pass",
+        "south_stone",
+        "gravel_valley",
+        "east_scree",
+        "southland_shoal",
+        "southland_scree",
+        "southland_talus",
+        "west_broken_cliff",
+        "red_earth_foothill",
+        "southeast_broken_stage",
+        "southland_gate",
+        "southern_stone_gate",
+        "southeast_sky_gate",
+        "c_bell",
+        "s_woods",
+        "w_fan"
+      ],
+      "frames": [
+        331,
+        346
+      ]
+    },
+    {
+      "file": "shelters.png",
+      "use": "沿山驿棚、南境行营、白翎滩、鹤汀驿、寒盐井、海棠渡、白鹭津、沈家西渡及两寨旗帜。",
+      "prompt": "Use case: stylized concept. An original production-quality strictly aligned 4 by 4 transparent orthographic sprite atlas for a classical Chinese fantasy adventure RPG. The artwork is ONE square transparent PNG with SIXTEEN entirely separate miniature environment landmarks. In an invisible FOUR COLUMNS BY FOUR ROWS grid of equal square cells, align one diorama centered inside each cell. Use generous separation, with at least 10% fully transparent margin on each side inside each cell. Do not join or overlap. NO visible grid, NO panel backgrounds, NO labels, no writing or numbers of any kind. No people. Elevated 33-degree view from the south, orthographic. High detail brushwork, delicate warm ink outlines, ancient Chinese mineral pigment gouache landscape painting, natural light from upper left, luminous accents and atmospheric depth. Earthy ochres, deep greens, jade blues. Diverse, clearly recognizable silhouettes when scaled down to 160 pixels. Irregular natural base, fully isolated and transparent background, no square or round pedestals, no tapering floating islands. Scenery is a tightly isolated cutout fragment of a larger world at ground level.\nExactly four equal columns and four equal rows. Leave every sprite completely inside the inner 78 percent of its equal square cell. Center coordinates are 12.5%, 37.5%, 62.5%, 87.5% horizontally and vertically. Transparent gutters all around. Wide gaps between sprites.\nNo colored background, no paper silhouette, no border haze nor terrain beyond the edges of each small sprite. Full clean transparent RGBA alpha clear to zero in the gutters.\nA set of roadside camps, supply depots, and two flags. SIXTEEN separate hand-painted RPG asset cutouts arranged as an invisible 4 by 4 grid with plenty of true transparent empty space between them. Small compact scale. No lettering of any kind. All roofs, props and poles must be completely in their own cell with fully transparent gutters around without touching neighbors.\nROW ONE: (1) tawny linen lean-to propped over a tall grey boulder on a mountain top, small bundle by campfire. (2) thatched open-sided wooden shelter with a winding stepway on a crag, visible cooking kettle. (3) pinewood log cabin with split log roof, bundled supplies and two thin firs. (4) woven reed shelter on a little platform of bamboo, pale reeds with a moored canoe.\nROW TWO: (1) small yellowish river ferry camp, ochre cloth canopy and workboat, amber lantern. (2) blue cloth campsite with a small fire tucked under a chalk white cliff. (3) two triangular olive canvas tents and three jagged ridges of a green valley behind. (4) red-cloth trading post shade canopy and loaded panniers with one pack mule, under a small gnarled tree.\nROW THREE: (1) white-feather banner and pale northern fur tent with a raft by light turquoise water. (2) Chinese red-lacquer and white plaster roofed post station among pale reeds with two little white cranes. (3) desert salt well framed by white salt crystals, stone basin, a beige desert tent, windlass with bucket. (4) East Asian covered ferry station on a stream with a brilliant pink blossoming tree and small skiff.\nROW FOUR: (1) a white egret perched at a timber jetty and teal tile roof shelter among water reeds. (2) wealthy blue-roofed Chinese merchant port with a large crimson sailed Chinese junk and an open timber stall. (3) ONE freestanding pale white and turquoise blue hanging military banner with embroidered flowing wave motif, carved wooden pole with white tassels and silver cap set upright in small stone plinth, no building. (4) ONE freestanding dark cinnabar red clan banner with a golden BEAR heraldic motif on a matching tall rugged timber pole with a pair of horns on top set upright in small stone plinth, no building. All items face the viewer. No people. No text or runes. Do not crop any poles or eaves.",
+      "sha256": "815717043f103215c2df416beaef05fbb5811149f4f065db59b69a4106202af7",
+      "original": "exec-94ff9fd1-13e7-4c2c-9d49-88048976105e.png",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "order": [
+        "far_camp",
+        "switchback_camp",
+        "cedar_station",
+        "reed_camp",
+        "southland_ferry",
+        "southland_ledge",
+        "southland_hollow",
+        "foothill_camp",
+        "n_wind",
+        "c_reed",
+        "w_salt",
+        "s_tide",
+        "c_anchor",
+        "e_shen",
+        "flag_bai",
+        "flag_xiong"
+      ],
+      "frames": [
+        347,
+        362
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "file": "aerial_beach_01.jpg",
+      "source": "https://polyhaven.com/a/aerial_beach_01",
+      "author": "Sergej Majboroda",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/aerial_beach_01/aerial_beach_01_diff_1k.jpg",
+      "use": "1K diffuse 原图。运行时缩放、叠色，用于沙地、海滩、盐滩、棉田等地表。",
+      "source_md5": "0ec8483b18d960f2152dae2a64806b3d",
+      "sha256": "5b849983d08fda1c6d28b95b55851c2227697598721b25ff2b85e57cf8b04fc4",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "sandy_gravel_02.jpg",
+      "source": "https://polyhaven.com/a/sandy_gravel_02",
+      "author": "Jarod Guest",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/sandy_gravel_02/sandy_gravel_02_diff_1k.jpg",
+      "use": "1K diffuse 原图。运行时缩放、叠色，用于戈壁、峡谷、砾地与崖壁。",
+      "source_md5": "e8f0496f1e0e923514470171de033bf9",
+      "sha256": "c9d143db07db9a6be2eba285fae961d868520422ee5fa4d38d55da24f9968d51",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB"
+    },
+    {
+      "file": "wood_planks.jpg",
+      "source": "https://polyhaven.com/a/wood_planks",
+      "author": "Rob Tuytel",
+      "license": "CC0 1.0",
+      "license_url": "https://polyhaven.com/license",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_planks/wood_planks_diff_1k.jpg",
+      "use": "1K diffuse 原图。运行时取木板、旋转，铺设横纵渡桥和沿岸栈道。",
+      "source_md5": "922505c35c2d0dc6a44da7ac77757134",
+      "sha256": "3b0669f683e4bf10f5a55a381cfa9669a7b8dfd921901829daa3b35acc2bbdec",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB"
+    }
+  ]
+}

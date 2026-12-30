@@ -32,7 +32,7 @@ func _walk(dest:Vector2i) -> bool:
 func _follow(path:Array,road_only:bool=false) -> bool:
 	var from:=TerrainLayers.cell_at(player.position)
 	for cell:Vector2i in path:
-		if road_only and (not world.road_tiles.has(cell.y*GameData.MAP_W+cell.x) or world.blocks.walk_height(cell)!=0):
+		if road_only and (not world.road_tiles.has(GameData.surface_index(cell.x,cell.y)) or world.blocks.walk_height(cell)!=0):
 			test.expect(false,"route left the level road at "+str(cell))
 			return false
 		var target:=TerrainLayers.center(cell)
@@ -60,6 +60,8 @@ func _compare_south() -> void:
 	old.tile_var.resize(old.map.size())
 	South._generate_mainland(old)
 	old._prepare_habitats()
+	old._complete_frontier()
+	old.south_terrain.generate(old)
 	old.blocks=TerrainLayers.new()
 	old.blocks.setup(old)
 	var lost_roads:=0
@@ -75,8 +77,9 @@ func _compare_south() -> void:
 	var old_roads:=0
 	var west_cells:=0
 	var west_damage:=0
-	for idx in range(South.START_Y*GameData.MAP_W,old.map.size()):
-		var cell:=Vector2i(idx%GameData.MAP_W,idx/GameData.MAP_W)
+	for idx in range(GameData.surface_index(0,South.START_Y),old.map.size()):
+		var cell:=GameData.surface_cell(idx)
+		if cell.y<South.START_Y or SouthTerrain.outside(cell.x,cell.y): continue
 		var tile:=world.map[idx]
 		var height:=world.blocks.heights[idx]
 		if world.bridge_tiles.has(idx)!=old.bridge_tiles.has(idx): changed_bridges+=1
@@ -102,12 +105,12 @@ func _compare_south() -> void:
 			if cell.x>=320 and tile==GameData.T_FLOWER and old.map[idx]==GameData.T_GRASS: flowers+=1
 			elif LOWER_BANK.has_point(cell) and tile==GameData.T_DIRT and old.map[idx] in [GameData.T_GRASS,GameData.T_FLOWER,GameData.T_WATER]: sand+=1
 			else: changed_elsewhere+=1
-	test.expect(World.EXPLORATION_SITES.size()==44 and South.MAIN_ROUTES.size()==21 and old_roads>0 and lost_roads==0,"all old south roads, approaches and 44 sites remain")
+	test.expect(World.EXPLORATION_SITES.filter(func(site): return GameData.SOUTH_RECT.has_point(site.pos) and not site.has("region")).size()==85 and South.MAIN_ROUTES.size()==21 and old_roads>0 and lost_roads==0,"all old south roads, approaches and 85 southern sites remain")
 	test.expect(new_obstacles==0 and changed_elsewhere==0,"no new solid tiles, raised ground or unrelated surface changes")
 	test.expect(stone>100 and forest>80 and flowers>10,"distinct paved pass and flower shoulders")
 	test.expect(west_cells>0 and west_damage==0,"west trail uses only existing clear ground without replacing trees, rock, water or hillside")
 	test.expect(new_road_cells.has(WOOD_EDGE) and world.tile_at(166,444)==GameData.T_TREE and world.tile_at(167,444)==GameData.T_TREE,"walkable west trail bend beside the original tree line")
-	test.expect(changed_bridges==0 and old.bridge_tiles.has(452*GameData.MAP_W+80),"original bridge surfaces including the lower western landing are unchanged")
+	test.expect(changed_bridges==0 and old.bridge_tiles.has(GameData.surface_index(80,452)),"original bridge surfaces including the lower western landing are unchanged")
 	test.expect(old.tile_at(OLD_BEACH.x,OLD_BEACH.y)==GameData.T_DIRT and new_road_cells.has(OLD_BEACH),"old save fixture stands on accessible bank sand before adding the route")
 	test.expect(sand>10 and reclaimed.has(BAR_BEND) and reclaimed.keys().all(func(c): return LOWER_BANK.has_point(c)),"new banks and sandbar only reclaim water at the downstream bend")
 	# 主河道从洲南到下游桥北仍连通，沙洲西侧也保留一湾水。
@@ -298,12 +301,12 @@ func _field_photo(label:String) -> void:
 func _near_bridge(y:int) -> bool:
 	var row:Array[int]=[]
 	for x in range(1,160):
-		if world.bridge_tiles.has(y*GameData.MAP_W+x): row.append(x)
+		if world.bridge_tiles.has(GameData.surface_index(x,y)): row.append(x)
 	test.expect(not row.is_empty(),"river crossing on row "+str(y))
 	if row.is_empty(): return false
 	var midpoint:=Vector2i(row[row.size()/2],y)
 	if not _walk(midpoint): return false
-	test.expect(not world.water_at(player.position) and world.road_tiles.has(y*GameData.MAP_W+midpoint.x),"river bridge remains dry "+str(y))
+	test.expect(not world.water_at(player.position) and world.road_tiles.has(GameData.surface_index(midpoint.x,y)),"river bridge remains dry "+str(y))
 	if y==417:
 		var water:=false
 		for offset in range(-6,7):
@@ -354,7 +357,12 @@ func _reload() -> void:
 	var persisted:Dictionary=game.character_saves.load_character(game.character_id)
 	test.expect(persisted.get("map_width")==GameData.MAP_W and persisted.get("map_height")==GameData.MAP_H and persisted.get("map_version")==GameData.MAP_VERSION,"saved map dimensions and version")
 	var cell:=TerrainLayers.cell_at(position)
-	test.expect(cell.y>=360 and persisted.get("explored",[]).has(float(cell.y*GameData.MAP_W+cell.x)),"saved fog includes southern rows beyond the previous map")
+	var key:=GameData.surface_index(cell.x,cell.y)
+	var stored:bool=persisted.get("explored",[]).has(float(key))
+	var runs:Array=persisted.get("explored_runs",[])
+	for i in range(0,runs.size()-1,2):
+		if key>=runs[i] and key<runs[i]+runs[i+1]: stored=true
+	test.expect(cell.y>=360 and stored and FogOfWar.valid_runs(runs),"saved fog includes southern rows beyond the previous map")
 	test.expect(game._load_save() and player.position.distance_to(position)<1 and world.on_surface(),"restore exact southern position on the surface")
 	test.expect(game.fog.explored.size()==known and player.rank==0 and player.vital_gu_id=="","restore fog without altering mortal status")
 	for id in amounts: test.expect(inv.get_item_count(id)==amounts[id],"restore inventory "+id)
@@ -423,14 +431,20 @@ func _live_walk() -> void:
 	test.expect(stopped.x>start.x and is_equal_approx(stopped.y,start.y),"D walks east on the real surface during gameplay")
 	test.expect(not Input.is_key_pressed(KEY_D) and stopped.is_equal_approx(player.position),"releasing D stops the player")
 	test.expect(game.play_time>play_time and game.timeline.clock>clock and game.day_time>day and is_equal_approx(game.day_time,game.timeline.dawn+game.timeline.clock),"live gameplay advances the mountain calendar and daylight together")
-	test.expect(game.camera.position==player.position.round() and game.camera.get_screen_center_position().x>start.x and world.player_pos.is_equal_approx(player.position),"main camera and terrain follow keyboard movement")
+	var screen_center:Vector2=game.camera.get_screen_center_position()
+	test.expect(game.camera.position==player.position,"camera keeps the player's subpixel position")
+	test.expect(screen_center.x>start.x and screen_center.x<=stopped.x+0.1,"smoothed view advances along the eastbound walk")
+	test.expect(world.player_pos==player.position,"terrain uses the live player position")
+	test.expect((world.camera_pos+world.view_size*0.5).distance_to(screen_center)<1.0,"terrain view follows the camera including smoothing")
 	test.expect(game.last_zone==South.RIVER and world.zone_at(player.position)==South.RIVER and world.on_surface() and not world.water_at(player.position) and not game.paused and player.rank==0,"normal gameplay remains on the western riverbank as a mortal")
-	print("SOUTHWILDSLIVE dx=%.2f clock=%.3f zone=%s"%[stopped.x-start.x,game.timeline.clock-clock,game.last_zone])
+	print("SOUTHWILDSLIVE dx=%.2f camera=%.2f view=%.2f clock=%.3f zone=%s"%[stopped.x-start.x,game.camera.position.x-start.x,screen_center.x-start.x,game.timeline.clock-clock,game.last_zone])
 
 func _journey() -> void:
+	game.fog.load_data([])
+	game.change_layer(0,TerrainLayers.center(Vector2i(16,32)),false)
 	var start:=TerrainLayers.cell_at(player.position)
 	_compare_south()
-	test.expect(GameData.MAP_W==480 and GameData.MAP_H==480 and South.SITES.size()==12,"480 by 480 surface includes twelve new sites")
+	test.expect(GameData.SOUTH_RECT.size==Vector2i(1152,960) and South.SITES.size()==12,"1152 by 960 southern surface includes twelve new sites")
 	test.expect(start.y<South.START_Y and player.rank==0 and game.running,"mortal starts north of the former edge")
 	var initial_clock:float=game.timeline.clock
 	for site in South.SITES:
@@ -458,6 +472,9 @@ func _journey() -> void:
 			var southern:=[South.SITES[6].pos]+South.MAIN_ROUTES[15]
 			if not await _backroad_trip(South.PASS_ROUTE,South.MAIN_ROUTES[14],"pass",southern): return
 		if i==7:
+			# 固定东石门南一格的出生视野，覆盖远坐标下的细骨片绘制。
+			if not _walk(South.SITES[i].pos+Vector2i.DOWN): return
+			await _field_photo("east_gate")
 			if not _walk(Vector2i(226,440)): return
 			await _field_photo("gorge_fork")
 	if not _walk(Vector2i(160,292)): return
@@ -489,15 +506,34 @@ func _journey() -> void:
 	print("SOUTHWILDSROUTE steps=%d entrances=%s returns=%d"%[steps,str(entrances.keys()),returns])
 	# 全图截图仅临时揭示视野，所有实地测试与读档均已在正常视野下完成。
 	var old_fog:Array=game.fog.explored.keys()
-	game.fog.reveal(TerrainLayers.extent(0)*0.5,20000.0)
+	game.fog.reveal(TerrainLayers.bounds(0).get_center(),TerrainLayers.extent(0).length())
 	await test.key(KEY_M)
 	game.minimap_ui.set_mode("local")
 	game.minimap_ui.atlas.fit_world()
-	test.expect(game.journal.visible and game.minimap_ui.atlas.extent()==Vector2(15360,15360),"full surface atlas fits the expanded world")
+	test.expect(game.journal.visible and game.minimap_ui.atlas.extent()==Vector2(GameData.MAP_RECT.size)*GameData.TILE,"full surface atlas fits the expanded world")
 	await _photo("map")
 	game.journal.close()
 	game.fog.load_data(old_fog)
-	test.expect(shots.size()==14,"three regional landscapes, three junctions, two mountain paths, three riverside views, west turn and forest edge, and the full atlas")
+	test.expect(shots.size()==15 and shots.has("east_gate"),"three regional landscapes, east gate, three junctions, two mountain paths, three riverside views, west turn and forest edge, and the full atlas")
+
+func _check_birth() -> void:
+	var birth:=player.position
+	var saved:Dictionary=game.character_saves.load_character(game.character_id)
+	var cell:=TerrainLayers.cell_at(birth)
+	test.expect(not saved.get("fresh",false) and Vector2(saved.position[0],saved.position[1])==birth,"initial save records the selected birthplace")
+	test.expect(player.rank==0 and not world.water_at(birth) and not world.exploration_at(birth).is_empty() and game.fog.discovered(birth),"new mortal stands beside an accessible surface site with local visibility")
+	test.expect(game._load_save() and player.position==birth,"the initial save never rerolls the birthplace")
+	print("BIRTH cell=",cell)
+
+func _walk_southern_ranges() -> void:
+	var start_steps:=steps
+	for id in ["feilai","red_river","huangjin","shangliang","blue_river","shihuang","red_yellow","yanshou","red_blue","dazhai","dapeng","guibei","xuanming","huangguo","wuyi"]:
+		var cell:=SouthTerrain.destination(id)
+		if not _walk(cell): return
+		test.expect(world.exploration_at(player.position).get("id")==id,"arrived on foot at "+id)
+		if id in ["red_blue","red_yellow","wuyi"]: await _field_photo(id)
+	test.expect(player.rank==0 and world.on_surface(),"mortal crossed Southern Border on foot")
+	print("SOUTHERN RANGES steps=",steps-start_steps)
 
 func run(main:Node) -> void:
 	game=main
@@ -507,7 +543,9 @@ func run(main:Node) -> void:
 	world=game.world
 	player=game.player
 	inv=game.get_node("/root/Inv")
+	_check_birth()
 	await _journey()
+	await _walk_southern_ranges()
 	_waypoint_retry()
 	print("SOUTHWILDSTEST checked=%d failures=%s"%[test.checked,str(test.failures)])
 	game.get_tree().quit(0 if test.failures.is_empty() else 1)

@@ -6,7 +6,7 @@ func _ready() -> void:
 		push_error("Run tests via tools/check_game.py in an isolated project")
 		get_tree().quit(1)
 		return
-	super._ready()
+	await super._ready()
 	var args:=OS.get_cmdline_user_args()
 	if args.size()!=1:
 		get_tree().quit(1)
@@ -15,8 +15,24 @@ func _ready() -> void:
 
 func _run(check:String) -> void:
 	match check:
+		"depthtest": await preload("res://tests/DepthTests.gd").new().run(self)
+		"fiveregionstest": await preload("res://tests/FiveRegionsTests.gd").new().run(self)
+		"centraltest": await preload("res://tests/CentralContinentTests.gd").new().run(self)
+		"consoletest": await preload("res://tests/DevConsoleTests.gd").new().run(self)
 		"journeytest": await preload("res://tests/JourneyTests.gd").new().run(self)
+		"weathertest": await preload("res://tests/WeatherTests.gd").new().run(self)
+		"eastseatest": await preload("res://tests/EasternSeaTests.gd").new().run(self)
+		"westdeserttest": await preload("res://tests/WesternDesertTests.gd").new().run(self)
+		"northplainstest": await preload("res://tests/NorthernPlainsTests.gd").new().run(self)
 		"pilgrimagetest": await preload("res://tests/PilgrimageTests.gd").new().run(self)
+		"southterraintest":
+			var suite:=CanonTests.new()
+			suite.game=self
+			set_process(false)
+			await suite.start_character(false)
+			await SouthernBorderTests.new().run(suite)
+			print("SOUTHTERRAINTEST checked=%d failures=%s"%[suite.checked,str(suite.failures)])
+			get_tree().quit(0 if suite.failures.is_empty() else 1)
 		"southwildstest": await preload("res://tests/SouthWildsTests.gd").new().run(self)
 		"uilayouttest": await preload("res://tests/UiLayoutTests.gd").new().run(self)
 		"multigutest": await preload("res://tests/MultiGuTests.gd").new().run(self)
@@ -36,6 +52,7 @@ func _run(check:String) -> void:
 		"controltest": await ControlsSettingsTests.new().run(self)
 		"charactertest": await CharacterSaveTests.new().run(self)
 		"librarytest": await LibraryTests.new().run(self)
+		"livingtest": await preload("res://tests/LivingTests.gd").new().run(self)
 		"statustest": await PlayerStatusTests.new().run(self)
 		"guvfxtest": await GuVfxTests.new().run(self)
 		"utilitygutest": await UtilityGuTests.new().run(self)
@@ -48,10 +65,12 @@ func _run(check:String) -> void:
 		"limbtest": await preload("res://tests/LimbTests.gd").new().run(self)
 		"canontest": await CanonTests.new().run(self)
 		"wildlifetest": await WildlifeTests.new().run(self)
+		"ecologytest": await preload("res://tests/EcologyTests.gd").new().run(self)
 		"wildlifeanimtest": await WildlifeAnimationTests.new().run(self)
 		"rendertest": await RenderTests.new().run(self)
 		"maptest","villagetest": await _run_routes(check)
-		"perftest","perfscenes": await PerformanceTests.new().run(self,check=="perfscenes")
+		"zoomtest": await preload("res://tests/SurfaceZoomTests.gd").new().run(self)
+		"perftest","perfscenes","weatherperf": await PerformanceTests.new().run(self,check=="perfscenes",check=="weatherperf")
 		_:
 			if check.begins_with("shot"):
 				await _capture(check.trim_prefix("shot"))
@@ -335,11 +354,11 @@ func _take_polish_shot(scenario: String) -> void:
 			body_ui.select_part("leg_l")
 		if scenario=="map": open_journal("map")
 		if scenario=="atlasfull":
-			fog.reveal(Vector2(GameData.MAP_W,GameData.MAP_H)*16,10000)
+			fog.reveal(TerrainLayers.bounds(0).get_center(),TerrainLayers.extent(0).length())
 			open_journal("map")
 			minimap_ui.atlas.fit_world()
 		if scenario=="mapzoom":
-			fog.reveal(Vector2(GameData.MAP_W,GameData.MAP_H)*16,20000)
+			fog.reveal(TerrainLayers.bounds(0).get_center(),TerrainLayers.extent(0).length())
 			set_waypoint(Vector2(274,104)*32+Vector2(16,16),"云溪长桥",false)
 			open_journal("map")
 			minimap_ui.atlas.focus_position(waypoint)

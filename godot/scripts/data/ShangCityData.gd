@@ -7,12 +7,22 @@ const SIZE := Vector2(2000,1400)
 const GATE := Vector2(1000,1210)
 const ARENA := Rect2(1080,530,740,460)
 const BUILDINGS := [
-	{"id":"stones","name":"赌石坊","pos":Vector2(430,560),"size":Vector2(290,240),"art":"shang_hall"},
-	{"id":"market","name":"百货商楼","pos":Vector2(800,480),"size":Vector2(290,260),"art":"shang_hall"},
-	{"id":"arena","name":"第五内城演武场","pos":Vector2(1440,420),"size":Vector2(340,260),"art":"ancestral"},
-	{"id":"inn","name":"行客栈","pos":Vector2(430,960),"size":Vector2(260,220),"art":"home"},
-	{"id":"guild","name":"商队货栈","pos":Vector2(800,900),"size":Vector2(270,230),"art":"archive"},
+	{"id":"stones","name":"赌石坊","pos":Vector2(430,560),"size":Vector2(290,240),"art":258},
+	{"id":"market","name":"百货商楼","pos":Vector2(800,480),"size":Vector2(290,260),"art":259},
+	{"id":"arena","name":"第五内城演武场","pos":Vector2(1440,420),"size":Vector2(340,260),"art":260},
+	{"id":"inn","name":"行客栈","pos":Vector2(430,960),"size":Vector2(260,220),"art":261},
+	{"id":"guild","name":"商队货栈","pos":Vector2(800,900),"size":Vector2(270,230),"art":262},
 ]
+const GATE_ART:=263
+const CART:=264
+const DRUMS:=265
+const LION:=266
+const DECORATIONS:=[
+	[CART,Vector2(660,1238),134],[CART,Vector2(185,955),114],
+	[DRUMS,Vector2(1156,485),100],[DRUMS,Vector2(1730,485),100],
+	[LION,Vector2(826,1240),69],[LION,Vector2(1174,1240),69],
+]
+const SERVICES:={"stones":"购石与解石","market":"行路补给","arena":"演武与对练","inn":"休息","guild":"交付订单","gate":"返回出发地"}
 const STONES := [
 	{"name":"粗石","price":12,"empty":75,"dead":18,"live":7},
 	{"name":"花斑石","price":35,"empty":60,"dead":25,"live":15},
@@ -39,6 +49,16 @@ static func building(id: String) -> Dictionary:
 static func body_rect(id: String) -> Rect2:
 	var b:=building(id)
 	return Rect2(ORIGIN+Vector2(b.pos)+Vector2(-90,-66),Vector2(180,66))
+
+static func destination(id:String) -> Vector2:
+	if id=="gate": return ORIGIN+GATE
+	return ORIGIN+Vector2(building(id).pos)+Vector2(0,60)
+
+static func place_name(id:String) -> String:
+	return "南门驿站" if id=="gate" else String(building(id).name)
+
+static func illustration(id:String) -> AtlasTexture:
+	return RegionArt.sprite(GATE_ART if id=="gate" else int(building(id).art))
 
 static func arena_rect() -> Rect2:
 	return Rect2(ORIGIN+ARENA.position,ARENA.size)

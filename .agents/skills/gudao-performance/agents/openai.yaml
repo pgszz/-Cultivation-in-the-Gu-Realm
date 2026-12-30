@@ -1,0 +1,3 @@
+interface:
+  display_name: "蛊道 · 性能优化"
+  short_description: "定位地表、人物、天气与渲染瓶颈，实测同场景帧耗时与画质"

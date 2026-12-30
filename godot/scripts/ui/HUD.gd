@@ -6,6 +6,13 @@ var quickbar: HBoxContainer
 var minimal := false
 var player_panel: PlayerHUD
 var map_hitbox: Control
+var _frame:=UIStyle.box(UIStyle.HUD_BG,UIStyle.HUD_EDGE,5)
+var _notice:=UIStyle.box(Color("081b1fdf"),Color("294341b5"),4)
+var _slot:=UIStyle.box(Color("183233"),Color("43615b"),4)
+var _vacant:=UIStyle.box(Color("071619"),Color("1a3134"),4)
+var _active:=UIStyle.box(Color.TRANSPARENT,UIStyle.JADE,4)
+var _ready_art:=UIStyle.box(Color.TRANSPARENT,UIStyle.GOLD,4)
+var _keycap:=UIStyle.box(Color("1b3536"),Color("526d65"),3)
 const SouthArt := preload("res://scripts/art/SouthWildsArt.gd")
 var _post_cursor:=Vector2.INF
 var post_rect:=Rect2()
@@ -25,6 +32,8 @@ func _notification(what:int) -> void:
 
 func _ready() -> void:
 	UIStyle.fill(self)
+	_active.set_border_width_all(2)
+	_ready_art.set_border_width_all(2)
 	mouse_filter=MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	player_panel=PlayerHUD.new()
@@ -56,20 +65,40 @@ func _show_world_ui() -> bool:
 
 func _process(_delta: float) -> void:
 	player_panel.visible=_show_world_ui()
-	map_hitbox.visible=player_panel.visible and not minimal and not game.shang_city.active
+	map_hitbox.visible=player_panel.visible and not minimal
+	map_hitbox.tooltip_text="点击查看商家城指南 · M" if game.shang_city.active else "点击查看所在位置 · M 山志"
 	queue_redraw()
 
 func _map_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game._can_act():
 		map_hitbox.accept_event()
 		game.open_journal("map")
-		game.minimap_ui.focus_player()
+		if not game.shang_city.active: game.minimap_ui.focus_player()
 
 func _text(pos: Vector2,text: String,font_size: int=13,color: Color=UIStyle.INK,width: float=-1,align: int=HORIZONTAL_ALIGNMENT_LEFT) -> void:
 	draw_string(ThemeDB.fallback_font,pos,text,align,int(width),font_size,color)
 
 func _panel(rect: Rect2) -> void:
-	draw_style_box(UIStyle.box(Color(0.035,0.095,0.09,0.82),Color("465b50"),5),rect)
+	draw_style_box(_frame,rect)
+
+func _prompt(rect: Rect2, message: String, tint: Color) -> void:
+	_panel(rect)
+	var key:=message.left(1)
+	var keyed:=key in ["E","F","G"] and message.substr(1,1)==" "
+	var caption:=message.substr(1).strip_edges() if keyed else message
+	var width:=rect.size.x-16
+	var text_size:=14 if ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x<=width-(30 if keyed else 0) else 13
+	var start:=rect.position+Vector2(8,rect.size.y*0.5+5)
+	if keyed:
+		var span:=ThemeDB.fallback_font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,text_size).x
+		var inset:=maxf(0,floorf((width-span-30)*0.5))
+		start.x+=inset
+		var cap:=Rect2(start-Vector2(0,15),Vector2(22,20))
+		draw_style_box(_keycap,cap)
+		_text(start,key,14,tint,22,HORIZONTAL_ALIGNMENT_CENTER)
+		start.x+=30
+		width-=inset+30
+	_text(start,caption,text_size,UIStyle.INK if keyed else tint,width,HORIZONTAL_ALIGNMENT_LEFT if keyed else HORIZONTAL_ALIGNMENT_CENTER)
 
 func _bar(pos: Vector2,width: float,ratio: float,color: Color) -> void:
 	draw_rect(Rect2(pos,Vector2(width,5)),Color("0b1c1a"))
@@ -91,7 +120,7 @@ func _draw() -> void:
 		_panel(Rect2(map_rect.position-Vector2(3,3),map_rect.size+Vector2(6,27)))
 		if game.shang_city.active:
 			game.shang_city.draw_map(self,map_rect)
-			_text(Vector2(vp.x-158,136),"M 商家城指南",11,UIStyle.DIM)
+			_text(map_rect.position+Vector2(0,125),"M 商家城指南",12,UIStyle.INK,map_rect.size.x,HORIZONTAL_ALIGNMENT_CENTER)
 		else:
 			_draw_nearby(map_rect)
 		if p.aperture.is_open(): _draw_gu_bar(p,vp)
@@ -122,8 +151,7 @@ func _draw() -> void:
 	if hint=="" and game.world.on_surface() and not game.npc.dead and not game.npc.hostile and p.position.distance_to(game.npc.position)<80: hint="E  与寨中蛊师交谈"
 	if hint!="":
 		var rect:=Rect2(vp.x*0.5-196,vp.y-103,392,30)
-		_panel(rect)
-		_text(rect.position+Vector2(8,20),hint,13,UIStyle.GOLD,376,HORIZONTAL_ALIGNMENT_CENTER)
+		_prompt(rect,hint,UIStyle.GOLD)
 	elif game.target_hint!=null and not game.world.in_interior and game.fog.can_see(game.target_hint.position):
 		var target:Enemy=game.target_hint
 		var rect:=Rect2(vp.x*0.5-180,vp.y-130,360,55)
@@ -148,13 +176,14 @@ func _draw() -> void:
 	if not pickup.is_empty():
 		var width:=clampf(ThemeDB.fallback_font.get_string_size(pickup,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+36,212,vp.x-28)
 		var rect:=Rect2((vp.x-width)*0.5,vp.y-166 if hint!="" or game.target_hint!=null else vp.y-104,width,32)
-		_panel(rect)
-		_text(rect.position+Vector2(8,21),pickup,14,UIStyle.JADE,width-16,HORIZONTAL_ALIGNMENT_CENTER)
+		_prompt(rect,pickup,UIStyle.JADE)
 	if minimal:
 		var info:="F1 显示界面"
 		if p.aperture.is_open() and p.gu_bar.page_count()>1:
 			info+="     催蛊 %d / %d     Z / X 翻页    0 常用"%[p.gu_bar.page+1,p.gu_bar.page_count()]
-		_text(Vector2(12,vp.y-16),info,11,UIStyle.DIM)
+		var span:=ThemeDB.fallback_font.get_string_size(info,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+20
+		draw_style_box(_notice,Rect2(12,vp.y-39,span,27))
+		_text(Vector2(22,vp.y-20),info,13,UIStyle.DIM)
 	if not game.reaction_events.is_empty():
 		var top:=maxf(164,game.npc_sight_ui.get_global_rect().end.y+6) if game.npc_sight_ui.visible else 164.0
 		_panel(Rect2(vp.x*0.5-150,top,300,10+game.reaction_events.size()*20))
@@ -171,45 +200,52 @@ func _draw_gu_bar(p: Player, vp: Vector2) -> void:
 	var bar:=p.gu_bar
 	var origin:=vp-Vector2(424,62)
 	var pages:=bar.page_count()
-	_panel(Rect2(origin-Vector2(0,29),Vector2(410,25)))
+	_panel(Rect2(origin-Vector2(5,29),Vector2(420,82)))
 	var title:="常用" if bar.page==0 else "备选"
 	_text(origin+Vector2(9,-12),"%s   %d / %d"%[title,bar.page+1,pages],13,UIStyle.GOLD)
 	var hint:="Z / X  翻页     0  常用     Q  选蛊" if pages>1 else "1 – 9  催动     Q  选蛊与改键"
+	if game.streams.hero!=null:
+		hint="水火对波中  ·  松键收势" if game.streams.hero.joined else game.streams.gu.name+"  ·  鼠标转向，松键停止"
+	elif game.streams.slot>=0:
+		hint="按住蓄势  ·  仅持续喷射" if ElementJet.only(game.streams.gu.template_id) else "松键点射  ·  继续按住喷射"
 	_text(origin+Vector2(106,-12),hint,13,UIStyle.DIM,295,HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in GuBar.WIDTH:
 		var rect:=Rect2(origin+Vector2(i*46,0),Vector2(42,48))
 		var gu:GuVirtual=game.equipped_gu(bar.page*GuBar.WIDTH+i)
-		_panel(rect)
+		draw_style_box(_slot if gu!=null else _vacant,rect)
 		var pos:=rect.position
 		if gu!=null:
 			var tid:=gu.template_id
 			draw_texture_rect(GuArt.texture(tid),GuArt.fitted_rect(tid,Rect2(pos+Vector2(4,9),Vector2(34,34))),false)
-			var active:=GuBar.active(p,gu)
+			var spraying:bool=game.streams.hero!=null and game.streams.gu==gu
+			var active:=spraying or GuBar.active(p,gu)
 			var delay:=maxf(gu.cast_left,maxf(p.utility_gu.cooldowns.get(tid,0.0),p.body_gu.cooldowns.get(tid,0.0)))
 			var locked:=gu.rank>p.rank
 			var sk:Dictionary=GameData.GU[tid].skill
 			if sk.kind=="cricket_leap": delay=maxf(delay,p.gu_effects.leap_cd)
 			var art:=p.utility_gu.ready_art(game,tid)
 			var consumed:bool=sk.kind=="relic" or sk.get("consumed",false)
-			if locked or delay>0:
+			if locked or (delay>0 and not spraying):
 				draw_rect(rect,Color("031318be"))
-				_text(pos+Vector2(0,30),"%d转"%gu.rank if locked else "%.1f"%delay,13,UIStyle.RED if locked else UIStyle.GOLD,42,HORIZONTAL_ALIGNMENT_CENTER)
+				_text(pos+Vector2(0,32),"%d转"%gu.rank if locked else "%.1f"%delay,15,UIStyle.RED if locked else UIStyle.GOLD,42,HORIZONTAL_ALIGNMENT_CENTER)
 			if active:
-				draw_style_box(UIStyle.box(Color.TRANSPARENT,UIStyle.JADE),rect)
+				draw_style_box(_active,rect)
 				draw_circle(pos+Vector2(34,8),3,UIStyle.JADE)
 			elif art!="" and not locked and delay<=0:
-				draw_rect(rect,UIStyle.GOLD,false,2)
+				draw_style_box(_ready_art,rect)
 				_text(pos+Vector2(25,13),"合",12,UIStyle.GOLD)
 			elif consumed:
 				_text(pos+Vector2(25,13),"耗",11,UIStyle.RED)
 			if rect.has_point(_post_cursor):
 				var note:="%s  ·  %s  ·  %d 转"%[gu.name,sk.name,gu.rank]
+				if sk.has("jet"): note+="  ·  仅长按" if ElementJet.only(tid) else "  ·  点按 / 长按"
+				elif tid=="red_lotus_moth": note+="  ·  仅扇射"
 				if active: note+="  ·  生效中"
 				if consumed: note+="  ·  用后消耗"
 				if art!="": note+="  ·  "+art
 				_panel(Rect2(origin-Vector2(0,62),Vector2(410,30)))
 				_text(origin+Vector2(8,-41),note,14,UIStyle.INK,394,HORIZONTAL_ALIGNMENT_CENTER)
-		_text(pos+Vector2(4,13),str(i+1),12,UIStyle.GOLD if gu!=null else UIStyle.DIM)
+		_text(pos+Vector2(4,14),str(i+1),13,UIStyle.GOLD if gu!=null else Color("829e9b"))
 
 # 跟随脚下位置，缩放镜头时文字大小保持不变。倒计时与出拳判定共用游戏时钟。
 func _draw_combo(p: Player) -> void:
@@ -299,22 +335,27 @@ func _draw_logs(vp: Vector2) -> void:
 		var entry:Dictionary=game.logs[game.logs.size()-1-i]
 		if Time.get_ticks_msec()-int(entry.get("time",0))>6500: continue
 		var font:=ThemeDB.fallback_font
-		var height:=font.get_multiline_string_size(entry.text,HORIZONTAL_ALIGNMENT_LEFT,width,13,2).y
+		var extent:=font.get_multiline_string_size(entry.text,HORIZONTAL_ALIGNMENT_LEFT,width,13,2)
+		var height:=extent.y
 		bottom-=height+10
-		_panel(Rect2(12,bottom,width+16,height+8))
-		draw_multiline_string(font,Vector2(20,bottom+4+font.get_ascent(13)),entry.text,HORIZONTAL_ALIGNMENT_LEFT,width,13,2,entry.get("color",UIStyle.INK))
+		var tint:Color=entry.get("color",UIStyle.INK)
+		draw_style_box(_notice,Rect2(12,bottom,minf(width,extent.x)+18,height+8))
+		draw_rect(Rect2(13,bottom+4,3,height),tint)
+		draw_multiline_string(font,Vector2(22,bottom+4+font.get_ascent(13)),entry.text,HORIZONTAL_ALIGNMENT_LEFT,width,13,2,tint if i==0 else UIStyle.DIM)
 
 func _draw_nearby(rect: Rect2) -> void:
 	var layer:int=game.world.layer
 	var pos:=MapPlaces.origin(game)/GameData.TILE
 	# 地图和迷雾纹理都是每格一像素，边界处移动取景框而不拉伸地图。
 	var span:=Vector2(48,36)
-	var start:=(pos-span*0.5).clamp(Vector2.ZERO,Vector2(TerrainLayers.size_for(layer))-span)
+	var cells:=Rect2(TerrainLayers.cells(layer))
+	var start:=(pos-span*0.5).clamp(cells.position,cells.end-span)
+	var pixels:=Rect2(start-cells.position,span)
 	var region:=Rect2(start,span)
 	var scale_factor:=rect.size/span
-	draw_texture_rect_region(game.world.map_texture(layer),rect,region)
+	draw_texture_rect_region(game.world.map_texture(layer),rect,pixels)
 	if layer==0: game.world.walls.draw_gate_marks(self,game.fog,rect,region)
-	draw_texture_rect_region(game.fog.overlay,rect,region)
+	draw_texture_rect_region(game.fog.overlay,rect,pixels)
 	var inner:=rect.grow(-4)
 	if layer==0:
 		for house in World.HOUSE_DATA:
@@ -331,7 +372,18 @@ func _draw_nearby(rect: Rect2) -> void:
 			draw_circle(point,3,Color("91d7f2"))
 	var player:=rect.position+(pos-start)*scale_factor
 	var target:=MapPlaces.next_target(game)
-	if target!=Vector2.ZERO:
+	var route:TravelGuide=game.world.travel_guide
+	if route.update(game):
+		var points:=PackedVector2Array([player])
+		for j in range(route.cursor,mini(route.path.size(),route.cursor+65)):
+			var at:=rect.position+(route.path[j]/GameData.TILE-start)*scale_factor
+			if not inner.has_point(at): break
+			points.append(at)
+		if points.size()>1:
+			draw_polyline(points,AtlasMap.DARK,3.8,true)
+			draw_polyline(points,AtlasMap.FLAG,1.8,true)
+			draw_circle(points[-1],2.7,AtlasMap.FLAG)
+	elif target!=Vector2.ZERO:
 		var delta:=(target/GameData.TILE-pos)*scale_factor
 		var point:=player+delta
 		var safe:=rect.grow(-6)
@@ -351,7 +403,19 @@ func _draw_nearby(rect: Rect2) -> void:
 		draw_line(player,point,Color(AtlasMap.FLAG,0.8),1.5,true)
 	draw_circle(player,5,AtlasMap.DARK)
 	draw_circle(player,3.5,Color.WHITE)
-	_text(rect.position+Vector2(0,125),"M 山志   ·   %s (%d, %d)"%["地表" if layer==0 else "地下%d层"%layer,int(pos.x),int(pos.y)],12,UIStyle.INK)
+	var caption:=nearby_caption(layer,Vector2i(pos.floor()),rect.size.x)
+	_text(rect.position+Vector2(0,125),caption,12,UIStyle.INK,rect.size.x,HORIZONTAL_ALIGNMENT_CENTER)
+
+# 西北角两轴都可带负号和四位数。按当前字体保留完整坐标，短坐标仍显示山志入口。
+static func nearby_caption(layer:int,cell:Vector2i,width:float) -> String:
+	var level:="地表" if layer==0 else "地下%d层"%layer
+	var coords:="(%d,%d)"%[cell.x,cell.y]
+	var font:=ThemeDB.fallback_font
+	var full:="M 山志 · %s %s"%[level,coords]
+	if font.get_string_size(full,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=width: return full
+	var compact:="M %s %s"%[level,coords]
+	if font.get_string_size(compact,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=width: return compact
+	return "M "+coords
 
 func wolf_alert() -> bool:
 	var w:WolfTide=game.timeline.tide
@@ -385,6 +449,27 @@ func _covers_readable_post(point:Vector2) -> bool:
 	var label:=Vector2(point.x-62,point.y+34).clamp(Vector2(8,160),get_viewport_rect().size-Vector2(132,106))
 	return sign.intersects(Rect2(point-Vector2(20,20),Vector2(40,40))) or sign.intersects(Rect2(label-Vector2(0,14),Vector2(124,18)))
 
+func _draw_trail() -> void:
+	var route:TravelGuide=game.world.travel_guide
+	var transform:=get_viewport().get_canvas_transform()
+	var safe:=Rect2(Vector2(16,158),get_viewport_rect().size-Vector2(32,246))
+	var start:Vector2=transform*game.player.position
+	for j in range(route.cursor+1,mini(route.path.size(),route.cursor+25)):
+		var at:Vector2=transform*route.path[j]
+		if not safe.has_point(at): break
+		if at.distance_squared_to(start)<25*25: continue
+		if _covers_readable_post(at): continue
+		var next:=mini(j+1,route.path.size()-1)
+		var u:Vector2=(transform*route.path[next]-at).normalized()
+		if j%4==0 and j<route.path.size()-1:
+			var side:=u.orthogonal()
+			var chevron:=PackedVector2Array([at-u*3-side*4,at+u*3,at-u*3+side*4])
+			draw_polyline(chevron,AtlasMap.DARK,4.4,true)
+			draw_polyline(chevron,AtlasMap.FLAG,2.0,true)
+		else:
+			draw_circle(at,3.3,AtlasMap.DARK)
+			draw_circle(at,2,AtlasMap.FLAG)
+
 func _draw_waypoint() -> void:
 	var guide:=waypoint_indicator()
 	if guide.is_empty(): return
@@ -396,10 +481,19 @@ func _draw_waypoint() -> void:
 	if guide.indoor_label!="": detail=guide.indoor_label+(" · E 交互" if guide.arrived else " · %s · %.0f 步"%[guide.direction,guide.steps])
 	elif guide.indoors: detail="先到出口 · %s · %.0f 步 · E 离开"%[guide.direction,guide.steps]
 	elif guide.transition!="": detail="先到%s · %.0f 步 · E"%[guide.transition,guide.steps]
-	elif not guide.arrived: detail="%s · %.0f 步 · 沿道路前往 · M 取消"%[guide.direction,guide.steps]
+	elif not guide.route.is_empty():
+		var way:Dictionary=guide.route
+		var via:String=" · 途经 "+way.via if way.via!="" and way.via!=game.waypoint_name else ""
+		detail="%s · 沿路 %.0f 步%s · M 切换"%[way.direction,way.steps,via]
+	elif not guide.arrived: detail="%s · 直线 %.0f 步 · M 查看 / 取消"%[guide.direction,guide.steps]
 	_text(banner.position+Vector2(12,43),detail,12,UIStyle.INK,386,HORIZONTAL_ALIGNMENT_CENTER)
 	# 案桌和洞窟的交互点就在角色脸旁，到达后只保留上方按键提示。
 	if guide.arrived and guide.indoor_label!="": return
+	# 屋内已能看到出口时，让开地板上的「出口 · E」。
+	if guide.indoors and guide.indoor_label=="" and not guide.offscreen: return
+	if not guide.route.is_empty():
+		_draw_trail()
+		if guide.offscreen: return
 	var point:Vector2=guide.screen
 	# 读牌时优先露出木牌箭头，方向仍在顶部和随行图上。保留画面内的实际目标。
 	if guide.offscreen and _covers_readable_post(point): return

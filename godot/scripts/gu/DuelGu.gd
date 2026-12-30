@@ -23,7 +23,7 @@ const SHOTS:={
 	"ice_lance":[14,18,26],"thunder_pupa":[12,15,23],"thorn_seed":[3,16,25],
 	"iron_drill":[13,16,25],"rime_wing":[5,17,25],"burrow_grub":[7,10,18],
 	"copper_fletch":[8,15,21],"sand_fang":[15,17,29],"rain_needle":[5,14,23],
-	"obsidian_mantis":[16,20,28],"storm_hornet":[4,18,25],"sun_ember_scarab":[15,21,32],
+	"obsidian_mantis":[16,20,28],"storm_hornet":[4,18,25],"sun_ember_scarab":[4,4,32],
 	"glacier_centipede":[4,20,28],"mountain_borer":[10,13,21]
 }
 const DRILLS:=["iron_drill","obsidian_mantis","burrow_grub","mountain_borer"]
@@ -72,6 +72,9 @@ static func _build() -> Dictionary:
 			elif sk.get("poison",0)>0: detail+=" · 中毒"
 			elif sk.get("slow",0)>0: detail+=" · 迟缓"
 			elif id=="wind_shear": detail+=" · 可引风合催"
+			if ElementJet.only(id): detail="仅长按 · 每段 %d 伤，耗元 %d"%[sk.jet.duel_damage,sk.jet.duel_cost]
+			elif ElementJet.supports(id): detail+=" · 可长按"
+			elif id=="red_lotus_moth": detail+=" · 仅点喷"
 		elif id in SKINS:
 			item.group=1
 			item.duration=240

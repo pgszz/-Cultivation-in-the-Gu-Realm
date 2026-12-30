@@ -20,6 +20,7 @@ func _run() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	test.game=game
 	await test.start_character(false)
@@ -57,12 +58,12 @@ func _discovery() -> void:
 	var routes:={}
 	for mark in MapPlaces.SOUTH_LANDMARKS:
 		var pos:=TerrainLayers.center(mark.pos)
-		var index:int=mark.pos.y*GameData.MAP_W+mark.pos.x
+		var index:int=GameData.surface_index(mark.pos.x,mark.pos.y)
 		if mark.symbol=="bridge":
 			bridges+=1
 			test.expect(game.world.bridge_tiles.has(index),"real bridge at "+mark.name)
-			var deck:Color=game.world.minimap_image.get_pixel(mark.pos.x,mark.pos.y)
-			var approach:Color=game.world.minimap_image.get_pixel(40,mark.pos.y)
+			var deck:Color=game.world.minimap_image.get_pixel(mark.pos.x-GameData.MAP_MIN.x,mark.pos.y-GameData.MAP_MIN.y)
+			var approach:Color=game.world.minimap_image.get_pixel(40-GameData.MAP_MIN.x,mark.pos.y-GameData.MAP_MIN.y)
 			test.expect(deck!=approach,"bridge deck contrasts with river road "+mark.name)
 		else: routes[mark.symbol]=mark.pos
 		test.expect(game.world.road_tiles.has(index) and not game.world.water_at(pos) and not game.world.collides(pos.x,pos.y,game.player.radius),"walkable road at "+mark.name)

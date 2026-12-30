@@ -27,7 +27,7 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.04, 0.05, 0.72)
+	bg.color = UIStyle.SHADE
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
@@ -54,21 +54,13 @@ func _build_ui() -> void:
 	vb.add_theme_constant_override("separation", 10)
 	panel.add_child(vb)
 
-	var header := HBoxContainer.new()
-	vb.add_child(header)
-	var title := Label.new()
-	title.text = "蛊 虫 图 鉴"
-	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color("#d9c46a"))
-	header.add_child(title)
-	count_label = Label.new()
-	count_label.add_theme_font_size_override("font_size", 13)
-	count_label.add_theme_color_override("font_color", Color("#8fa38a"))
+	var header:=UIStyle.header_band(vb)
+	header.add_child(UIStyle.title("蛊 虫 图 鉴"))
+	count_label=UIStyle.label("",14,UIStyle.DIM)
+	count_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	count_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	header.add_child(count_label)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(spacer)
-	close_button=UIStyle.button("关闭  K / Esc",close_requested.emit)
+	close_button=UIStyle.quiet_button("关闭  K / Esc",close_requested.emit)
 	header.add_child(close_button)
 
 	var filters:=HBoxContainer.new()
@@ -111,14 +103,8 @@ func _build_ui() -> void:
 	var right:=UIStyle.card(body)
 	portrait=GuArt.portrait(140)
 	right.add_child(portrait)
-	detail = RichTextLabel.new()
-	detail.bbcode_enabled = true
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.fit_content = false
-	detail.scroll_active = true
-	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	detail = UIStyle.rich(16)
 	detail.custom_minimum_size = Vector2(300, 0)
-	detail.add_theme_font_size_override("normal_font_size", 15)
 	right.add_child(detail)
 
 	for id in GameData.GU_ORDER:
@@ -141,7 +127,7 @@ func _build_ui() -> void:
 	grid.add_child(hope)
 	grid.move_child(hope,0)
 	_buttons["hope_gu"]=hope
-	vb.add_child(UIStyle.label("原创生成插画 · 原著外形参考与美术推导详见素材说明",11,UIStyle.DIM))
+	vb.add_child(UIStyle.label("原创生成插画 · 原著外形参考与美术推导详见素材说明",13,UIStyle.DIM))
 
 func refresh() -> void:
 	var discovered: Array = player.discovered if player != null else []

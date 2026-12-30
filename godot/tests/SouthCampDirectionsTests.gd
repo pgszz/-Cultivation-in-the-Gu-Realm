@@ -36,6 +36,7 @@ func _run() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	test.game=game
 	await test.start_character(false)
@@ -43,14 +44,25 @@ func _run() -> void:
 	test.expect(game.running and game.player.rank==0,"independent mortal can ask for directions")
 	game.set_waypoint(game.player.position,"返寨",false)
 	var old_camps:=0
+	var travel_camps:=0
 	for place in World.EXPLORATION_SITES:
 		places[place.id]=place
 		if place.kind!="camp" or place in South.SITES: continue
 		ui.show_camp(place)
+		if place.has("region") or FiveRegions.TOWNS.has(place.id):
+			var junction:bool=FiveRegions.TOWNS.has(place.id)
+			var expected:=7 if junction else 7+TravelSettlements.connections(place.id).size()
+			test.expect(ui.actions.get_child_count()==expected and ui.actions.find_child("CampRoads",true,false)==null and ui.camp_claim!=null and ui.camp_treat!=null,"street directions or real connections along with supplies "+place.id)
+			if not junction:
+				test.expect(not ui.direction_buttons.is_empty(),"the roadside camp links to a neighboring stop "+place.id)
+			travel_camps+=1
+			ui.close()
+			continue
 		test.expect(ui.actions.get_child_count()==6 and ui.actions.find_child("CampRoads",true,false)==null and ui.camp_claim!=null and ui.camp_treat!=null,"unchanged camp "+place.id)
 		old_camps+=1
 		ui.close()
 	test.expect(old_camps==9,"all nine original camps checked")
+	test.expect(travel_camps==16,"all additional camp menus checked separately")
 	for site in South.SITES:
 		if site.kind=="camp": await _visit(site)
 	test.expect(game.claimed_camps.size()==3 and game.visited_sites.size()==3 and game.player.rank==0,"only three explicitly visited and claimed camps")
@@ -96,7 +108,7 @@ func _road_length(route:Array) -> float:
 		distance+=a.distance_to(b)
 		for j in range(steps+1):
 			var cell:=Vector2i(a.lerp(b,float(j)/steps).round())
-			if not game.world.road_tiles.has(cell.y*GameData.MAP_W+cell.x): return INF
+			if not game.world.road_tiles.has(GameData.surface_index(cell.x,cell.y)): return INF
 			if game.world.blocks.height_at(cell)!=0 or game.world.is_solid_tile(game.world.tile_at(cell.x,cell.y)): return INF
 	return distance
 
@@ -137,7 +149,7 @@ func _check_fork(site:Dictionary) -> void:
 			var bend:Vector2i=bank.back()
 			var bridge:=false
 			for x in range(landing.x+1,shoal.x):
-				if game.world.bridge_tiles.has(landing.y*GameData.MAP_W+x): bridge=true
+				if game.world.bridge_tiles.has(GameData.surface_index(x,landing.y)): bridge=true
 			test.expect(landing.y==shoal.y and bridge and bank[1].y<landing.y and bend.x<landing.x and is_finite(_road_length([shoal]+bank)),"cross west from shoal before turning north onto the sandbar")
 			var corner:=Vector2i(36,452)
 			test.expect(_connected(shoal,corner) and _connected(corner,bend) and _connected(bend,Vector2i(40,417)) and is_finite(_road_length([shoal,corner,bend])),"old west bank road still meets the sandbar at the bend")

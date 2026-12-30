@@ -10,6 +10,12 @@ var met := false
 var history: Array[Dictionary] = []
 var rewards: Dictionary = {}
 var grudges: Dictionary = {}
+## 只记自己那一位亲友的身故。日常来往会挤出旧记录，不能让人因此反复发现遗体。
+var loss_memory:=""
+## 当面受过玩家照料的街坊，可以用自己的一条绷带回报。反复包扎不会积攒次数。
+var bandage_due:=false
+# 每位掌茶人只记自己给这位客人沏过的最后一碗茶。
+var tea_style:=""
 var theft_retaliation := false
 
 static func now(person: Npc) -> float:
@@ -41,16 +47,20 @@ func tint(person: Npc) -> Color:
 
 func record(person: Npc, kind: String, message: String, actor: String = "", change: int = 0) -> void:
 	ensure(person)
+	if kind in ["found","loss"] and person is WorldPerson and person.neighbor.get("friend",null)==actor:
+		loss_memory=kind
 	var time:=now(person)
+	var served_day:=floori(person.game.day_time/MountainJourney.DAY) if kind=="served" and person.game!=null else -1
 	# Consecutive repeated actions form one entry, preserving the real total change.
 	if not history.is_empty():
 		var last:Dictionary=history.back()
-		if last.kind==kind and last.actor==actor and last.text==message and time-float(last.time)<=60:
+		if last.kind==kind and last.actor==actor and last.text==message and time-float(last.time)<=60 and last.get("served_day",-1)==served_day:
 			last.time=time
 			last.count=int(last.count)+1
 			last.change=int(last.change)+change
 			return
 	history.append({"time":time,"kind":kind,"text":message,"actor":actor,"change":change,"count":1})
+	if served_day>=0: history.back()["served_day"]=served_day
 	while history.size()>HISTORY_LIMIT: history.pop_front()
 
 func reward(person: Npc, key: String, amount: int, once: bool = false) -> int:
@@ -71,6 +81,7 @@ func meet(person: Npc) -> bool:
 
 func conversation_event(person: Npc, topic: String) -> void:
 	meet(person)
+	if topic=="care" and person is WorldPerson and not person.neighbor.is_empty(): bandage_due=true
 	var change:=reward(person,"care" if topic=="care" else "talk:"+topic,8 if topic=="care" else 2,topic!="care")
 	var message:="接受你的绷带包扎，伤势得到缓解。" if topic=="care" else "与你谈起「%s」。" % NpcConversation.TOPICS[topic]
 	record(person,"care" if topic=="care" else "talk",message,"player",change)
@@ -92,6 +103,7 @@ func gift_event(person: Npc, item_name: String, amount: int, gain: int) -> int:
 
 func theft_event(person: Npc, item_name: String, amount: int, loss: int) -> int:
 	ensure(person)
+	bandage_due=false
 	met=true
 	rewards.theft=now(person)
 	var before:=affinity
@@ -112,6 +124,7 @@ func retaliate(person: Npc) -> void:
 
 func player_assault(person: Npc, reason: String = "遭到你的攻击，与你结怨。") -> void:
 	ensure(person)
+	bandage_due=false
 	if grudges.has("player"): return
 	grudges.player=true
 	met=true
@@ -132,6 +145,8 @@ static func clan(person: Npc) -> String:
 
 static func bond(person: Npc, other: Npc) -> String:
 	if person==other: return ""
+	var info:=StreetFolk.profile(person.resident_id)
+	if not info.is_empty() and info.friend==other.resident_id: return info.bond
 	var canon_bond:=CanonPeople.bond(person.resident_id,other.resident_id)
 	if canon_bond!="": return canon_bond
 	if person is WorldPerson and other is WorldPerson:
@@ -142,7 +157,7 @@ static func bond(person: Npc, other: Npc) -> String:
 		if person.role=="bandit" and other.role=="bandit" and person.resident_id.get_slice("_",0)==other.resident_id.get_slice("_",0): return "同伙"
 	if clan(person)!="" and clan(person)==clan(other):
 		if person is WorldPerson and other is WorldPerson and person.role=="guard" and other.role=="guard": return "巡逻搭档"
-		return "同寨"
+		return "街坊" if FiveRegions.TOWNS.has(clan(person)) else "同寨"
 	return ""
 
 func relations(person: Npc) -> Array[Dictionary]:
@@ -159,6 +174,7 @@ func relations(person: Npc) -> Array[Dictionary]:
 static func hit(person: Npc, source: Node2D) -> void:
 	if source==person.game.player:
 		person.social.player_assault(person)
+		person.game.population.streets.witness(person,"hit")
 	elif source is Npc:
 		for pair in [[person,source],[source,person]]:
 			var owner: Npc=pair[0]
@@ -177,9 +193,11 @@ static func died(person: Npc, source: Node2D) -> void:
 		var kind:=bond(other,person)
 		# Only nearby witnesses learn about the death; do not give remote NPCs omniscience.
 		if kind=="" or not person.game.active_npcs().has(other) or other.position.distance_to(person.position)>300: continue
+		if person.outdoors and not person.game.population.clear_line(person.position,other.position): continue
 		other.social.ensure(other)
 		var change:=0
 		if source==person.game.player:
+			if other is WorldPerson and other.neighbor.get("friend","")==person.resident_id: other.social.bandage_due=false
 			var before:=other.social.affinity
 			other.social.affinity=maxi(-100,before-15)
 			change=other.social.affinity-before
@@ -191,22 +209,31 @@ static func stamp(time: float) -> String:
 
 func save_data(person: Npc) -> Dictionary:
 	ensure(person)
-	return {"affinity":affinity,"met":met,"history":history.duplicate(true),"rewards":rewards.duplicate(),"grudges":grudges.duplicate(),"theft_retaliation":theft_retaliation}
+	var saved:={"affinity":affinity,"met":met,"history":history.duplicate(true),"rewards":rewards.duplicate(),"grudges":grudges.duplicate(),"theft_retaliation":theft_retaliation}
+	if loss_memory!="": saved.loss_memory=loss_memory
+	if bandage_due: saved.bandage_due=true
+	if not tea_style.is_empty(): saved.tea_style=tea_style
+	return saved
 
 func load_data(person: Npc, raw: Variant) -> void:
 	initialized=false
 	history.clear()
+	loss_memory=""
+	bandage_due=false
 	rewards.clear()
+	tea_style=""
 	grudges.clear()
 	theft_retaliation=false
 	ensure(person)
 	if not raw is Dictionary: return
 	affinity=clampi(int(raw.get("affinity",affinity)),-100,100)
 	met=bool(raw.get("met",met))
+	if StreetFolk.profile(person.resident_id).get("slot",-1)==4 and raw.get("tea_style") in ["house","light","strong"]:
+		tea_style=raw.tea_style
 	theft_retaliation=bool(raw.get("theft_retaliation",false))
 	if raw.get("rewards") is Dictionary:
 		for key in raw.rewards:
-			if key in ["trade","care","gift","theft"] or (str(key).begins_with("talk:") and NpcConversation.TOPICS.has(str(key).trim_prefix("talk:"))): rewards[str(key)]=clampf(float(raw.rewards[key]),0,now(person))
+			if key in ["trade","care","gift","theft","witness","post","lesson","basket_order"] or (str(key).begins_with("talk:") and NpcConversation.TOPICS.has(str(key).trim_prefix("talk:"))): rewards[str(key)]=clampf(float(raw.rewards[key]),0,now(person))
 	if raw.get("grudges") is Dictionary:
 		for key in raw.grudges:
 			if str(key).length()<=80: grudges[str(key)]=true
@@ -214,3 +241,11 @@ func load_data(person: Npc, raw: Variant) -> void:
 		for entry in raw.history.slice(-HISTORY_LIMIT):
 			if not entry is Dictionary or not entry.get("text") is String: continue
 			history.append({"time":clampf(float(entry.get("time",0)),0,now(person)),"kind":str(entry.get("kind","")).left(32),"text":entry.text.left(240),"actor":str(entry.get("actor","")).left(80),"change":clampi(int(entry.get("change",0)),-200,200),"count":clampi(int(entry.get("count",1)),1,99999)})
+			if history.back().kind=="served" and typeof(entry.get("served_day")) in [TYPE_INT,TYPE_FLOAT]:
+				var day:=float(entry.served_day)
+				if is_finite(day) and day>=0 and day==floor(day) and day<2147483647:
+					history.back()["served_day"]=int(day)
+	if person is WorldPerson and not person.neighbor.is_empty():
+		bandage_due=raw.get("bandage_due") is bool and raw.bandage_due
+		if raw.get("loss_memory") in ["loss","found"]: loss_memory=raw.loss_memory
+		else: loss_memory=StreetLife.last_memory(person,["loss","found"],person.neighbor.friend).get("kind","")

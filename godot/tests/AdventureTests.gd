@@ -365,9 +365,15 @@ func swimming() -> void:
 		game.update_water_state(false)
 		test.expect(not game.player.swimming and game.player.position.distance_to(pair.land)<1,"player can return to shore on layer %d" % layer)
 	# Environment fields are optional in old characters and reject malformed input.
-	var invalid:Dictionary={"9:1:1":{"layer":9,"x":1,"y":1},"0:-1:2":{"layer":0,"x":-1,"y":2}}
-	game.world.environment.load_data(invalid)
-	test.expect(game.world.environment.cells.is_empty(),"invalid reaction layer and coordinates rejected")
+	var env:EnvironmentInteractions=game.world.environment
+	var outside:=TerrainLayers.cells(0).position-Vector2i.RIGHT
+	var invalid:Dictionary={"9:1:1":{"layer":9,"x":1,"y":1},"0:-1:2":{"layer":0,"y":2}}
+	invalid[env.key(outside,0)]={"layer":0,"x":outside.x,"y":outside.y}
+	env.load_data(invalid)
+	test.expect(env.cells.is_empty(),"invalid reaction layer, missing and out-of-bounds coordinates rejected")
+	env.load_data({"0:-1:2":{"layer":0,"x":-1,"y":2,"wet":3}})
+	test.expect(env.state(Vector2i(-1,2),0).get("wet",0)==3,"real negative surface coordinates keep their reaction on load")
+	env.load_data({})
 
 func conversation() -> void:
 	game.change_layer(0,Vector2(512,1040),false)

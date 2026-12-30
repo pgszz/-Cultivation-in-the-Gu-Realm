@@ -44,7 +44,7 @@ func _ready() -> void:
 	var header:=HBoxContainer.new()
 	header.add_theme_constant_override("separation",8)
 	left.add_child(header)
-	title_label=UIStyle.label("",18,UIStyle.GOLD)
+	title_label=UIStyle.section("")
 	header.add_child(title_label)
 	search=LineEdit.new()
 	search.placeholder_text="搜索物品或蛊虫名称"
@@ -91,7 +91,7 @@ func _ready() -> void:
 	right.add_child(heading)
 	portrait=GuArt.portrait(88)
 	heading.add_child(portrait)
-	detail_name=UIStyle.label("物品详情",23,UIStyle.GOLD)
+	detail_name=UIStyle.detail_title("物品详情")
 	detail_name.size_flags_horizontal=SIZE_EXPAND_FILL
 	detail_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	heading.add_child(detail_name)
@@ -123,7 +123,7 @@ func _ready() -> void:
 		refresh_inventory()
 	)
 	right.add_child(detail_sell)
-	right.add_child(UIStyle.button("查看治疗目标与伤势 →",func(): game.open_journal("body")))
+	right.add_child(UIStyle.quiet_button("查看治疗目标与伤势 →",func(): game.open_journal("body")))
 	if inventory:
 		inventory.item_added.connect(func(_id,_amount): refresh_inventory())
 		inventory.item_removed.connect(func(_id,_amount): refresh_inventory())
@@ -133,7 +133,7 @@ func _ready() -> void:
 func _ensure_slots(count_needed: int) -> void:
 	for i in range(slots.size(),count_needed):
 		var slot := UIStyle.button("",_select_index.bind(i))
-		slot.custom_minimum_size=Vector2(58,76)
+		slot.custom_minimum_size=Vector2(58,74)
 		slot.add_theme_font_size_override("font_size",12)
 		slot.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		grid.add_child(slot)
@@ -150,12 +150,12 @@ func _ensure_slots(count_needed: int) -> void:
 		caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 		slot.add_child(caption)
 		slot_names.append(caption)
-		var count:=UIStyle.label("",11,UIStyle.GOLD)
+		var count:=UIStyle.label("",12,UIStyle.GOLD)
 		count.position=Vector2(2,30)
 		count.size=Vector2(52,18)
 		count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		count.add_theme_color_override("font_shadow_color",Color("07100f"))
-		count.add_theme_constant_override("shadow_outline_size",3)
+		count.add_theme_color_override("font_outline_color",Color("07100f"))
+		count.add_theme_constant_override("outline_size",4)
 		slot.add_child(count)
 		slot_counts.append(count)
 
@@ -232,8 +232,8 @@ func refresh_inventory() -> void:
 	empty_label.visible=_entries.is_empty()
 	scroll.visible=not empty_label.visible
 	empty_label.text="本分类暂无物品" if query.is_empty() else "没有匹配的物品\n请清除搜索或切换分类"
-	# 空格仅用于补齐七行展示，不限制背包容量。
-	var visible_slots:=maxi(grid.columns*7,total) if query.is_empty() else _entries.size()
+	# 默认五行都能放进可视区。超过五行时，只为实际物品滚动。
+	var visible_slots:=maxi(grid.columns*5,total) if query.is_empty() else _entries.size()
 	_ensure_slots(visible_slots)
 	for i in slots.size():
 		var slot: Button=slots[i]
@@ -266,7 +266,7 @@ func refresh_inventory() -> void:
 			UIStyle.selected(slot,false)
 			slot.tooltip_text=""
 			slot.disabled=true
-			slot.self_modulate=Color(0.6,0.7,0.65,0.45)
+			slot.self_modulate=Color(0.6,0.7,0.65,0.36)
 	_update_detail()
 
 func _refresh_feed_targets() -> void:
@@ -397,7 +397,7 @@ func _update_detail() -> void:
 	if selected_id=="":
 		detail_use.text="使用"
 		detail_name.text="物品详情"
-		detail_info.text="在左侧选择物品。\n\n绷带可直接处理身体页选中的部位。\n蛊食需匹配蛊虫的具体食性。已收入空窍的蛊不在此物品格中。\n\n[color=#93a99f]属性、伤势和背包共享同一份角色数据。[/color]"
+		detail_info.text="选中左侧物品，查看用途和可用操作。\n\n[color=#87ddc1]绷带[/color]　按 B 选择伤处，再用绷带包扎。\n\n[color=#87ddc1]蛊食[/color]　选中食物后，可查看哪些蛊虫能吃。\n\n[color=#87ddc1]蛊虫[/color]　体外携带的蛊在这里，按 Q 可查看体内的蛊。"
 		if _entries.is_empty():
 			detail_info.text="这一分类里暂时没有物品。可切换至「全部」查看行囊。" if search.text.strip_edges().is_empty() else "当前分类中没有匹配的物品。可缩短关键词或点击「清除」。"
 		detail_use.disabled=true

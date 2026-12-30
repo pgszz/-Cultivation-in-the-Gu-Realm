@@ -32,7 +32,7 @@ func _ready() -> void:
 	add_child(cols)
 	var left:=UIStyle.card(cols,254)
 	left.get_parent().size_flags_horizontal=SIZE_FILL
-	left.add_child(UIStyle.label("合炼 · 一转 → 二转",20,UIStyle.GOLD))
+	left.add_child(UIStyle.section("合炼 · 一转 → 二转"))
 	for id in GuProgression.RECIPES:
 		var button:=UIStyle.button(GuProgression.title(id),select_recipe.bind(id))
 		button.add_theme_font_size_override("font_size",13)
@@ -42,7 +42,7 @@ func _ready() -> void:
 		recipe_buttons[id]=button
 	detail=UIStyle.rich(13)
 	left.add_child(detail)
-	left.add_child(UIStyle.button("查看空窍与修为 →",func(): game.open_journal("aperture")))
+	left.add_child(UIStyle.quiet_button("查看空窍与修为 →",func(): game.open_journal("aperture")))
 	var right:=UIStyle.card(cols,350)
 	var header:=HBoxContainer.new()
 	header.add_theme_constant_override("separation",14)
@@ -52,7 +52,7 @@ func _ready() -> void:
 	var info:=VBoxContainer.new()
 	info.size_flags_horizontal=SIZE_EXPAND_FILL
 	header.add_child(info)
-	heading=UIStyle.label("",20,UIStyle.GOLD)
+	heading=UIStyle.detail_title("")
 	info.add_child(heading)
 	summary=UIStyle.label("",14)
 	summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -97,7 +97,7 @@ func _ready() -> void:
 	right.add_child(buttons)
 	confirm=UIStyle.button("确认消耗所选材料",_commit)
 	confirm.size_flags_horizontal=SIZE_EXPAND_FILL
-	UIStyle.selected(confirm,true)
+	confirm.theme_type_variation="DangerButton"
 	buttons.add_child(confirm)
 	action=UIStyle.button("合炼",_fuse)
 	action.size_flags_horizontal=SIZE_EXPAND_FILL
@@ -184,6 +184,7 @@ func _fuse() -> void:
 		if carry.vital or not carry.slots.is_empty():
 			_review=carry
 			confirm.show()
+			UIStyle.primary(action,false)
 			action.text="取消"
 			result_note.text="所选材料含本命或已绑定的蛊，请核对上方继承与清空的快捷位。"
 			return
@@ -263,5 +264,6 @@ func refresh() -> void:
 	var reason:=GuRefinement.blocker(game,id,selected_ids)
 	action.visible=not editing
 	action.disabled=reason!=""
+	UIStyle.primary(action)
 	action.text=reason if reason!="" else "尝试合炼 · %d 元石"%r.stones
 	action.tooltip_text=reason

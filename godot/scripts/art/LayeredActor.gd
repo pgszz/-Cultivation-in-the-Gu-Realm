@@ -86,17 +86,25 @@ const ANCHORS := [
 ]
 static var _sources:Dictionary={}
 
+static func read_sheet(key:String) -> Image:
+	var tex:Texture2D=load(ROOT+key+".png")
+	var img:=tex.get_image()
+	if img.has_mipmaps(): img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	return img
+
+static func clear_matte(pixels:PackedByteArray,start:int,end:int) -> void:
+	for i in range(start+3,end,4):
+		if pixels[i]<16: pixels[i]=0
+
 static func source(key: String) -> Image:
 	if not _sources.has(key):
-		var tex:Texture2D=load(ROOT+key+".png")
-		var img:=tex.get_image()
-		img.convert(Image.FORMAT_RGBA8)
+		var img:=read_sheet(key)
 		# These sheets have a faint matte beyond the painted outlines. Clear it
 		# once per source so it cannot tint the world behind every actor.
 		if COLUMN_EDGES.has(key):
 			var pixels:=img.get_data()
-			for i in range(3,pixels.size(),4):
-				if pixels[i]<16: pixels[i]=0
+			clear_matte(pixels,0,pixels.size())
 			img.set_data(img.get_width(),img.get_height(),false,Image.FORMAT_RGBA8,pixels)
 		_sources[key]=img
 	return _sources[key]
@@ -111,9 +119,9 @@ static func _place(canvas: Image, part: Image, centre: Vector2i, roll: int = 0) 
 		part.rotate_90(CLOCKWISE if roll>0 else COUNTERCLOCKWISE)
 	canvas.blend_rect(part,Rect2i(Vector2i.ZERO,part.get_size()),centre-part.get_size()/2)
 
-static func _ornament(entry: Array) -> Image:
+static func _ornament(entry: Array, magnification:int=1) -> Image:
 	var img:=source(entry[0]).get_region(entry[1])
-	var size:Vector2i=entry[2]
+	var size:Vector2i=entry[2]*magnification
 	img.resize(size.x,size.y,Image.INTERPOLATE_LANCZOS)
 	return img
 
@@ -181,24 +189,192 @@ static func clothing(suit: int, row: int, frame: int, mount: Dictionary) -> Imag
 	cell.blend_rect(cloth,crop,mount.margin+crop.position-start)
 	return cell
 
+# 只在衣领和肩头处理环境光，保留原衣料的明暗和绣纹。使用动作格原尺寸，
+# 不让生成一张近景的开销随窗口尺寸增长。
+static func _lapel(cloth:Image,neck:Vector2i,profile:bool) -> void:
+	var base:=cloth.duplicate() as Image
+	for y in range(maxi(0,neck.y-14),cloth.get_height()):
+		for x in cloth.get_width():
+			var px:=base.get_pixel(x,y)
+			if px.a<0.02: continue
+			# 贴着原图的衣褶找明暗交界。先在动作格尺寸收紧边缘，透明衣缘不卷入取样。
+			if x>0 and x+1<cloth.get_width() and y>0 and y+1<cloth.get_height():
+				var local:Color=(base.get_pixel(x-1,y)+base.get_pixel(x+1,y)+base.get_pixel(x,y-1)+base.get_pixel(x,y+1))*0.25
+				if local.a>0.965 and px.a>0.965:
+					var delta:=clampf((px.get_luminance()-local.get_luminance())*0.52,-0.074,0.074)
+					px=Color(px.r+delta,px.g+delta,px.b+delta,px.a)
+			var dx:=x-neck.x
+			var dy:=y-neck.y
+			var sun:=smoothstep(-30.0,24.0,float(dx))
+			var fall:=smoothstep(8.0,45.0,float(dy))
+			var shadow:=(1.0-smoothstep(7.0,21.0,absf(dx-(4 if profile else 0))))*(1.0-smoothstep(1.0,13.0,float(dy)))
+			var weight:=1.0-0.23*shadow-0.17*fall-0.08*(1.0-sun)
+			px=Color(px.r*(weight+0.10*sun),px.g*(weight+0.03*sun),px.b*(weight+0.055-0.07*sun),px.a)
+			cloth.set_pixel(x,y,px)
+
+# 从药囊上方未绣花的一小片麻布取细纹。扣除缓慢的明暗起伏，避免把囊袋的褶皱也带进衣服。
+static var _grain:=PackedFloat32Array()
+static func _fabric(cloth:Image,neck:Vector2i,suit:int,profile:bool) -> void:
+	const W:=56
+	const H:=32
+	if _grain.is_empty():
+		var swatch:=source("ornaments").get_region(Rect2i(554,925,W,H))
+		var shade:=swatch.duplicate() as Image
+		shade.resize(9,5,Image.INTERPOLATE_LANCZOS)
+		shade.resize(W,H,Image.INTERPOLATE_CUBIC)
+		for y in H:
+			for x in W:
+				_grain.append(clampf(swatch.get_pixel(x,y).get_luminance()-shade.get_pixel(x,y).get_luminance(),-0.16,0.16))
+	var strength:float=[0.39,0.30,0.17,0.20,0.26,0.41,0.21,0.20,0.23,0.17][suit]
+	for y in range(maxi(0,neck.y-48),cloth.get_height()):
+		var v:=(y-neck.y+2*H)%(2*H)
+		if v>=H: v=2*H-1-v
+		var slant:=roundi((y-neck.y)*(0.29 if profile else 0.17))
+		for x in cloth.get_width():
+			var px:=cloth.get_pixel(x,y)
+			if px.a<=0.04: continue
+			var u:=(x+slant+2*W)%(2*W)
+			if u>=W: u=2*W-1-u
+			var dv:=_grain[v*W+u]*strength*(0.52+px.get_luminance())
+			# 收住肩缘的毛边，暗衣用暖色反光，浅衣不漂白。
+			var a:=smoothstep(0.09,0.93,px.a)
+			var rim:=(1.0-a)*0.14
+			cloth.set_pixel(x,y,Color(px.r+dv+rim,px.g+dv+rim*0.76,px.b+dv+rim*0.42,a))
+
+# 原五官图只画到颈根。用本人的颈部色泽接入交领，正面弧形收口，侧面让前襟遮住颈根。
+# 取样和过渡均在肖像尺寸下完成，绝不涂改头部、领子的外轮廓或原始动作图集。
+static func _collar(canvas:Image,headpiece:Image,neck:Vector2i,m:int,suit:int,front:bool) -> void:
+	var fitted:=front and suit in [3,8]
+	var pivot:=headpiece.get_size()/2
+	if front and suit==0:
+		# 素麻立领开口只有十六个原画像素。宽下颌的颈肌在颏下逐渐收窄，不能留两只方角。
+		for y in range(-8*m,5*m):
+			var down:=float(y)/m
+			var taper:=smoothstep(-7.2,-1.2,down)
+			var width:=lerpf(16.5,8.15,taper)
+			for x in range(-16*m,16*m+1):
+				var side:=absf(float(x)/m)
+				if side<width-0.8: continue
+				var pos:=pivot+Vector2i(x,y)
+				var col:=headpiece.get_pixelv(pos)
+				col.a*=1.0-smoothstep(width-0.8,width+0.55,side)
+				headpiece.set_pixelv(pos,col)
+	var extent:=(8 if fitted else 12)*m
+	# 只取颈根的平均色，避免把原图的笔触拉成长条。
+	var tone:=Color(0,0,0,0)
+	if fitted:
+		for i in range(-4*m,4*m+1):
+			tone+=headpiece.get_pixelv(pivot+Vector2i(i,-2*m))
+		tone/=float(8*m+1)
+		tone.a=1
+	for x in range(-extent,extent+1):
+		var offset:=float(x)/m
+		var donor:=headpiece.get_pixelv(pivot+Vector2i(clampi(x,-5*m,5*m),-2*m))
+		if donor.a<0.75: continue
+		var lip:=1.0-0.022*offset*offset
+		if not front: lip+=clampf(-offset*0.34,-2,2)
+		for y in range(-4*m,(14 if fitted else 4)*m):
+			var depth:=float(y)/m
+			var coord:=neck+Vector2i(x,y)
+			var pixel:=canvas.get_pixelv(coord)
+			var skin:=headpiece.get_pixelv(pivot+Vector2i(x,y))
+			if fitted:
+				var width:=minf(7.0,7.25-depth*0.51)
+				var mask:=1.0-smoothstep(width-1.25,width+0.20,absf(offset))
+				if mask>0:
+					var gradient:=smoothstep(-5.0,5.0,offset)
+					var fill:=tone.lightened(0.04+0.13*gradient).lerp(donor,0.38*(1.0-smoothstep(-2.0,1.0,depth)))
+					# 内领在颈下交叠。由外襟限定宽度，合襟处保留两侧的投影。
+					var seam:=depth+absf(offset-0.8)*0.68
+					var shade:=smoothstep(0.6,3.1,width-absf(offset))
+					var fold:=depth+(offset-0.8)*0.68
+					var silk:=Color("ad8899") if suit==8 else Color("9a8961")
+					silk=silk.lerp(Color("fff2d9"),(0.30+gradient*0.37)*(0.50+shade*0.50))
+					silk=silk.darkened(0.18*(1.0-smoothstep(0.0,1.4,absf(fold-3.3))))
+					silk=silk.lightened(0.35*(1.0-smoothstep(0.15,0.85,absf(seam-4.15))))
+					fill=fill.lerp(silk,smoothstep(2.6,3.95,seam)).darkened((1.0-shade)*0.12)
+					pixel=pixel.lerp(fill,mask)
+					canvas.set_pixelv(coord,pixel)
+			if depth>lip-3.0 and pixel.a>0.95:
+				skin.a*=1.0-smoothstep(lip-3.0,lip+0.45,depth)
+				headpiece.set_pixelv(pivot+Vector2i(x,y),skin)
+
+# 肩部上方从五官原图和头饰原图分别取样，按头饰的实际边界留出顶空。
+# 以眼部和领口为取景中心，侧身给视线留白。绝不放大整张行走姿态。
+static func close_up(d:Dictionary,sitting:int=1) -> Image:
+	const M:=4
+	# 素麻高领在侧面动作格中带有一截旧脖颈，近景改取同套衣装的正面肩位。
+	var profile:bool=sitting>=3 and d.costume!=0
+	var row:=3 if profile else 0
+	var frame:=sitting%3
+	var mount:=pose(d.costume,row,frame)
+	var material:=source(HATS[d.headdress-1][0]) if d.headdress>0 else null
+	var headpiece:Image=HeadRig.assemble(source(HeadRig.FACES[d.person][0]),material,d.person,d.headdress,row,M).image
+	var occupied:=headpiece.get_used_rect()
+	var above:=ceili(HeadRig.PIVOT.y-float(occupied.position.y)/M)+6
+	var width:=maxi(65 if d.person in [2,3,5,8,10,11] else 68,ceili(occupied.size.x/float(M))+9)
+	var centre:=roundi(float(occupied.get_center().x)/M)-HeadRig.PIVOT.x
+	var lead:int=mini(4,(width-ceili(occupied.size.x/float(M)))/2-1) if profile else frame-1
+	var cut:=Rect2i(mount.neck-Vector2i(width/2-centre-lead,above),Vector2i(width,ceili(width*1.32)))
+	var body:=clothing(d.costume,row,frame,mount)
+	var cloth:=body.get_region(cut)
+	var neck:Vector2i=mount.neck-cut.position
+	_lapel(cloth,neck,profile)
+	cloth.resize(cut.size.x*M,cut.size.y*M,Image.INTERPOLATE_LANCZOS)
+	_fabric(cloth,neck*M,d.costume,profile)
+	_collar(cloth,headpiece,neck*M,M,d.costume,not profile)
+	_place(cloth,headpiece,neck*M)
+	# 从本人的小件中选择能系在交领上的玉坠、铃、铜牌或盘结。葫芦和背篓仍在腰间。
+	if d.pendant in [1,3,9,10,11] and not profile:
+		var item:Array=BELTS[d.pendant-1]
+		var ornament:=source(item[0]).get_region(item[1])
+		var h:=23*M
+		var w:=roundi(h*float(ornament.get_width())/ornament.get_height())
+		ornament.resize(w,h,Image.INTERPOLATE_LANCZOS)
+		var clasp:Vector2i=[Vector2i(6,11),Vector2i(7,13),Vector2i(8,12),Vector2i(6,15),Vector2i(5,11),
+			Vector2i(8,12),Vector2i(0,10),Vector2i(5,13),Vector2i(5,13),Vector2i(7,12)][d.costume]
+		_place(cloth,ornament,(neck+clasp)*M+Vector2i(0,h/2))
+	return cloth
+
+# 场上只组当前格，检查界面和存档预览可复用同一套裁剪规则组完整图集。
+# cell 由调用者独占，头饰与挂件可以跨角色共享。
+static func finish_cell(cell:Image,suit:int,row:int,mount:Dictionary,assembled:Image,belt:Image,resolution:int,m:int=1) -> void:
+	var roll:int=mount.roll
+	_place(cell,assembled,mount.neck*m,roll)
+	var wide:bool=OUTFITS[suit] in WIDE_SLEEVES
+	if belt!=null and not (wide and row in [1,3]):
+		var side:=-1 if row in [1,2] else 1
+		var offset:=Vector2i(side*(23 if wide else 14)*m,belt.get_height()/2-2*m) if roll==0 else Vector2i(-roll*14,9)*m
+		_place(cell,belt,mount.waist*m+offset,roll)
+	if resolution!=RAW*m: cell.resize(resolution,resolution,Image.INTERPOLATE_CUBIC)
+
+# 查看动作时按最大显示宽度单独组装。先放衣料，再从原始图集取五官、发饰和腰饰。
+# 界面只持有正在查看的人的当前方向，绝不将大图塞进场上的共享动作缓存。
+const STUDY_SIZE:=RAW*2
+static func study_pose(d:Dictionary,row:int,frame:int) -> Texture2D:
+	const M:=2
+	var mount:=pose(d.costume,row,frame)
+	var cell:=clothing(d.costume,row,frame,mount)
+	cell.fix_alpha_edges()
+	cell.resize(STUDY_SIZE,STUDY_SIZE,Image.INTERPOLATE_LANCZOS)
+	var material:=source(HATS[d.headdress-1][0]) if d.headdress>0 else null
+	var face:Image=HeadRig.assemble(source(HeadRig.FACES[d.person][0]),material,d.person,d.headdress,row,M).image
+	if row==0: _collar(cell,face,mount.neck*M,M,d.costume,true)
+	var belt:=_ornament(BELTS[d.pendant-1],M) if d.pendant>0 else null
+	finish_cell(cell,d.costume,row,mount,face,belt,STUDY_SIZE,M)
+	cell.fix_alpha_edges()
+	cell.generate_mipmaps()
+	return ImageTexture.create_from_image(cell)
+
 static func sheet(d: Dictionary, resolution: int = CELL) -> Image:
 	var atlas:=Image.create(resolution*6,resolution*4,false,Image.FORMAT_RGBA8)
 	var suit:int=d.costume
-	var wide:bool=OUTFITS[suit] in WIDE_SLEEVES
 	var belt:Image=_ornament(BELTS[d.pendant-1]) if d.pendant>0 else null
 	for row in 4:
 		var assembled:Image=head(d.person,d.headdress,row).image
 		for frame in 6:
 			var mount:=pose(suit,row,frame)
-			var roll:int=mount.roll
 			var cell:=clothing(suit,row,frame,mount)
-			_place(cell,assembled,mount.neck,roll)
-			# In profile the wide sleeve covers the far hip, including its ornament.
-			var under_sleeve:=wide and row in [1,3]
-			if belt!=null and not under_sleeve:
-				var side:=-1 if row in [1,2] else 1
-				var offset:=Vector2i(side*(23 if wide else 14),belt.get_height()/2-2) if roll==0 else Vector2i(-roll*14,9)
-				_place(cell,belt,mount.waist+offset,roll)
-			if resolution!=RAW: cell.resize(resolution,resolution,Image.INTERPOLATE_CUBIC)
+			finish_cell(cell,suit,row,mount,assembled,belt,resolution)
 			atlas.blit_rect(cell,Rect2i(0,0,resolution,resolution),Vector2i(frame,row)*resolution)
 	return atlas

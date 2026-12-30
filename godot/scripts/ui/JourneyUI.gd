@@ -35,20 +35,27 @@ var board_markers:Array[Button]=[]
 var fort_marker:Button
 var patrol_time:Label
 var patrol_buttons:Dictionary={}
+var weather_page:=WeatherUI.new()
+var weather_button:Button
 
 func _ready() -> void:
 	layout.add_theme_constant_override("separation",12)
-	for layer in [layout,reader,memory,extra]:
+	weather_page.game=game
+	weather_page.back.connect(refresh)
+	for layer in [layout,reader,memory,extra,weather_page]:
 		add_child(layer)
 		UIStyle.fill(layer)
+	weather_page.hide()
 	reader.hide()
 	memory.hide()
 	extra.hide()
 	var history:=UIStyle.card(layout,206)
 	history.get_parent().size_flags_horizontal=SIZE_FILL
-	history.add_child(UIStyle.label("青 茅 纪 事",22,UIStyle.GOLD))
+	history.add_child(UIStyle.section("青茅纪事"))
 	stamp=UIStyle.label("",14,UIStyle.JADE)
 	history.add_child(stamp)
+	weather_button=UIStyle.button("五域天气   T",show_weather)
+	history.add_child(weather_button)
 	scroll=ScrollContainer.new()
 	scroll.size_flags_vertical=SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -103,7 +110,7 @@ func _ready() -> void:
 		patrol_row.add_child(guard)
 	branch=UIStyle.label("",15,UIStyle.JADE)
 	page.add_child(branch)
-	heading=UIStyle.label("",17,UIStyle.GOLD)
+	heading=UIStyle.detail_title("")
 	page.add_child(heading)
 	body=UIStyle.rich(16)
 	body.bbcode_enabled=false
@@ -127,7 +134,7 @@ func _ready() -> void:
 		routes.add_child(button)
 	var directory:=UIStyle.card(layout,222)
 	directory.get_parent().size_flags_horizontal=SIZE_FILL
-	directory.add_child(UIStyle.label("此刻行踪",19,UIStyle.GOLD))
+	directory.add_child(UIStyle.section("此刻行踪"))
 	for id in CanonPeople.ORDER:
 		var row:=HBoxContainer.new()
 		row.size_flags_vertical=SIZE_EXPAND_FILL
@@ -147,7 +154,15 @@ func _ready() -> void:
 	memory.visibility_changed.connect(func(): layout.visible=not memory.visible and not reader.visible and not extra.visible)
 	_build_board()
 
+func show_weather() -> void:
+	layout.hide()
+	weather_page.show()
+	weather_page.refresh()
+	game.journal.footer.text="查看时停表。点选各地时刻，可查行路影响和避险办法。按 T 返回游戏，按 L 回到青茅纪事。"
+
 func refresh() -> void:
+	weather_page.hide()
+	game.journal.footer.text=JournalUI.PAGE_HINTS.journey
 	reader.hide()
 	memory.hide()
 	extra.hide()
@@ -184,7 +199,7 @@ func refresh() -> void:
 		elif person.flee_left>0 or game.population.valid_target(person,person.target):
 			where="交战或避险中"
 			b.tooltip_text="标记行踪，等对方脱身再交谈。"
-		if game.shang_city.active: b.tooltip_text="返回青茅山后才能标记。"
+		if game.shang_city.active: b.tooltip_text="返回地表后才能标记。"
 		b.text=person.npc_name+"\n"+where
 	select(t.stage)
 	_scroll_latest.call_deferred()
@@ -360,12 +375,12 @@ func show_incidents() -> void:
 	body.text="当前还没有记下人物伤亡。\n\n事件人物身故后，这里会记下死因和影响。" if lines.is_empty() else "\n\n".join(lines)
 	body.scroll_to_line(0)
 	report.text="点左侧日期回看当时的山事。右侧已故人物可标记遗体。"
-	if game.shang_city.active: report.text="返回青茅山后才能标记遗体位置。"
+	if game.shang_city.active: report.text="返回地表后才能标记遗体位置。"
 
 func _build_board() -> void:
 	extra.add_theme_constant_override("separation",12)
 	var left:=UIStyle.card(extra,382)
-	left.add_child(UIStyle.label("古月寨   /   战 功 榜",21,UIStyle.GOLD))
+	left.add_child(UIStyle.section("古月寨 · 战功榜"))
 	ledger=UIStyle.rich(15)
 	left.add_child(ledger)
 	var bar:=HBoxContainer.new()
@@ -377,7 +392,7 @@ func _build_board() -> void:
 		b.size_flags_horizontal=SIZE_EXPAND_FILL
 		bar.add_child(b)
 	var right:=UIStyle.card(extra,350)
-	right.add_child(UIStyle.label("物 资 榜",21,UIStyle.GOLD))
+	right.add_child(UIStyle.section("物资榜"))
 	balance_label=UIStyle.label("",15,UIStyle.JADE)
 	right.add_child(balance_label)
 	for id in ["tide_eyes"]+WolfTide.SUPPLIES.keys():

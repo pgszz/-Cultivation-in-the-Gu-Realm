@@ -115,6 +115,11 @@ func in_strike_arc(offset: Vector2) -> bool:
 func social_tick(delta: float) -> void:
 	if speech_left<=0: return
 	speech_left=maxf(0,speech_left-delta)
+	if self is WorldPerson and game.bubbles.speaker==self and game.bubbles.at_tea:
+		if not game.bubbles.can_hear(game,self,game.population.streets.friend_of(self)):
+			speech_left=0
+			game.bubbles.answering=null
+		return
 	if dead or hostile or game.person_talk_blocker(self)!="": speech_left=0
 
 func load_conversation(data: Dictionary) -> void:
@@ -123,6 +128,10 @@ func load_conversation(data: Dictionary) -> void:
 	if raw is Dictionary:
 		for topic in raw:
 			if NpcConversation.TOPICS.has(topic) or topic=="care": conversation[topic]=true
+		if conversation.has("life") and raw.get("shop_story") is bool and raw.shop_story and StreetFolk.profile(resident_id).get("resident",false):
+			conversation.shop_story=true
+		if conversation.has("life") and raw.get("keepsake") is bool and raw.keepsake and self is WorldPerson and Keepsakes.is_maker(self):
+			conversation.keepsake=true
 	speech_left=0
 	speech=""
 
@@ -206,6 +215,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if game!=null: GroundPose.align_body(self,game.world)
 	if not dead and game!=null and attack_target==game.player and strike_left>CombatBalance.STRIKE_RECOVERY:
 		var angle:=attack_direction.angle()
 		var progress:=(CombatBalance.STRIKE_TIME-strike_left)/CombatBalance.STRIKE_WINDUP
@@ -274,7 +284,8 @@ func inspection_data() -> Dictionary:
 		"health":health_label(),"wound":wound_label(),"activity":activity,"hp":hp,"max_hp":max_hp,"dead":dead,"hostile":hostile,"appearance":get_appearance()}
 
 func visual_position() -> Vector2:
-	return position+Vector2.UP*impact.height
+	var at:=GroundPose.project(game.world,position) if game!=null else position
+	return at+Vector2.UP*impact.height
 
 func inspection_rect() -> Rect2:
 	return Rect2(-34,-28,68,48) if dead else Rect2(-30,-54,60,68)
@@ -288,6 +299,9 @@ func inspection_profile() -> Dictionary:
 	var clan:String=String(building.clan) if not building.is_empty() else settlement_id
 	var faction:String={"bai":"白家寨","xiong":"熊家寨"}.get(clan,"未知")
 	if not building.is_empty():
+		faction=building.get("district",faction)
+		var local:=StreetFolk.profile(resident_id)
+		if not local.is_empty(): return {"role":local.job,"place":building.name,"duty":building.hint,"faction":faction,"text":"%s · %s\n%s"%[local.nature,building.name,building.hint]}
 		return {"role":npc_name,"place":building.name,"duty":building.hint,"faction":faction,"text":"常驻%s，可向其询问此处事务。" % building.name}
 	if outdoors and clan!="":
 		return {"role":npc_name,"place":faction,"duty":"寨内指路","faction":faction,"text":"在寨中停留，可询问药堂、商铺等地点的方向。"}

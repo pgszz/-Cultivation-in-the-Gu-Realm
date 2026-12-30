@@ -1,0 +1,52 @@
+{
+  "title": "Pixelarticons",
+  "author": "Gerrit Halfmann",
+  "version": "2.4.2",
+  "license": "MIT",
+  "commit": "c9ecc2da61afde85dbe539025e3d931c6152ad75",
+  "source": "https://github.com/halfmage/pixelarticons",
+  "tarball": "https://registry.npmjs.org/pixelarticons/-/pixelarticons-2.4.2.tgz",
+  "sha256": "1c12c5d08b837bf5684d1f0398a19eb8d8793549dcd4884c1267d6f2464cb500",
+  "files": {
+    "MIT.txt": {
+      "original": "LICENSE",
+      "sha256": "eb113ac5006542496193a0641f8e90dcaf392e5025540ba45c2ee042af3ae51d"
+    },
+    "cloud.svg": {
+      "original": "svg/cloud.svg",
+      "sha256": "eb9fa16499d2ad29176f5629eb80143957bb5cd8b187b668c457a955d1d84916"
+    },
+    "cloud_moon.svg": {
+      "original": "svg/cloud-moon.svg",
+      "sha256": "50c41b3373f473d3c552316fee2c852492465573998d91fbfbd13217f51c1716"
+    },
+    "cloud_sun.svg": {
+      "original": "svg/cloud-sun.svg",
+      "sha256": "250bac51bc4f8c5eab838c8f934d6e3144059e24e011d425059e76541cfdd979"
+    },
+    "moon.svg": {
+      "original": "svg/moon.svg",
+      "sha256": "93b21e16334e65b49bf7c7061dc1f23168e47343a3fbc90ecd9cc75fd089e108"
+    },
+    "sun_solid.svg": {
+      "original": "svg/sun-solid.svg",
+      "sha256": "03584424b96e409863d024a7834a62bee5cc6c3be2afa78393aa3c49de05030e"
+    },
+    "snowflake_solid.svg": {
+      "original": "svg/snowflake-solid.svg",
+      "sha256": "3a18f243db26690c2a07871eb937e7a68ddfa41edaec790e16cf571b688a9220"
+    },
+    "wind.svg": {
+      "original": "svg/wind.svg",
+      "sha256": "02c77867b1518b7fbbc0d785325bfc6a87cdba3ec13967c9612a44294ffb7ba6"
+    },
+    "waves.svg": {
+      "original": "svg/waves.svg",
+      "sha256": "a191e3fe39ebd86302fb13729866a870c55a2260c840e7c068058d053a3bc3ed"
+    },
+    "zap.svg": {
+      "original": "svg/zap.svg",
+      "sha256": "294975ccc602739edb4bc562bad9ec8c9436608a6c2ee312ce9042e394fc08dc"
+    }
+  }
+}

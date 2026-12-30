@@ -51,7 +51,7 @@ func _build_ui() -> void:
 	var column:=VBoxContainer.new()
 	column.add_theme_constant_override("separation",12)
 	margin.add_child(column)
-	column.add_child(UIStyle.label("设置",28,UIStyle.GOLD))
+	column.add_child(UIStyle.title("设 置"))
 	var scroll:=ScrollContainer.new()
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus=true
@@ -61,7 +61,7 @@ func _build_ui() -> void:
 	body.size_flags_horizontal=SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation",12)
 	scroll.add_child(body)
-	body.add_child(UIStyle.label("画面与窗口",18,UIStyle.JADE))
+	body.add_child(UIStyle.section("画面与窗口"))
 	mode_option=_option_row(body,"显示模式")
 	for title in GameSettings.MODE_NAMES: mode_option.add_item(title)
 	mode_option.item_selected.connect(_on_mode_selected)
@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	resolution_hint=UIStyle.label("",13,UIStyle.DIM)
 	resolution_hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(resolution_hint)
-	body.add_child(UIStyle.label("音量",18,UIStyle.JADE))
+	body.add_child(UIStyle.section("音量"))
 	master_slider=_volume_row(body,"总音量","Master")
 	music_slider=_volume_row(body,"音乐","Music")
 	sfx_slider=_volume_row(body,"音效","SFX")

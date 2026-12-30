@@ -112,7 +112,7 @@ func react_cell(game: Node, cell: Vector2i, projectile: Dictionary, obstacle: Di
 					reaction(game,pos,"冻岩爆裂" if s.split else "冷热崩裂",Color("edc3a1"))
 					s.split=false
 				else: reaction(game,pos,"融冰",Color("b8dce4"))
-			elif water or s.wet>0:
+			elif water or s.wet>0 or (rock=="" and game.weather.rains_at(game.world,cell)):
 				s.wet=3.0 if water else 0.0
 				s.burn=0.0
 				reaction(game,pos,"蒸汽 · 火焰熄灭",Color("c9dedd"))
@@ -136,6 +136,7 @@ func react_actor(game: Node, actor: Node2D, projectile: Dictionary) -> void:
 	var s:Dictionary=actor.status if actor is Enemy else game.player.utility_gu.person_status.get(actor.resident_id,{})
 	for effect in ["wet","frozen","burn","slow","bind","poison"]:
 		if not s.has(effect): s[effect]=0.0
+	game.weather.soak(game.world,actor.position,s)
 	var kind:=reaction_kind(projectile)
 	if kind=="water":
 		if s.burn>0: reaction(game,actor.position,"浇熄",Color("9cdae2"))
@@ -175,6 +176,10 @@ func tick(delta: float, game: Node) -> void:
 		var s:Dictionary=cells[k]
 		# Inactive floors do not silently burn while the player is elsewhere.
 		if s.layer!=game.world.layer or game.world.in_interior: continue
+		if s.burn>0 and game.weather.rains_at(game.world,Vector2i(s.x,s.y)):
+			s.burn=0.0
+			s.wet=maxf(s.wet,1.5)
+			game.world.queue_redraw()
 		var burned:=minf(delta,float(s.burn))
 		for effect in ["wet","frost","burn","heat"]: s[effect]=maxf(0,float(s[effect])-delta)
 		if s.frost<=0: s.split=false
@@ -229,8 +234,10 @@ func load_data(raw: Variant) -> void:
 		if not raw[k] is Dictionary: continue
 		var s:Dictionary=raw[k].duplicate()
 		var layer:=int(s.get("layer",-1))
-		var cell:=Vector2i(int(s.get("x",-1)),int(s.get("y",-1)))
-		if layer not in [0,1,2] or cell.x<0 or cell.y<0 or cell.x>=TerrainLayers.size_for(layer).x or cell.y>=TerrainLayers.size_for(layer).y or str(k)!=key(cell,layer): continue
+		# 负坐标现在可能在地表范围内，缺失字段不能再用 -1 代替。
+		if not s.has("x") or not s.has("y"): continue
+		var cell:=Vector2i(int(s.x),int(s.y))
+		if layer not in [0,1,2] or not TerrainLayers.cells(layer).has_point(cell) or str(k)!=key(cell,layer): continue
 		for effect in ["wet","frost","burn","tick","heat"]:
 			var value:=float(s.get(effect,0))
 			s[effect]=clampf(value,0,6) if is_finite(value) else 0.0

@@ -10,7 +10,10 @@ const FLAG := Color("ffda73")
 const PIN := Color("dbbcff")
 const DARK := Color("102522")
 const MIN_ZOOM := 1.0
-const SURFACE_ZOOM := 16.0
+# 视野高度按格数固定。向南北扩图后，街区文字和三寨建筑仍保留原来的屏幕间距。
+const SURFACE_ZOOM := GameData.MAP_H/29.0
+const DISTRICT_ZOOM := GameData.MAP_H/58.0
+const NEARBY_ZOOM := GameData.MAP_H/42.0
 const CAVE_ZOOM := 8.0
 var places:Array[Dictionary]=[]
 var pins:Array[Dictionary]=[]
@@ -21,7 +24,7 @@ var map_rect:=Rect2()
 var markers:Array=[]
 var label_rects:Array[Rect2]=[]
 var zoom:=1.0
-var center:=Vector2(GameData.MAP_W,GameData.MAP_H)*GameData.TILE*0.5
+var center:=TerrainLayers.bounds(0).get_center()
 var focus_anchor:=Vector2.INF
 var drag_button:=0
 var drag_start:=Vector2.ZERO
@@ -58,11 +61,12 @@ func _view_updated() -> void:
 	# 首次打开时容器还在排版，按最终尺寸重新限制目标位置。
 	if focus_anchor.is_finite(): center=focus_anchor
 	var half_view:=size*0.5/map_scale()
-	var limits:=extent()
-	center.x=clampf(center.x,minf(half_view.x,limits.x-half_view.x),maxf(half_view.x,limits.x-half_view.x))
-	center.y=clampf(center.y,minf(half_view.y,limits.y-half_view.y),maxf(half_view.y,limits.y-half_view.y))
-	if zoom==MIN_ZOOM: center=limits*0.5
-	map_rect=Rect2(world_to_map(Vector2.ZERO),limits*map_scale())
+	var area:=TerrainLayers.bounds(display_layer)
+	var a:=area.position+half_view
+	var b:=area.end-half_view
+	center=center.clamp(a.min(b),a.max(b))
+	if zoom==MIN_ZOOM: center=area.get_center()
+	map_rect=Rect2(world_to_map(area.position),area.size*map_scale())
 	hovered.emit("")
 	queue_redraw()
 	view_changed.emit()
@@ -77,17 +81,18 @@ func zoom_at(value: float, anchor: Vector2) -> void:
 func fit_world() -> void:
 	focus_anchor=Vector2.INF
 	zoom=MIN_ZOOM
-	center=extent()*0.5
+	center=TerrainLayers.bounds(display_layer).get_center()
 	_view_updated()
 
-func focus_position(pos: Vector2, minimum: float = 3.0) -> void:
+func focus_position(pos: Vector2, minimum: float = 0.0) -> void:
+	if minimum<=0: minimum=4.5 if display_layer==0 else 3.0
 	zoom=clampf(maxf(zoom,minimum),MIN_ZOOM,max_zoom())
 	focus_anchor=pos
 	_view_updated()
 
 func _draw() -> void:
 	if game==null or size.x<1 or size.y<1: return
-	map_rect=Rect2(world_to_map(Vector2.ZERO),extent()*map_scale())
+	map_rect=Rect2(world_to_map(TerrainLayers.bounds(display_layer).position),extent()*map_scale())
 	label_rects.clear()
 	hit_labels.clear()
 	markers.clear()
@@ -101,7 +106,9 @@ func _draw() -> void:
 	var here:bool=display_layer==game.world.layer
 	var player:=world_to_map(MapPlaces.origin(game))
 	var target:=MapPlaces.next_target(game)
-	if here and target!=Vector2.ZERO:
+	if here and display_layer==0 and game.world.travel_guide.update(game):
+		game.world.travel_guide.draw_route(self,world_to_map(Vector2.ZERO),Vector2.ONE*map_scale())
+	elif here and target!=Vector2.ZERO:
 		draw_dashed_line(player,world_to_map(target),Color(FLAG,0.9),2,6,true)
 	var flag:=world_to_map(game.waypoint)
 	var has_flag:bool=game.waypoint!=Vector2.ZERO and game.waypoint_layer==display_layer and _on_map(flag)
@@ -115,6 +122,8 @@ func _draw() -> void:
 			_draw_place({"name":village.name,"pos":door,"kind":"山寨"})
 	for place in places:
 		if zoom<DETAIL_ZOOM and (place.kind=="建筑" or place.has("symbol")): continue
+		# 全图优先保留三寨、营地和通道，放大后展开密集的沿路资源。
+		if display_layer==0 and zoom<1.6 and place.kind not in ["营地","通道"]: continue
 		_draw_place(place)
 	if display_layer==0:
 		for pin in pins:
@@ -142,7 +151,7 @@ func _draw() -> void:
 func draw_terrain(canvas: Control, area: Rect2) -> void:
 	canvas.draw_texture_rect(game.world.map_texture(display_layer),area,false)
 	if canvas==self and display_layer==0 and zoom>=DETAIL_ZOOM and game.fog!=null:
-		game.world.walls.draw_gate_marks(canvas,game.fog,area,Rect2(0,0,GameData.MAP_W,GameData.MAP_H))
+		game.world.walls.draw_gate_marks(canvas,game.fog,area,Rect2(GameData.MAP_RECT))
 	if canvas==self and display_layer==0 and zoom>6.0 and game.fog!=null: _draw_surface_detail()
 	if game.fog!=null:
 		canvas.draw_texture_rect(game.fog.overlay_on(display_layer),area,false,Color(1.4,2.0,1.9,1.0))
@@ -315,7 +324,7 @@ func _gui_input(event:InputEvent) -> void:
 			var marker:Dictionary={} if display_layer==0 and event.shift_pressed else _nearest_marker(event.position)
 			var pos:Vector2=marker.get("pos",map_to_world(event.position))
 			var tile:=Vector2i(pos/GameData.TILE)
-			if not Rect2(Vector2.ZERO,extent()).has_point(pos): hovered.emit("")
+			if not TerrainLayers.bounds(display_layer).has_point(pos): hovered.emit("")
 			elif display_layer==0 and marker.is_empty() and not game.fog.discovered_on(pos,0): hovered.emit("地表尚未探索")
 			else: hovered.emit("%s  (%d, %d)"%[marker.get("name",""),tile.x,tile.y])
 	if not event is InputEventMouseButton: return
@@ -350,15 +359,17 @@ func _select_point(point: Vector2, ground_only: bool = false) -> void:
 		if marker.get("kind","")=="图钉" and (display_layer!=0 or not game.fog.discovered_on(marker.pos,0)): return
 		if game.waypoint_layer==display_layer and game.waypoint.is_equal_approx(marker.pos): destination_cleared.emit()
 		else: destination_selected.emit(marker.pos,marker.name)
-	elif Rect2(Vector2.ZERO,extent()).has_point(pos):
+	elif TerrainLayers.bounds(display_layer).has_point(pos):
 		if display_layer==0 and not game.fog.discovered_on(pos,0):
 			hovered.emit("请先探索这片地表")
 			return
-		destination_selected.emit(pos,"自定标记 (%d, %d)"%[int(pos.x/GameData.TILE),int(pos.y/GameData.TILE)])
+		destination_selected.emit(pos,"自定标记 (%d, %d)"%[floori(pos.x/GameData.TILE),floori(pos.y/GameData.TILE)])
 
 func _map_label(point: Vector2, title: String, color: Color, marker: Dictionary = {}) -> void:
 	var label_size:=ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,14)+Vector2(12,4)
 	var offsets:=[Vector2(14,-12),Vector2(-label_size.x-14,-12),Vector2(14,8),Vector2(-label_size.x-14,8),Vector2(-label_size.x/2,14),Vector2(-label_size.x/2,-label_size.y-24),Vector2(-label_size.x-16,-40),Vector2(16,-40),Vector2(-label_size.x-16,18),Vector2(16,18)]
+	if marker.get("kind","")=="山寨":
+		offsets.append_array([Vector2(-label_size.x/2,34),Vector2(-label_size.x/2,-label_size.y-39)])
 	if marker.get("kind","")=="建筑":
 		var bounds:Rect2=marker.bounds
 		var side:=bounds.size.x*0.5+5

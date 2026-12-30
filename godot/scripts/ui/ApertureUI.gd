@@ -127,7 +127,7 @@ func _ready() -> void:
 	cols.add_theme_constant_override("separation",12)
 	add_child(cols)
 	var left:=_scroll_card(cols,430)
-	left.add_child(UIStyle.label("内视 · 空窍元海",22,UIStyle.GOLD))
+	left.add_child(UIStyle.section("空窍元海"))
 	var overview:=HBoxContainer.new()
 	overview.add_theme_constant_override("separation",14)
 	left.add_child(overview)
@@ -185,9 +185,7 @@ func _ready() -> void:
 	# 窗口底部的清单可能覆盖按钮，松开后再弹出，避免同一次点击又关掉清单。
 	travel_foods.action_mode=BaseButton.ACTION_MODE_BUTTON_RELEASE
 	travel_foods.flat=false
-	travel_foods.add_theme_font_size_override("font_size",14)
-	travel_foods.add_theme_stylebox_override("normal",UIStyle.box(Color("1d3a37"),Color("45635b")))
-	travel_foods.add_theme_stylebox_override("hover",UIStyle.box(Color("305548"),UIStyle.JADE))
+	travel_foods.theme_type_variation="GameButton"
 	travel_foods.tooltip_text="选择口粮，查看吃这种食物的蛊中最急的一只。"
 	var popup:=travel_foods.get_popup()
 	popup.max_size.y=320
@@ -205,16 +203,19 @@ func _ready() -> void:
 	mortal_panel.add_theme_constant_override("separation",14)
 	mortal_panel.alignment=BoxContainer.ALIGNMENT_CENTER
 	add_child(mortal_panel)
-	var heading:=UIStyle.label("凡人 · 空窍尚未开辟",26,UIStyle.GOLD)
+	var heading:=UIStyle.title("凡人 · 空窍尚未开辟",32)
 	heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	mortal_panel.add_child(heading)
 	var hope:=GuArt.portrait(125)
 	hope.texture=GuArt.texture("hope_gu")
 	mortal_panel.add_child(hope)
-	var explanation:=UIStyle.label("希望蛊是花海中的微弱白色光点。\n借希望蛊开辟空窍，形成光膜与青铜元海，才可成为蛊师。\n\n当前资质：未觉醒 · 无真元 · 无窍壁\n你仍可行走、探索、采集、交易与使用普通物品。",16)
+	var explanation:=UIStyle.label("希望蛊是花海中的微弱白色光点。\n借希望蛊开辟空窍，形成光膜与青铜元海，才可成为蛊师。",17)
 	explanation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	explanation.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	mortal_panel.add_child(explanation)
+	var status:=UIStyle.label("资质未觉醒，尚无真元与窍壁。\n此时仍可探索、采集、交易与使用普通物品。",15,UIStyle.DIM)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	mortal_panel.add_child(status)
 	awaken_button=UIStyle.button("标记地下溶洞 · 寻找希望蛊",func(): game.guide_awakening())
 	awaken_button.custom_minimum_size=Vector2(360,46)
 	awaken_button.size_flags_horizontal=SIZE_SHRINK_CENTER
@@ -240,7 +241,7 @@ func _build_roster(card: VBoxContainer) -> void:
 	var heading:=HBoxContainer.new()
 	card.add_child(heading)
 	heading.add_theme_constant_override("separation",9)
-	heading.add_child(UIStyle.label("已炼化蛊",20,UIStyle.GOLD))
+	heading.add_child(UIStyle.section("已炼化蛊"))
 	results=UIStyle.label("",14,UIStyle.DIM)
 	results.size_flags_horizontal=SIZE_EXPAND_FILL
 	heading.add_child(results)
@@ -284,7 +285,7 @@ func _build_detail(card: VBoxContainer) -> void:
 	var names:=VBoxContainer.new()
 	names.size_flags_horizontal=SIZE_EXPAND_FILL
 	heading.add_child(names)
-	identity=UIStyle.label("",18,UIStyle.GOLD)
+	identity=UIStyle.detail_title("")
 	identity.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	names.add_child(identity)
 	residence=UIStyle.label("",14,UIStyle.DIM)
@@ -343,7 +344,7 @@ func _build_detail(card: VBoxContainer) -> void:
 	var links:=HBoxContainer.new()
 	card.add_child(links)
 	for link in [["查看背包 →","inventory"],["升炼蛊方 →","refinement"]]:
-		var button:=UIStyle.button(link[0],game.open_journal.bind(link[1]))
+		var button:=UIStyle.quiet_button(link[0],game.open_journal.bind(link[1]))
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
 		links.add_child(button)
 
@@ -552,7 +553,7 @@ func _refresh_supplies() -> void:
 	overview_status.add_theme_color_override("font_color",UIStyle.RED if starving else UIStyle.GOLD)
 	_refresh_travel(_supplies.size()-dead)
 	urgent_button.disabled=starving+low==0
-	UIStyle.primary(urgent_button,not urgent_button.disabled)
+	urgent_button.theme_type_variation="DangerButton" if starving else "GameButton"
 	for item in _supplies:
 		var button:=_row(item)
 		list.add_child(button)

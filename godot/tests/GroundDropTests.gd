@@ -256,8 +256,10 @@ func _loading() -> void:
 	test.expect(game._load_save(snapshot) and drops.piles().is_empty(),"empty saved world stays empty")
 	snapshot.erase("ground_drops")
 	test.expect(game._load_save(snapshot) and drops.piles().size()==GroundDrops.TRAIL_ITEMS.size(),"legacy save gets trail supplies without carrying over other piles")
-	drops.load_data([null,{"area":"layer:9","x":22,"y":22,"items":{"bandage":1}},{"area":"layer:0","x":-1,"y":22,"items":{"bandage":1}},{"area":"layer:0","x":512,"y":1040,"items":{"bandage":1,"timber":-1,"moon_blade":1,"rubble":1.5,"currency":2,"jade":"bad"}}])
+	drops.load_data([null,{"area":"layer:9","x":22,"y":22,"items":{"bandage":1}},{"area":"layer:0","x":GameData.MAP_MIN.x*GameData.TILE-1,"y":22,"items":{"bandage":1}},{"area":"layer:0","x":512,"y":1040,"items":{"bandage":1,"timber":-1,"moon_blade":1,"rubble":1.5,"currency":2,"jade":"bad"}}])
 	test.expect(drops.save_data().size()==1 and drops.piles()[Vector2(512,1040)]=={"bandage":1},"bad locations, types, counts and non-items are ignored")
+	drops.load_data([{"area":"layer:0","x":-1,"y":22,"items":{"bandage":1}}])
+	test.expect(drops.piles().get(Vector2(-1,22))=={"bandage":1},"negative positions within the expanded world retain real cargo")
 
 func _large_bag() -> void:
 	var ui:InventoryUI=game.inventory_ui

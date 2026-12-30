@@ -17,6 +17,44 @@ const SOUTH_LANDMARKS := [
 	{"name":"三叉山林间花径","short":"林间花径","pos":Vector2i(436,399),"symbol":"flowers","hint":"西南下谷，东北接外圈山道，再沿山道南下到东崖。"},
 ]
 
+# 山名可以对应多个可到的落脚点。图签、筛选与离线行图均指向同一批实地入口。
+const APPROACHES:={
+	"qingmao":["house:home","house:bai","house:xiong"],
+	"baigu":["southland_gate","southland_ledge","southland_drift","southland_scree"],
+	"sancha":["southland_overlook","southland_hollow","southland_fir","southland_talus"],
+	"yellow_river":["southland_ferry","southland_shoal","southland_isle","southland_willow"],
+}
+const CLAN_HALLS:={"guyue":"house:ancestral","bai":"house:bai","xiong":"house:xiong"}
+
+# 图志里的家族、门派只关联有出处的地点。文字提及的邻居不能充当未知驻地。
+static func destinations(entry:Dictionary) -> Array:
+	if entry.kind==WorldDirectory.DOORS: return [entry.key]
+	if not entry.site.is_empty(): return [entry.site]
+	if entry.region=="south":
+		var local:=SouthernBorderData.entry(entry.key)
+		if CLAN_HALLS.has(local.get("id","")): return [CLAN_HALLS[local.id]]
+		var site:=SouthernBorderData.focus_site(entry.key)
+		if APPROACHES.has(site): return APPROACHES[site]
+		if SouthTerrain.STOPS.has(site): return [site]
+	elif entry.region=="central":
+		var sect:Dictionary=CentralContinentData.SECTS.get(entry.key,{})
+		if sect.has("site"): return ["c_"+sect.site]
+	return []
+
+# 两处隐蔽洞口沿用地表揭雾条件。全图、山川地表和行路都落到可互动的门前。
+static func known_house(game:Node,house:Dictionary) -> bool:
+	return house.id not in ["flower_cave","spring_cave"] or game.fog.discovered_on(house.pos,0)
+
+static func doorway(house:Dictionary) -> Dictionary:
+	var target:Vector2=house.pos+Vector2(0,40)
+	var clan:String=house.get("clan","guyue")
+	var district:String=house.get("district",{"guyue":"古月山寨","bai":"白家寨","xiong":"熊家寨"}.get(clan,""))
+	var service:=SettlementData.service(house.id)
+	var label:String={"inn":"歇脚","shop":"交易","clinic":"医治","hall":"会客","home":"民居","workshop":"工坊","archive":"学堂","tea":"茶叙","atelier":"加工","post":"驿务"}.get(service,"入口")
+	if house.get("kind","")=="cave": label="洞口"
+	return {"id":"house:"+house.id,"kind":"house","name":house.name,"pos":TerrainLayers.cell_at(target),
+		"target":target,"house":house,"district":district,"label":label,"text":house.hint}
+
 # 图面和地点索引使用同一份可见地点。建筑坐标始终指向门前。
 static func known(game: Node, layer: int) -> Array[Dictionary]:
 	var places:Array[Dictionary]=[]
@@ -33,7 +71,7 @@ static func known(game: Node, layer: int) -> Array[Dictionary]:
 	if game.fog.discovered_on(SettlementWalls.GATE,0):
 		places.append({"name":"古月寨东门","pos":SettlementWalls.GATE,"kind":"地标"})
 	for house in World.HOUSE_DATA:
-		if house.id in ["flower_cave","spring_cave"] and not game.fog.discovered_on(house.pos,0): continue
+		if not known_house(game,house): continue
 		places.append({"name":house.name,"pos":house.pos+Vector2(0,40),"kind":"建筑","house":house})
 	for site in World.EXPLORATION_SITES:
 		var pos:=Vector2(site.pos)*GameData.TILE+Vector2.ONE*GameData.TILE*0.5
@@ -59,7 +97,9 @@ static func known(game: Node, layer: int) -> Array[Dictionary]:
 	for landmark in World.LANDMARKS:
 		var pos:=Vector2(landmark.pos)*GameData.TILE
 		if game.fog.discovered_on(pos,0):
-			places.append({"name":landmark.name,"pos":pos,"kind":"地标"})
+			var place:={"name":landmark.name,"pos":pos,"kind":"地标"}
+			if landmark.has("hint"): place.hint=landmark.hint
+			places.append(place)
 	for landmark in SOUTH_LANDMARKS:
 		var pos:=TerrainLayers.center(landmark.pos)
 		if not game.fog.discovered_on(pos,0): continue

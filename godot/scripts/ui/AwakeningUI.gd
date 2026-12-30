@@ -25,7 +25,7 @@ func _ready() -> void:
 	add_child(shade)
 	panel=PanelContainer.new()
 	UIStyle.fill(panel)
-	panel.add_theme_stylebox_override("panel",UIStyle.box(Color("102321"),Color("72816a"),12))
+	panel.add_theme_stylebox_override("panel",UIStyle.surface(8))
 	add_child(panel)
 	resized.connect(_layout)
 	_layout()
@@ -37,7 +37,7 @@ func _ready() -> void:
 	var icon:=GuArt.portrait(56)
 	icon.texture=GuArt.texture("hope_gu")
 	header.add_child(icon)
-	title=UIStyle.label("希望蛊 · 开窍",24,UIStyle.GOLD)
+	title=UIStyle.title("希望蛊 · 开窍")
 	title.size_flags_horizontal=SIZE_EXPAND_FILL
 	title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	header.add_child(title)
@@ -47,10 +47,9 @@ func _ready() -> void:
 	view.custom_minimum_size.y=200
 	view.size_flags_vertical=SIZE_EXPAND_FILL
 	content.add_child(view)
-	progress=ProgressBar.new()
-	progress.max_value=DURATION
+	progress=UIStyle.meter(0,DURATION,UIStyle.JADE)
+	progress.step=0.01
 	progress.custom_minimum_size.y=6
-	progress.show_percentage=false
 	content.add_child(progress)
 	description=UIStyle.label("",16)
 	description.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -60,6 +59,7 @@ func _ready() -> void:
 	content.add_child(buttons)
 	begin_button=UIStyle.button("引动希望蛊 · 开始开窍",begin)
 	begin_button.size_flags_horizontal=SIZE_EXPAND_FILL
+	UIStyle.primary(begin_button)
 	buttons.add_child(begin_button)
 	close_button=UIStyle.button("暂不引动 · 返回",close)
 	buttons.add_child(close_button)
@@ -81,6 +81,7 @@ func unavailable() -> String:
 	return ""
 
 func open() -> void:
+	view.preview.likeness=game.player.likeness
 	playing=false
 	committed_here=false
 	completed=game.player.aperture.is_open()

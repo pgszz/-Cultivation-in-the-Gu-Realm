@@ -2,11 +2,15 @@ extends Control
 
 const RECORDS := preload("res://scripts/data/PilgrimageRecords.gd").ENTRIES
 const HINTS := {
+	"dufu":"从人烟山北上，经中洲驿路抵风柳滩，往东北可找到腐毒草原的雪柳。",
+	"yueya":"按 M 选五域全图，点北原可标记月牙湖行营。沿岸东行能到石林。",
+	"yutian":"从碧龙江北上，经中洲驿路可到玉田草场。向西去葱谷，东行往草府。",
+	"wangting":"北原中央可步行到王庭外原。王庭福地与真阳楼只供查阅。",
 	"qingmao":"寨外可向南走竹林古道，也可向东翻越云脊。主地图以 M 打开。",
 	"huanglong":"从低地竹湾南下到渡口营。上游、江心洲和下游都有桥，可沿任一岸折返。",
 	"baigu":"从熊家寨经山脚望溪台南下，穿过石峡。也能沿黄龙江东岸绕入枯松坳。",
 	"sancha":"从杉林驿棚沿东线南下，或从白骨山东石门往东。三脊间有多条山道。",
-	"shang":"商家城目前是独立商区。按 M 打开南疆地图，选中商家城后可随商队出发。"
+	"shang":"从南疆地图标记商量山。走到山道按 E 进商区，也可随商队前往。"
 }
 var game:Node
 var atlas:=preload("res://scripts/ui/PilgrimageMap.gd").new()
@@ -36,7 +40,7 @@ func _ready() -> void:
 	row.add_child(left)
 	var top:=HBoxContainer.new()
 	left.add_child(top)
-	heading=UIStyle.label("",22,UIStyle.GOLD)
+	heading=UIStyle.section("")
 	heading.size_flags_horizontal=SIZE_EXPAND_FILL
 	top.add_child(heading)
 	progress=UIStyle.label("",15,UIStyle.JADE)
@@ -61,7 +65,7 @@ func _ready() -> void:
 		nav.add_child(button)
 	section=UIStyle.label("",14,UIStyle.DIM)
 	card.add_child(section)
-	caption=UIStyle.label("",21,UIStyle.GOLD)
+	caption=UIStyle.detail_title("")
 	caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(caption)
 	text=UIStyle.rich(16)

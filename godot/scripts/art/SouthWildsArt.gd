@@ -43,22 +43,22 @@ static var _fork_arms:Dictionary={}
 static func draw(world:Node2D,view:Rect2) -> void:
 	if view.end.y<=SOUTH.START_Y*TILE or world.layer!=0: return
 	var x0:=maxi(1,floori(view.position.x/TILE))
-	var x1:=mini(WIDTH-1,ceili(view.end.x/TILE))
+	var x1:=mini(SouthTerrain.OLD_SIZE-2,ceili(view.end.x/TILE))
 	var y0:=maxi(SOUTH.START_Y,floori(view.position.y/TILE))
-	var y1:=mini(GameData.MAP_H-1,ceili(view.end.y/TILE))
+	var y1:=mini(SouthTerrain.OLD_SIZE-2,ceili(view.end.y/TILE))
 	if x0>=x1 or y0>=y1: return
 	var tiles:PackedByteArray=world.map
 	var roads:Dictionary=world.road_tiles
 	var heights:PackedByteArray=world.blocks.heights if world.blocks!=null else PackedByteArray()
 	for y in range(y0,y1):
 		for x in range(x0,x1):
-			var idx:=y*WIDTH+x
+			var idx:=GameData.surface_index(x,y)
 			if roads.has(idx): continue
 			var grain:=((idx*7919)^(x*x*23+y*911))%997
 			var p:=Vector2(x*TILE+16,y*TILE+16)
 			if x<160:
 				if tiles[idx]==WATER:
-					_river(world,tiles,idx,p,grain)
+					_river(world,p,grain)
 				elif tiles[idx]==GameData.T_DIRT and grain%8==0:
 					_sand(world,p,grain)
 				continue
@@ -102,7 +102,7 @@ static func _backroad_scenery(w:Node2D,view:Rect2) -> void:
 			_blossoms(w,TerrainLayers.center(bed),x-437)
 
 static func _intact_shoulder(w:Node2D,cell:Vector2i) -> bool:
-	if w.road_tiles.has(cell.y*WIDTH+cell.x) or w.blocks.floor_hp(cell,0)<=0: return false
+	if w.road_tiles.has(GameData.surface_index(cell.x,cell.y)) or w.blocks.floor_hp(cell,0)<=0: return false
 	return w.tile_at(cell.x,cell.y) in [GameData.T_DIRT,GameData.T_GRASS,GameData.T_FLOWER]
 
 static func _mooring(w:Node2D,p:Vector2) -> void:
@@ -195,10 +195,10 @@ static func branches(junction:Vector2i) -> Array[Dictionary]:
 # 绘制和近读各自按当前地面查询。首选路肩塌陷后依次尝试备用脚位。
 static func post_foot(w:Node2D,fork:Array) -> Vector2i:
 	var junction:Vector2i=fork[0]
-	if not w.on_surface() or not w.road_tiles.has(junction.y*WIDTH+junction.x): return NO_FOOT
+	if not w.on_surface() or not w.road_tiles.has(GameData.surface_index(junction.x,junction.y)): return NO_FOOT
 	for i in range(1,fork.size()):
 		var foot:Vector2i=fork[i]
-		var idx:=foot.y*WIDTH+foot.x
+		var idx:=GameData.surface_index(foot.x,foot.y)
 		if w.road_tiles.has(idx) or w.map[idx] not in [GameData.T_GRASS,GameData.T_FLOWER,GameData.T_DIRT]: continue
 		if w.blocks!=null and (w.blocks.height_at(foot)>0 or w.blocks.floor_hp(foot,0)<=0): continue
 		if branches(junction).size()>=3: return foot
@@ -224,7 +224,7 @@ static func _at_bridge_exit(w:Node2D,eye:Vector2,junction:Vector2i,foot:Vector2i
 	if junction!=SOUTH.BANK_ROUTE.back(): return false
 	var cell:=TerrainLayers.cell_at(eye)
 	if cell.y!=junction.y or cell.x<=foot.x or cell.x>junction.x+1: return false
-	var index:=cell.y*WIDTH+cell.x
+	var index:=GameData.surface_index(cell.x,cell.y)
 	return w.road_tiles.has(index) and not w.bridge_tiles.has(index) and w.blocks.floor_hp(cell,0)>0
 
 static func readable_post(game:Node,cursor:Vector2) -> Dictionary:
@@ -298,7 +298,7 @@ static func _silt(p:Vector2) -> Color:
 	var swirl:=sin(p.x*0.032+sin(p.y*0.016)*2.3)+0.52*cos(p.x*0.053+p.y*0.022)
 	return Color("77531b82").lerp(Color("b87b30b2"),0.5+swirl*0.30)
 
-static func _river(w:Node2D,tiles:PackedByteArray,idx:int,p:Vector2,g:int) -> void:
+static func _river(w:Node2D,p:Vector2,g:int) -> void:
 	var a:=p-Vector2(16,16)
 	var b:=p+Vector2(16,-16)
 	var c:=p+Vector2(16,16)
@@ -313,21 +313,6 @@ static func _river(w:Node2D,tiles:PackedByteArray,idx:int,p:Vector2,g:int) -> vo
 		if g%3==1:
 			w.draw_line(q+dip*3,q+dip*3+span*0.7,Color("faeab16c"),1.2,true)
 			w.draw_circle(q+span*0.8-dip,0.8,Color("f7e8b783"))
-	if tiles[idx-1]!=WATER: _bank(w,p+Vector2(-15,0),Vector2.RIGHT,g)
-	if tiles[idx+1]!=WATER: _bank(w,p+Vector2(15,0),Vector2.LEFT,g+19)
-	if tiles[idx-WIDTH]!=WATER: _bank(w,p+Vector2(0,-15),Vector2.DOWN,g+53)
-	if tiles[idx+WIDTH]!=WATER: _bank(w,p+Vector2(0,15),Vector2.UP,g+71)
-
-static func _bank(w:Node2D,p:Vector2,inward:Vector2,g:int) -> void:
-	var t:=inward.orthogonal()
-	var edge:=p+inward*(1.5+0.4*(g%7))
-	w.draw_line(p-t*16+inward*2,p+t*16+inward*2,Color("52351550"),6)
-	if g%5==0: return
-	var start:=edge-t*(5+g%11)
-	var crest:=edge+t*(g%7-3)+inward*(g%3+0.6)
-	var end:=edge+t*(3+g%13)
-	w.draw_polyline(PackedVector2Array([start,start.lerp(crest,0.45)+inward,crest,end]),Color("f2dea76b"),1.3,true)
-	if g%3==0: w.draw_circle(crest+inward*3.5,1.0,Color("f7e9bc82"))
 
 static func _sand(w:Node2D,p:Vector2,g:int) -> void:
 	for i in range(2+g%3):
@@ -359,14 +344,14 @@ static func _boat(w:Node2D,p:Vector2,beached:bool=false) -> void:
 		w.draw_polyline(PackedVector2Array([stern+Vector2(-10,1),stern+Vector2(1,9),stern+Vector2(9,-3)]),Color("eedeb6ae"),2,true)
 
 static func _bone(w:Node2D,p:Vector2,g:int) -> void:
-	# 零散露出石面的弯曲骨片，配少量断面和碎屑。
-	var q:=p+Vector2(g%7-3,g%9-4)
+	# 东石门附近世界坐标很大，细骨片在局部坐标下三角化以保留面积。
+	w.draw_set_transform(p+Vector2(g%7-3,g%9-4))
 	var axis:=Vector2.from_angle(g*2.39996)
 	var side:=axis.orthogonal()
 	var extent:=5.0+g%6
-	var root:=q-axis*extent
-	var tip:=q+axis*extent
-	var bend:=q+side*(2.0+g%4)
+	var root:=-axis*extent
+	var tip:=axis*extent
+	var bend:=side*(2.0+g%4)
 	var hue:=Color(BONE,0.4+0.05*(g%7))
 	var width:=1.5+0.5*(g%4)
 	w.draw_polyline(PackedVector2Array([root,bend,tip]),Color("524a3c70"),width+1.7,true)
@@ -376,8 +361,9 @@ static func _bone(w:Node2D,p:Vector2,g:int) -> void:
 		w.draw_circle(root,width+0.5,hue)
 		w.draw_circle(root,width*0.55,Color("897957bb"))
 	elif g%3==1:
-		w.draw_line(q-side*4,tip-side*5,Color("ddcdab89"),1.6,true)
+		w.draw_line(-side*4,tip-side*5,Color("ddcdab89"),1.6,true)
 		w.draw_circle(root-side*5,1.4,hue)
+	w.draw_set_transform(Vector2.ZERO)
 
 static func _spire(w:Node2D,p:Vector2,h:float,lean:float) -> void:
 	var top:=p+Vector2(lean,-h)
@@ -413,7 +399,7 @@ static func _landmarks(w:Node2D,view:Rect2,tiles:PackedByteArray) -> void:
 	for cell:Vector2i in BOATS:
 		var at:=Vector2(cell)*TILE+Vector2(16,16)
 		if not near.has_point(at): continue
-		var idx:=cell.y*WIDTH+cell.x
+		var idx:=GameData.surface_index(cell.x,cell.y)
 		var clear:=true
 		for offset in [-WIDTH,0,WIDTH]:
 			if tiles[idx+offset-1]!=WATER or tiles[idx+offset]!=WATER or tiles[idx+offset+1]!=WATER:

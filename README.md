@@ -1,8 +1,12 @@
 # 蛊道修仙
 
+[近看阿箬编篓](docs/screenshots/living_study_pupil_close.png) · [叶照水提灯](docs/screenshots/living_study_gift_close.png)
+
 **Cultivation in the Gu Realm** — 基于 Godot 4.3 的 2D 实时单机自由探索试玩。以《蛊真人》青茅山前期为背景，围绕蛊虫的用、养、炼与空窍修行展开，不强制复演小说剧情。
 
 当前正式蛊虫 **120 种**，人物可修行至五转。原著依据、游戏改编与未开放内容分别记录，详见 [CANON](godot/CANON.md)。
+
+[山水、城寨与蛊术演示](docs/screenshots/landscape_depth.mp4) · [同机位对比，左旧右新](docs/screenshots/landscape_comparison.mp4) · [五域山河与动作细节](docs/development/山水光影与动作.md)
 
 ![青茅山关键人物与独立动作](docs/screenshots/canon_people_gallery.png)
 
@@ -10,13 +14,15 @@
 
 **Windows 64 位试玩包**可直接分享完整 ZIP。解压后打开 `Gudao-Win64` 文件夹，双击 `Gudao.exe`，让同目录的 `Gudao.pck` 与它保持在一起。无需安装 Godot 或 Python。试玩包使用独立的角色目录，见[游戏指南](godot/README.md#启动与角色)。
 
+**五域整合版**在游戏之外还带有离线行图、五域山河总图、五张分域图、地标图鉴、街巷门牌、商家城街图和六条行程示例。解压后直接打开 `五域行图.html`，也可查阅[行图说明](docs/design/五域连续世界地图.md#离线行图)和[打包步骤](docs/development/开发检查清单.md#复现五域行图和-windows-整合包)。
+
 **从源码启动**需要 Godot 4.3 标准版，使用 GL Compatibility 渲染器。Windows 双击 [start_game.cmd](start_game.cmd)，启动器先完成资源导入与检查，再打开角色选择。也可用 Godot 项目管理器导入 [godot/project.godot](godot/project.godot)，等待导入完成后按 F5。
 
 初次安装、手动指定引擎与开局路线见 [快速上手](docs/快速上手指南.md)；完整键位和游玩说明见 [游戏指南](godot/README.md)。Python 3.10+ 仅用于仓库检查脚本，游戏运行不依赖 Python。已有 Windows 验证记录，其他平台尚未验收。
 
 ## 当前可玩内容
 
-玩家是同时代的独立角色，从凡人开局，修行至五转巅峰。可从古月寨沿多条山路南下，走到黄龙江、白骨山和三叉山，自选次序或中途折返。**P** 只查阅[三域见闻](docs/design/远游纪年.md)。
+玩家是同时代的独立角色，从凡人开局，修行至五转巅峰。新角色在南疆的可通行探索点旁随机出生，继续游戏时回到存档位置。按 **M** 标记步行目的地，按 **Q** 寻找古月寨地下溶洞的开窍花海。**P** 只查阅[三域见闻](docs/design/远游纪年.md)。
 
 想往南走，可以在岔口看木牌，或在渡口营、崖下营和谷底营按 **E** 问路。开窍后可按 **Q** 查未来两分钟的蛊粮缺口。打开 **M** 搜索已经发现的物资，给沿途想再来的地方留一枚能改名的个人图钉。回寨后可凭先前的[踏查记录](godot/README.md#可选山寨委托)交付委托。
 
@@ -24,18 +30,26 @@
 
 | 内容 | 当前范围 | 详细说明 |
 | --- | --- | --- |
-| 地表与地下 | 480×480 格地表、25 处建筑入口、44 处野外探索点，白家与熊家各九处建筑。黄龙江沙洲、白骨山枯松径与石板隘、三叉山花径可双向步行。地下有两层 128×96 洞网 | [地图设计](docs/design/地图设计.md)、[南境步行路线](docs/design/地图设计.md#南境步行路线) |
+| 地表与地下 | **M → 五域全图**。地表共 2432×1920 格，五域连续通行，可步行或行舟。203 处踏查点含 28 营，130 处建筑入口，另有两层 128×96 洞网 | [五域地图与行路](docs/design/五域连续世界地图.md) · [实机全图](docs/screenshots/five_regions.png) · [五域实景与柜台](docs/screenshots/README.md#五域连续世界与行图--2026-12-29) · [离线行图](docs/design/五域连续世界地图.md#离线行图) · [地图设计](docs/design/地图设计.md) |
+| 时辰与天气 | 按 **T** 或点左上角天气看五域预报。早晨、中午、傍晚、深夜随青茅历轮转，四季影响 16 种天气。恶劣天气提前 8 秒预警 | [时段、天气与避险](docs/design/时辰与天气.md) · [实机短片](docs/screenshots/weather_journey.mp4) |
 | 探索与交互 | 随行小地图、山志就近定位、可拖动概览、分类搜索与跨层标点。支持攀山、横凿山洞、游泳、挖连片浅坑、砍倒树竹、[击飞撞物](docs/design/环境破坏系统设计.md#人物击飞与碰撞)、破墙通行和房屋地板修缮，水火霜可联动破岩 | [地图设计](docs/design/地图设计.md#地图交互)、[环境破坏](docs/design/环境破坏系统设计.md)、[元素反应](docs/design/元素碰撞反应.md) |
-| 南疆与商家城 | 29 处山川、23 家族的地理志；商家城独立商区可行走，提供演武、赌石、交易和订单 | [南疆地理志](docs/design/南疆地图与家族.md)、[商家城](docs/design/商家城与演武赌石.md) |
-| 单人对练 | 商家城演武场可练拳脚、险避反击和蛊术对波。开窍后按 G 为自己和电脑陪练配蛊，可试五套杀招与拆招。[对波短片](docs/screenshots/duel_clash.mp4) | [练习方法](godot/README.md#演武场单人对练)、[对战规则](docs/design/多人联机详细设计.md#双方面对面的切磋规则) |
+| 南疆与商家城 | 29 处山川、23 家族的地理志；搜“赌石坊”可预览商家城街图，进城后按 M 点门牌引路。提供演武、赌石、交易和订单 | [南疆地理志](docs/design/南疆地图与家族.md)、[商家城](docs/design/商家城与演武赌石.md) |
+| 五域目录 | **M → 按原著整理**，查阅 164 条有正文依据的地名、家族、门派等记录。切换“游戏地点”可看其余 85 条。各域详图的“全境踏查”可选街市、补给营地或待踏查地点。“在售补给”可按货品查找营业店铺并标记门前 | [地图设计](docs/design/地图设计.md#五域目录) · [沿路指引](docs/screenshots/five_route.png) |
+| 北原山川 | M → 五域全图 → 北原，可查出处和标记路线。从人烟山或碧龙江北上，经中洲驿路步行到北原。21 处踏查点含 4 个营地 | [北原山川与步行路线](docs/design/北原山川.md) |
+| 东海舆图 | M → 东海地图，查阅海域、岛屿和势力关系。27 条记录中，10 处有相对位置依据，5 处用菱形示意，12 条只收录文字。东海地表 30 个落脚点，入海自动登舟 | [东海舆图与出处](docs/design/东海舆图.md) |
+| 中洲山河志 | M → 中洲地图，按地名或门派查 21 条地理记录与十大古派。图上区别有据方位和推定落点，20 处可标地表，加上补充地名与自设关津共 27 处可踏查 | [中洲山河志](docs/design/中洲山河志.md) |
+| 西漠地理志 | M → 五域全图 → 西漠，查阅 15 处地名和正文依据，可预览商路。连通地表共 29 处，韩家村等四地有柜台 | [西漠地理志](docs/design/西漠地理志.md) |
+| 单人对练 | 商家城演武场可练拳脚、险避反击和蛊术对波。开窍后按 G 为自己和电脑陪练配蛊，可试五套杀招与拆招。[三种喷法与持续对波](docs/screenshots/attack_streams.mp4) · [六式与各类蛊术](docs/screenshots/attack_vfx.mp4) | [练习方法](godot/README.md#演武场单人对练)、[对战规则](docs/design/多人联机详细设计.md#双方面对面的切磋规则) |
 | 近战与破防 | 凡人也能右键架招、左键反打。强盗残血追击，成年妖兽受伤狂怒，战后按 G 收取遗物和猎获。连续攻击同一墙段能打开缺口 | [近战与反击](godot/README.md#近战与反击)、[建筑耐久](docs/design/环境破坏系统设计.md#建筑耐久与硬度) |
-| 人物与社交 | 31 名普通移动人员（含南境散商柳禾）及方源、方正、白凝冰、青书。24 套固定形象与 [NPC 分层素材库](docs/development/ART.md#npc-分层素材库)生成的 [28 种不同搭配](docs/screenshots/README.md#npc-分层外观与动作--2026-12-14)，含日程、交流、交易、赠礼、盗窃和伤亡记录 | [人员系统](docs/design/人员活动系统设计.md)、[关键人物](docs/design/青茅山关键人物.md) |
+| 人物与社交 | [十二套开局形貌](docs/screenshots/living_choose.png)。111 名移动人员含 76 名街坊、柳禾等 31 名行人及四位原著人物。19 个街区另有 57 位新店主。可[寻访](docs/screenshots/living_roster.png)、捎信、互相包扎和见证手艺传承。37 对亲友有各自的心事，能在[听潮港看送灯](docs/screenshots/living_lantern_give.png)，隔天再去听后话 | [人员系统](docs/design/人员活动系统设计.md)、[街坊实机图](docs/screenshots/README.md#街坊往来与山野生态--2026-12-30)、[关键人物](docs/design/青茅山关键人物.md) |
 | 开窍与修行 | 凡人开局，希望蛊开窍；创建时固定随机资质，一至五转温养/冲关、同转舍利与四五转原创资质蛊 | [开窍](docs/design/希望蛊开窍系统.md)、[资质与舍利](docs/design/百蛊扩充.md) |
 | 用、养、炼 | 120 种正式蛊的独立插画、实例、专属供养与能力。1–9 催动，Z / X 翻页，Q 定位任一已炼化的体内蛊。另有三条二转合炼路线 | [多蛊操作](godot/README.md#同时使用多只蛊)、[名录总索引](docs/design/蛊虫图鉴.md)、[供养](docs/design/蛊虫饥饿度系统设计.md)、[合炼](docs/design/蛊虫升炼系统.md) |
-| 身体与生态 | [身体页](docs/screenshots/body_overview.png)可点选 15 组部位。按住 Shift 瞄准人物四肢，刃击可造成[断肢](godot/README.md#瞄准四肢与止血)。另有 20 种肉身蛊、七种动物、两种独立妖兽及 16 处栖息地 | [人体](docs/design/人体结构系统设计.md)、[肉身蛊](docs/design/肉身状态蛊.md)、[动物](docs/design/动物系统设计.md)、[妖兽](docs/design/妖兽系统设计.md) |
+| 身体与生态 | [身体页](docs/screenshots/body_overview.png)可点选 15 组部位。按住 Shift 瞄准人物四肢，刃击可造成[断肢](godot/README.md#瞄准四肢与止血)。另有 20 种肉身蛊、七种动物、两种独立妖兽及 41 处栖息地，狼与赤狐会追猎，幼兽会跟群 | [人体](docs/design/人体结构系统设计.md)、[肉身蛊](docs/design/肉身状态蛊.md)、[动物](docs/design/动物系统设计.md)、[妖兽](docs/design/妖兽系统设计.md) |
 | 角色与保存 | 多角色选择、人物状态明细、独立角色存档 version 8，死亡永久作废 | [人物状态](docs/guides/PLAYER_STATUS.md)、[存档规则](docs/development/技术方案.md#存档) |
 
-背包、空窍与快捷位分别管理。击杀不奖励修为，玩家可通过采集、[野外拾取](godot/README.md#野外掉落与拾取)、交易和可选委托维持供养。商家城为单独商区。地理志中的其他远地仍有部分仅供查阅；完整五域、NPC 持蛊修炼、完整野生寄生生态、未炼化蛊供养、多人及专服尚未开放。
+**第一次远行**　按 M 进入五域全图，搜“归帆埠”并按回车，点「街巷」找鱼市、船舍与草药屋。选好房屋后点「标记门前」，关图后沿金线步行，东海下水自动行舟。也能在[单文件离线行图](docs/design/五域连续世界地图.md#离线行图)中按图查 203 个地标，规划两地行程，导出山河全图、街巷门牌和地标图鉴。
+
+背包、空窍与快捷位分别管理。击杀不奖励修为，玩家可通过采集、[野外拾取](godot/README.md#野外掉落与拾取)、交易和可选委托维持供养。南疆地理志 29 个地名均可定位到缩尺地表，商量山城门通往独立商区。原著全域城镇与势力、NPC 持蛊修炼、完整野生寄生生态、未炼化蛊供养、多人及专服尚未开放。
 
 ## 文档导航
 
@@ -51,6 +65,16 @@
 
 ## 检查项目
 
+**AI 辅助开发**　Windows 双击根目录的 [AI工作台.cmd](AI工作台.cmd)，或在仓库根目录运行 `python -X utf8 tools/ai.py desk` 后打开打印的本地页面。选一个主题、补充要求，点“复制任务给 AI”。工作台还能查脚本、技能、测试和最近复盘。使用说明见 [AI 协作与验证](docs/development/AI协作.md)。
+
+```powershell
+python -X utf8 tools/ai.py doctor
+python -X utf8 tools/ai.py plan 地图移动卡顿
+python -X utf8 tools/ai.py check 天气 --visual --report
+```
+
+源码调试运行时，进入角色后按 **F12** 打开[开发调试台](docs/development/开发调试台.md)，可观察运行状态、检查碰撞并进入临时沙盒试验。
+
 在仓库根目录执行；将引擎示例路径替换为本机实际位置。
 
 ```powershell
@@ -58,7 +82,7 @@ python -X utf8 tools/check_docs.py
 python -X utf8 tools/check_game.py --godot 'C:/Tools/Godot/Godot_v4.3-stable_win64_console.exe' --checks canontest --timeout 240
 ```
 
-游戏检查自动隔离工程与测试存档。各次运行的源码快照、断言、截图与限制统一记录在 [VALIDATION](godot/VALIDATION.md)，不能把历史通过数视为当前完整版本已经验收。
+游戏检查自动隔离工程与测试存档。默认保留最近 3 次成功和最近 1 次失败的完整副本。需要长期复用某次工程时，在该次命令末尾加 `--keep-project`。报告、日志和指定截图的保存位置见[自动清理说明](docs/development/开发检查清单.md#测试副本自动清理)。各次验证的断言与限制见 [VALIDATION](godot/VALIDATION.md)。
 
 ## 仓库与许可
 

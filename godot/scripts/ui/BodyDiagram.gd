@@ -154,8 +154,8 @@ func _draw() -> void:
 			InjuryArt.stamp(self,InjuryArt.STAIN,Vector2.ZERO,Vector2(area.z,area.w)*0.72,Color(1.15,0.8,0.78,0.86))
 			InjuryArt.stamp(self,InjuryArt.TEAR if cloth else InjuryArt.SCRATCH,Vector2.ZERO,Vector2(area.z,area.w)*0.68)
 	draw_set_transform(Vector2.ZERO)
-	_marker(selected,UIStyle.GOLD)
-	if hovered!="" and hovered!=selected: _marker(hovered,UIStyle.JADE)
+	_marker(selected,UIStyle.JADE)
+	if hovered!="" and hovered!=selected: _marker(hovered,UIStyle.GOLD)
 
 func _marker(id: String, tint: Color) -> void:
 	var point:Vector2=hit_regions[id].get_center()

@@ -129,7 +129,7 @@ func receive(source: Node2D, damage: float, element: String, push: Vector2, blad
 		var perfect:=guard_left>=CombatBalance.GUARD_TIME-CombatBalance.PARRY_TIME
 		guard_left=0
 		var contact:=p.position+toward*21+Vector2.UP*19
-		game.fx.burst(contact.x,contact.y,UIStyle.GOLD if perfect else UIStyle.JADE,18 if perfect else 7,155,0.23)
+		game.fx.gu.emit("block",contact,"",0.26,{"angle":toward.angle(),"perfect":perfect})
 		if perfect:
 			if source is Enemy:
 				source.stun=maxf(source.stun,CombatBalance.STAGGER)
@@ -145,12 +145,13 @@ func receive(source: Node2D, damage: float, element: String, push: Vector2, blad
 			p.atk_cd=0
 			flash=0.23
 			game.shake=minf(9,game.shake+4)
-			game.fx.ring(contact.x,contact.y,UIStyle.GOLD,5,54,0.23)
 			game.fx.impact_mark(contact,toward,false)
 			sound("parry")
 			return false
 		damage*=CombatBalance.GUARD_DAMAGE
 		game.fx.text(p.position.x-18,p.position.y-72,"卸力",UIStyle.JADE,15)
+	else:
+		game.fx.gu.emit("punch",p.position+GuVfx.CAST_HEIGHT,"",0.23,{"angle":push.angle(),"strong":damage>=12.0})
 	game.damage_player(damage,element,push,blade)
 	return true
 

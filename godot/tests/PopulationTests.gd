@@ -2,7 +2,7 @@ class_name PopulationTests
 extends RefCounted
 
 const ExchangeTests = preload("res://tests/ExchangeTests.gd")
-const POPULATION_SIZE := 35 # 原有三十人、四名同代人物、南境行商。
+const POPULATION_SIZE := 111 # 旧 35 人和 19 街区各四位街坊。
 
 var game: Node
 var checked:=0
@@ -59,12 +59,12 @@ func run(main: Node) -> void:
 		expect(person in game.active_npcs() and not game.enemies.any(func(enemy:Enemy): return enemy.get_instance_id()==person.get_instance_id()),"person participates in interaction and combat without becoming wildlife "+person.resident_id)
 		expect(not population.outdoor_blocked(person.position),"person starts outside terrain and buildings "+person.resident_id)
 		for i in person.route.size():
-			var from:=Vector2i(person.route[i]/32)
-			var to:=Vector2i(person.route[(i+1)%person.route.size()]/32)
+			var from:=TerrainLayers.cell_at(person.route[i])
+			var to:=TerrainLayers.cell_at(person.route[(i+1)%person.route.size()])
 			var id:=str(from)+str(to)
 			if links.has(id): continue
 			links[id]=true
-			expect(not population.navigation.get_id_path(from,to).is_empty(),"route is connected through the actual map "+id)
+			expect(not population.graph_for(person).get_id_path(from,to).is_empty(),"route is connected through the actual map "+id)
 	expect(roles.size()==9,"ordinary occupations and canon cultivators have separate roles")
 	for frame in 320: population.tick(0.1)
 	var moved:=0
@@ -184,6 +184,23 @@ func run(main: Node) -> void:
 	escort.target=null
 	population.find_target(escort)
 	expect(escort.target==bandit,"caravan escort acquires a nearby bandit to defend the party")
+	# 保留前面的近战场地。另挑一条足以容纳双方半径的直线，模拟旧路线引向对手背后。
+	var side:=Vector2.ZERO
+	for axis:Vector2 in [Vector2.RIGHT,Vector2.LEFT,Vector2.DOWN,Vector2.UP]:
+		var candidate:=bandit.position+axis*48
+		if population.outdoor_blocked(candidate,escort.radius) or not population.clear_line(candidate,bandit.position): continue
+		if population.outdoor_blocked(bandit.position+axis*33,escort.radius): continue
+		side=axis
+		break
+	expect(side!=Vector2.ZERO,"clear close approach from an open side of the bandit")
+	escort.position=bandit.position+side*48
+	escort.path=PackedVector2Array([bandit.position-side*110])
+	escort.path_index=0
+	escort.replan_left=0.4
+	population.update_person(escort,0.25)
+	var final_gap:float=(escort.position-bandit.position).dot(side)
+	expect(final_gap>=32.99 and final_gap<=42 and escort.path.is_empty() and escort.replan_left==0,"close pursuit discards the stale path and stops before crossing the opponent")
+	expect(not game.world.collides(escort.position.x,escort.position.y,escort.radius),"the approach still obeys surface collision")
 	var guard:WorldPerson=population.actors.guyue_patrol_0
 	guard.position=citizen.position+Vector2(40,0)
 	citizen.take_damage(1,game)
@@ -229,13 +246,20 @@ func run(main: Node) -> void:
 	expect(game.world.in_interior and not population.actors.caravan_merchant.visible,"loading inside a building keeps outdoor people hidden")
 	game.exit_house(false)
 	var data:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH))
-	# 旧 34 人快照只缺这位散商。原领队货物、伤亡和各人的行程均应保留。
+	# 真实的旧档没有柳禾和各地街坊，须逐人保留当年的货物、伤亡及所在位置。
 	var legacy:Dictionary=data.population.duplicate(true)
 	legacy.people.erase(PopulationSystem.SOUTH_TRADER)
+	legacy.erase("streets")
+	for id:String in legacy.people.keys():
+		if id.begins_with("neighbor_"): legacy.people.erase(id)
 	population.load_data(legacy,true)
 	var restored:=population.save_data()
 	var newcomer:Dictionary=restored.people[PopulationSystem.SOUTH_TRADER]
 	restored.people.erase(PopulationSystem.SOUTH_TRADER)
+	expect(restored.people.size()==POPULATION_SIZE-1 and population.locals.size()==76,"old settlement census gains all street neighbours")
+	for local in population.locals:
+		expect(restored.people.has(local.resident_id) and not local.dead,"old census adds "+local.resident_id)
+		restored.people.erase(local.resident_id)
 	expect(legacy.people.size()==34 and JSON.stringify(restored.people)==JSON.stringify(legacy.people),"adding the local trader leaves all 34 saved residents intact")
 	expect(newcomer.possessions.items.moon_petals==20 and not newcomer.dead and population.stock.bandage==2,"old save adds one living trader with separate supplies")
 	data.erase("population")
@@ -278,7 +302,7 @@ func long_journey(population: PopulationSystem) -> void:
 		stalled=stalled+1 if not waiting and step<0.01 else 0
 		longest_stall=maxi(longest_stall,stalled)
 		var cell:=TerrainLayers.cell_at(trader.position)
-		on_road=on_road and game.world.road_tiles.has(cell.y*GameData.MAP_W+cell.x) and not game.world.collides(trader.position.x,trader.position.y,trader.radius)
+		on_road=on_road and game.world.road_tiles.has(GameData.surface_index(cell.x,cell.y)) and not game.world.collides(trader.position.x,trader.position.y,trader.radius)
 		if goal!=trader.route_index:
 			arrivals+=1
 			var camp:=PopulationSystem.site("southland_ledge" if goal==0 else "southland_hollow")

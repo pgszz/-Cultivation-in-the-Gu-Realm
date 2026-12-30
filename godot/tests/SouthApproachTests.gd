@@ -23,6 +23,7 @@ func _run() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	test.game=game
 	await test.start_character(false)
@@ -58,7 +59,7 @@ func _place(id:String) -> Dictionary:
 
 func _south_hidden() -> bool:
 	for key in game.fog.explored:
-		if int(key)>=World.SouthWilds.START_Y*GameData.MAP_W: return false
+		if GameData.surface_cell(int(key)).y>=World.SouthWilds.START_Y: return false
 	for place in MapPlaces.known(game,0):
 		if place.has("symbol") or String(place.get("site",{}).get("id","")).begins_with("southland_"): return false
 	return true

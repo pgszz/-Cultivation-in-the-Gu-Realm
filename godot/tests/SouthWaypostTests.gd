@@ -30,6 +30,7 @@ func _run() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	test.game=game
 	await test.start_character(false)
@@ -109,6 +110,8 @@ func _silent_tile(cell:Vector2i,label:String) -> void:
 	await _move_mouse(TerrainLayers.center(cell))
 	var after:=root.get_texture().get_image()
 	var mouse:Vector2=game.get_global_mouse_position()
+	if TerrainLayers.cell_at(mouse)!=cell:
+		print("WAYPOST CURSOR target=",cell," mouse=",mouse," viewport=",root.get_mouse_position()," wanted=",view*TerrainLayers.center(cell)," focus=",root.has_focus()," window=",root.size)
 	test.expect(TerrainLayers.cell_at(mouse)==cell,"cursor actually reached "+label)
 	var block:Dictionary=world.aimed_block(game.player.position,mouse,640)
 	test.expect(block.is_empty() if world.in_interior else block.get("cell")==cell,"valid inspection target "+label)
@@ -202,14 +205,13 @@ func _fork(i:int) -> void:
 				if mini(a.x,b.x)<junction.x and junction.x<maxi(a.x,b.x):
 					linked=true
 					for tx in range(mini(a.x,b.x),maxi(a.x,b.x)+1):
-						if not world.road_tiles.has(junction.y*GameData.MAP_W+tx): linked=false
+						if not world.road_tiles.has(GameData.surface_index(tx,junction.y)): linked=false
 		test.expect(linked and arm.axis.is_equal_approx(Vector2(arm.next-junction).normalized()),"painted arrow follows road "+str(arm.next))
 		words[arm.direction]=arm.place
 	test.expect(words==EXPECTED[i] and words.size()==Art.branches(junction).size(),"all destinations and compass headings "+name)
-	if i>=6:
-		for shoulder:Vector2i in fork.slice(1):
-			test.expect(Art.post_foot(world,[junction,shoulder])==shoulder,"dry non-road shoulder "+str(shoulder))
-		test.expect(world.road_tiles.has(junction.y*GameData.MAP_W+junction.x),"branch meets the main road "+name)
+	for shoulder:Vector2i in fork.slice(1):
+		test.expect(Art.post_foot(world,[junction,shoulder])==shoulder,"dry non-road shoulder "+str(shoulder))
+	test.expect(world.road_tiles.has(GameData.surface_index(junction.x,junction.y)),"branch meets the main road "+name)
 	var p:=TerrainLayers.center(foot)
 	var stand:=p+Vector2.DOWN*64
 	for axis in [Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT,Vector2.UP]:
@@ -230,7 +232,7 @@ func _fork(i:int) -> void:
 		await _pine_entry(fork)
 	elif i>=6:
 		var approach:=Vector2i(foot.x,junction.y)
-		test.expect(world.road_tiles.has(approach.y*GameData.MAP_W+approach.x),"approach on the actual west bank road "+name)
+		test.expect(world.road_tiles.has(GameData.surface_index(approach.x,approach.y)),"approach on the actual west bank road "+name)
 		await _look(TerrainLayers.center(approach),1.0)
 		await _point()
 		_check_panel(foot,name+" from road")
@@ -287,7 +289,7 @@ func _bridge_walk() -> void:
 			var at:=TerrainLayers.cell_at(pos)
 			if pos!=TerrainLayers.center(at): continue
 			var shown:=not Art.readable_post(game,Vector2.INF).is_empty()
-			test.expect(world.road_tiles.has(at.y*GameData.MAP_W+at.x) and not world.water_at(pos),"walk the dry bridge and bank "+str(at))
+			test.expect(world.road_tiles.has(GameData.surface_index(at.x,at.y)) and not world.water_at(pos),"walk the dry bridge and bank "+str(at))
 			test.expect(shown==(at==junction or at==Vector2i(79,452)),"read only at the visible turn off the bridge "+str(at))
 		await _look(game.player.position,1.0)
 		await _point()
@@ -305,7 +307,7 @@ func _bridge_walk() -> void:
 		_check_panel(foot,"recorded stop "+str(pos))
 		test.expect(not hud._near_post().get("pointed",false),"both measured stops read automatically")
 	var explored:Dictionary=game.fog.explored.duplicate()
-	game.fog.explored.erase(foot.y*GameData.MAP_W+foot.x)
+	game.fog.explored.erase(GameData.surface_index(foot.x,foot.y))
 	await _point()
 	test.expect(not hud.post_rect.has_area() and not game.fog.discovered(sign),"bridge approach never reveals a hidden sign")
 	game.fog.explored.merge(explored)
@@ -357,13 +359,13 @@ func _controls() -> void:
 	await _point(face)
 	test.expect(not hud.post_rect.has_area(),"pause hides sign")
 	game.paused=false
-	var key:=foot.y*GameData.MAP_W+foot.x
+	var key:=GameData.surface_index(foot.x,foot.y)
 	game.fog.explored.erase(key)
 	await _point(face)
 	test.expect(not hud.post_rect.has_area() and not game.fog.discovered(p),"undiscovered shoulder remains undiscovered")
 	game.fog.reveal(approach,game.fog.radius_world())
 	var board:=TerrainLayers.cell_at(face)
-	game.fog.explored.erase(board.y*GameData.MAP_W+board.x)
+	game.fog.explored.erase(GameData.surface_index(board.x,board.y))
 	await _point(face)
 	test.expect(not hud.post_rect.has_area() and not game.fog.discovered(face),"a revealed foot alone cannot expose an undiscovered board")
 	game.fog.reveal(approach,game.fog.radius_world())
@@ -375,7 +377,7 @@ func _controls() -> void:
 	for id in ["eye_l","eye_r"]: game.player.body.parts[id].destroyed=false
 	game.fog._process(0)
 	var obstacle:=foot+Vector2i.DOWN
-	var index:=obstacle.y*GameData.MAP_W+obstacle.x
+	var index:=GameData.surface_index(obstacle.x,obstacle.y)
 	var previous:int=world.blocks.heights[index]
 	world.blocks.heights[index]=2
 	await _point(face)

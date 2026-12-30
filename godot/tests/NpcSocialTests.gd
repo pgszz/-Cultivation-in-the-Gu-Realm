@@ -119,8 +119,12 @@ func run(main: Node) -> void:
 	test.expect(game.get_viewport_rect().encloses(sight.get_global_rect()) and not sight.get_global_rect().intersects(game.hud.player_panel.get_global_rect()) and sight.get_global_rect().end.x<=game.get_viewport_rect().size.x-164,"strip fits between actual player HUD and minimap")
 	for card:NpcSightCard in sight.cards.values():
 		test.expect(game.active_npcs().has(card.person) and game.fog.can_see(card.person.position),"each card belongs to a currently visible scene person")
-		var cell:=NpcAppearance.region(card.person.get_appearance(),0)
-		test.expect(cell.encloses(card.head.region) and card.head.region.size.y<cell.size.y,"portrait crops the actual actor's head")
+		var painting:=PortraitArt.framed(card.person)
+		if painting!=null:
+			test.expect(card.head.atlas==painting.atlas and painting.region.encloses(card.head.region),"street portrait uses this person's picture")
+		else:
+			var cell:=NpcAppearance.region(card.person.get_appearance(),0)
+			test.expect(cell.encloses(card.head.region) and card.head.region.size.y<cell.size.y,"portrait crops the actual actor's head")
 	var hp:=person.hp
 	await click_card(person.resident_id)
 	test.expect(game.npc_inspect_ui.visible and game.npc_inspect_ui.person==person and game.paused,"plain GUI card click opens the matching person and pauses")

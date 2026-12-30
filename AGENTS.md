@@ -17,12 +17,21 @@
 
 ## 代码导航
 
+街坊的工作和交接见 `godot/scripts/art/StreetGesture.gd`、`StreetWorkshop.gd`、`StreetOffering.gd`、`StreetLantern.gd`。查看页用 `godot/scripts/ui/StreetStudy.gd`，持有和记忆由 `godot/scripts/actors/Keepsakes.gd` 结算。专项 `livingtest`，实机录制脚本 `tools/capture_lantern.gd` 只用于隔离工程。
+
+从根目录运行 `python -X utf8 tools/ai.py plan 优化天气界面`，把示例换成实际主题、模块名或文件路径。按输出只读相关技能、函数、测试和设计依据。用 `python -X utf8 tools/ai.py find cast_skill` 查当前定义及调用行号。导航来源见[中文主题表](docs/development/AI协作.md#主题索引)。新模块和专项可在同一表补入口，`doctor` 会报告失效引用和未登记项。
+
+并行开发时可用 `python -X utf8 tools/ai.py start 天气` 记录开工基线，随后用 `plan --since 任务编号` 找这段时间有内容变化的文件。结果也可能包含他人修改，按任务核对后再选专项。不要用全部未提交文件代表本轮工作。
+
 | 位置 | 当前职责 |
 | --- | --- |
 | `godot/main.tscn` → `godot/scripts/Main.gd` | 运行入口；动态构建场景、战斗、AI、捕获、炼化、存档与菜单 |
 | `godot/scripts/data/GameData.gd` | 蛊虫与世界数据；`GU`、`GU_ORDER` 是当前正式蛊；旧 60 蛊表在归档，不参与主循环 |
-| `godot/scripts/world/World.gd` | 480×480 格地图、按视野加载地面（常规视口缓存 24 块）、碰撞、25 处建筑入口（白家、熊家各九处）与四十四个自由探索点；保留旧 320×240 生成尺寸，白家/熊家寨迁至远山/山脚，边界与道路局部调整。并非 TileMapLayer |
-| `godot/scripts/world/TerrainLayers.gd`、`TerrainTests.gd` | 程序生成分层山体、两层 128×96 洞网、每格每高度独立 HP、逐块破坏/开路；World 层碰撞、FogOfWar 分层迷雾和 AtlasMap 查看，专项 terraintest，地图版本 8 |
+| `godot/scripts/world/World.gd` | 五域连续地表 2432×1920 格，按视野加载地面（常规视口缓存 24 块），130 处入口、203 处自由探索点（南疆 96、北原 21、中洲 27、西漠 29、东海 30，含 28 营）。保留旧 320×240 生成尺寸，白家/熊家寨在远山/山脚，非 TileMapLayer |
+| `godot/scripts/world/TerrainLayers.gd`、`TerrainTests.gd` | 程序生成分层山体、两层 128×96 洞网、每格每高度独立 HP、逐块破坏/开路；World 层碰撞、FogOfWar 分层迷雾和 AtlasMap 查看，专项 terraintest，地图版本见 `GameData.MAP_VERSION` |
+| `godot/scripts/data/NorthernPlainsData.gd`、`NorthTerrain.gd`、`NorthernPlainsArt.gd`、`NorthernPlainsUI.gd`、`NorthernPlainsMap.gd` | 北原专题 17 地及南行路线，另有四个实地点，专项 northplainstest、fiveregionstest |
+| `FiveRegions.gd`、`RegionalTerrain.gd`、`TravelSettlements.gd`、`RegionArt.gd`、`WorldAtlas.gd`、`WorldDirectory.gd`、`TravelGuide.gd` | [五域](docs/design/五域连续世界地图.md)地形、门户、界壁、航海、16 街区和沿路指引，专项 fiveregionstest、atlasexporttest。地图版本 11，RegionMigration 迁移旧北原，存档 8 支持可选 explored_runs。窗口启动后先等 `game.wait_for_world()` |
+| `godot/scripts/world/SouthTerrain.gd` | 南疆山脊、三江与两处交汇、沿江道路及地理志落点。新角随机出生由 World 和 Main 处理，专项 southterraintest、maptest、southwildstest |
 | `godot/scripts/world/SouthWilds.gd`、`SouthWildsArt.gd`、`SouthWildsTests.gd` | 连续地表南境、黄龙江三处渡路、白骨山与三叉山，专项 southwildstest |
 | `godot/scripts/ui/PilgrimageUI.gd`、`PilgrimageMap.gd`、`PilgrimageRecords.gd` | P 三域见闻，仅查阅，专项 pilgrimagetest |
 | `godot/scripts/world/EnvironmentInteractions.gd`、`AdventureTests.gd` | 有限水火霜反应、玩家水体通行、蛊术落点开凿与整合专项 `adventuretest`；version 8 可选 `environment` |
@@ -32,15 +41,17 @@
 | `godot/scripts/art/GuArt.gd`、`godot/assets/gu/painted/` | 正式蛊的统一透明插画与生成来源记录；旧 SVG 仅保留历史署名 |
 | `godot/scripts/world/CommissionLedger.gd`、`VillageUI.gd`、`SouthOrderTests.gd`、`SouthCampDirectionsTests.gd` | 八项可选委托、商铺学堂与营地菜单。南境三份独立踏查委托用 southordertest，三营问路用 southcamptest |
 | `godot/scripts/ui/MiniMapUI.gd`、`MapPins.gd`、`AtlasMap.gd` | 地图游历记录、步行导航与已探索地表个人图钉，version 8 可选 `map_pins`，每角色最多 24 枚，专项 maptest |
-| `godot/scripts/data/SouthernBorderData.gd`、`SouthernBorderMap.gd`、`SouthernBorderUI.gd`、`SouthernBorderTests.gd` | 南疆 29 处山川、23 家族的地理志；事实/读者推演/时代与来源分开，缩放检索；随 maptest 验证；地理志本身不可行走，商家城条目另接独立商区 |
-| `godot/scripts/world/ShangCity.gd`、`ShangCityUI.gd`、`ShangCityTests.gd` | 独立商区、演武/赌石/订单/往返与事务保存；version 8 可选 `shang_city`，专项 shangtest |
+| `godot/scripts/data/SouthernBorderData.gd`、`SouthernBorderMap.gd`、`SouthernBorderUI.gd`、`SouthernBorderTests.gd` | 南疆 29 处山川、23 家族的地理志；事实/读者推演/时代与来源分开，缩放检索；随 southterraintest、maptest 验证；29 个地点经 SouthTerrain 对应到可步行地表，商量山可进独立商区 |
+| `godot/scripts/world/ShangCity.gd`、`ShangStreets.gd`、`ShangCityMap.gd`、`ShangCityUI.gd`、`ShangCityTests.gd` | 商区街图、门牌与绕墙指引，演武/赌石/订单/往返与事务保存；version 8 可选 `shang_city`，专项 shangtest |
 | `godot/scripts/data/CanonPeople.gd`、`CanonPeopleTests.gd` | 四位原著人物、独立形象、资料/台词/路线，专项 canonpeopletest；不是完整人物持蛊战斗 |
 | `godot/scripts/data/SettlementData.gd`、`SettlementTests.gd` | 白家与熊家各九处建筑、街区范围/住民/商品/服务、逐屋交互与独立存档回归；专项入口 villagetest |
-| `godot/scripts/actors/PopulationSystem.gd`、`WorldPerson.gd`、`PopulationTests.gd` | 35 名移动人员（31 名普通人员与四位原著人物）、日程/道路寻路、商队/强盗/护卫交战与交易、南境散商柳禾独立行程，版本 7 可选 population 字段，专项 populationtest |
+| `godot/scripts/actors/PopulationSystem.gd`、`WorldPerson.gd`、`PopulationTests.gd` | 111 名移动人员（31 名普通人员、76 名街坊与四位原著人物）、日程/道路寻路、商队/强盗/护卫交战与交易、南境散商柳禾独立行程，版本 7 可选 population 字段，专项 populationtest |
+| `godot/scripts/data/StreetFolk.gd`、`StreetVoices.gd`、`StreetLife.gd`、`BasketOrders.gd`、`StreetJournal.gd`、`PortraitArt.gd` | 19 个街区的 76 位移动街坊和 57 位店主、寻访、往来、师徒、回助、送信、开局形貌与肖像。可选字段 `profile.likeness`、`population.streets`。专项 livingtest |
+| `godot/scripts/data/KeepsakeStories.gd`、`CounterVoices.gd`、`godot/scripts/actors/Keepsakes.gd`、`godot/tests/KeepsakeTests.gd` | 37 对亲友的心事、制作、当面交付和再会，57 位店主的个人故事与熟客记忆。随 livingtest 验证，旧档可无 `population.streets.keepsakes` |
 | `godot/scripts/actors/Player.gd`、`Enemy.gd`、`BodyComponent.gd` | 实体状态、绘制与人体部位伤害 |
 | `godot/scripts/art/Fx.gd`、`GuVfx.gd`、`TopLayer.gd`、`HUD.gd`、各 `*UI.gd` | 蛊虫月牙弹道/护体/辅助表现、HUD 与界面；GuVfx 只读实际状态，不结算数值；专项入口 guvfxtest |
 | `godot/scripts/gu/HungerSystem.gd`、`FoodSystem.gd`、`Inventory.gd`、`GuManager.gd`、`GuVirtual.gd` | 饥饿、喂食、物品与蛊虫实例 |
-| `godot/scripts/actors/WildlifeSystem.gd`、`WildlifeArt.gd`、`WildlifeTracks.gd` | 主游戏十六处栖息地、七种动物/两种独立妖兽、视野外刷新、南境三处兽迹、成长/修炼、持久化与插画。由 Main 持有，专项 wildlifetest |
+| `godot/scripts/actors/WildlifeSystem.gd`、`WildlifeArt.gd`、`WildlifeTracks.gd` | 主游戏 41 处栖息地与 102 个位置、七种动物/两种独立妖兽、视野外刷新、南境三处兽迹、成长/修炼、持久化与插画。由 Main 持有，专项 wildlifetest、ecologytest，群体行为和足迹见 `WildInstinct.gd`、`WildFootprints.gd` |
 | `godot/scripts/art/WildlifeAnimation.gd`、`assets/wildlife/wildlife_motion.gdshader` | 九种生灵的网格步态、攻击/受伤/倒伏；由 WildlifeSystem 的游戏时钟推进，命中由 Main 的伤害入口结算 |
 | `godot/scripts/data/WildlifeData.gd` | 七种普通动物和两种妖兽的独立基础属性与掉落表 |
 | `godot/tests/test_main.tscn`、`godot/tests/TestMain.gd` | 继承正式场景的隔离检查入口。独立 SceneTree 专项也在 `godot/tests/`，由 `tools/check_game.py` 调度 |
@@ -77,6 +88,7 @@ python -X utf8 tools/check_game.py --godot $godotExe --checks canontest
 - 运行游戏自测使用根目录 `python -X utf8 tools/check_game.py --checks canontest`，自动隔离工程与 `user://`。碰撞、范围查询和小地图变化使用 `worldquerytest`，历史通过结果不能证明当前版本。
 - 只改文档或 skills 时运行 `python -X utf8 tools/check_docs.py`，检查结构、链接、路径与已登记事实；不强制启动游戏。事实检查仍需结合调用链，脚本不代替语义审阅。
 - 汇报时区分实际验证通过、仅静态检查、未运行；无法执行时写明原因。
+- `python -X utf8 tools/ai.py check 界面 --visual --report` 通过同一隔离运行器顺序验证两档窗口，复用匹配的纹理，照常导入。全新导入加 `--cold`。用本次命令打印的 RUN 编号和报告，其他任务可能改写 `latest.txt`。复盘时先看输入摘要，再核对画面、测试断言和性能条件。详见[AI 协作与验证](docs/development/AI协作.md)。
 
 ## 项目 skills
 
@@ -84,6 +96,11 @@ python -X utf8 tools/check_game.py --godot $godotExe --checks canontest
 
 | Skill | 使用场景 | 入口 |
 | --- | --- | --- |
+| `gudao-router` | 需求跨模块或入口不明确时，按主题选择技能、代码与验证 | [任务导航](.agents/skills/gudao-router/SKILL.md) |
+| `gudao-performance` | 卡顿、加载、查询与绘制开销，比较同场景采样 | [性能优化](.agents/skills/gudao-performance/SKILL.md) |
+| `gudao-ui-design` | 中文排版、焦点、菜单与两档窗口交互 | [界面设计](.agents/skills/gudao-ui-design/SKILL.md) |
+| `gudao-art-motion` | 地图、角色、动作衔接、特效与命中反馈 | [美术与动作](.agents/skills/gudao-art-motion/SKILL.md) |
+| `gudao-game-feel` | 移动、战斗时序、架招、施蛊与对练平衡 | [操作手感](.agents/skills/gudao-game-feel/SKILL.md) |
 | `gudao-godot-dev` | 游戏功能实现、GDScript 调试、场景和数据接入 | [.agents/skills/gudao-godot-dev/SKILL.md](.agents/skills/gudao-godot-dev/SKILL.md) |
 | `gudao-godot-check` | 回归测试、日志判读、界面及性能验证 | [.agents/skills/gudao-godot-check/SKILL.md](.agents/skills/gudao-godot-check/SKILL.md) |
 | `gudao-design-sync` | 将玩法设计对应到代码、核实进度、同步设计文档 | [.agents/skills/gudao-design-sync/SKILL.md](.agents/skills/gudao-design-sync/SKILL.md) |

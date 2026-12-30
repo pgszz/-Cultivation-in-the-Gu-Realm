@@ -30,7 +30,14 @@ func run(main: Node) -> void:
 	game=main
 	game.set_process(false)
 	game.start_game()
+	WildlifeTests.initial_population(game)
 	CanonTests.prepare_cultivator(game)
+	for key in ["bamboo_hare:0","ridge_wolf:1","spirit_wolf:0","iron_den:0"]:
+		expect(game.wildlife.actors.has(key),"initial actor available "+key)
+	if not failures.is_empty():
+		print("WILDLIFEANIMTEST checked=%d failures=%s"%[checked,str(failures)])
+		game.get_tree().quit(1)
+		return
 	for actor in game.enemies:
 		expect(actor.wildlife_animation!=null and is_instance_valid(actor.wildlife_animation.rig),"main-scene creature has an animated rig "+actor.kind)
 		if actor.wildlife_animation==null: continue

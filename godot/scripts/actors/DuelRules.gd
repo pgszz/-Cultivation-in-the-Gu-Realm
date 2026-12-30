@@ -1,7 +1,7 @@
 class_name DuelRules
 extends RefCounted
 
-## 双方只提交移动、朝向和按下的招式。每拍先移动、再采样双方命中，最后一起结算。
+## 双方只提交移动、朝向、按下与维持的招式。每拍先移动、再采样双方命中，最后一起结算。
 ## 数值为等装切磋专用。这里不读设备输入、正式人物、场景树或存档。
 const HZ := 60
 const LIMIT := 90*HZ
@@ -39,10 +39,12 @@ class Intent:
 	var move: Vector2
 	var aim: Vector2
 	var press: String
-	func _init(motion:=Vector2.ZERO, facing:=Vector2.ZERO, button:="") -> void:
+	var held: String
+	func _init(motion:=Vector2.ZERO, facing:=Vector2.ZERO, button:="",holding:="") -> void:
 		move=motion.limit_length() if motion.is_finite() else Vector2.ZERO
 		aim=facing.normalized() if facing.is_finite() else Vector2.ZERO
 		press=button
+		held=holding
 
 class Fighter:
 	var pos: Vector2
@@ -50,6 +52,9 @@ class Fighter:
 	var hp:=100
 	var stamina:=100.0
 	var essence:=60
+	var channel:=""
+	var pulse_at:=0
+	var paid_until:=0
 	var action:=""
 	var began:=0
 	var ready:=0
@@ -163,6 +168,9 @@ class Impact:
 
 var fighters:Array[Fighter]=[Fighter.new(Vector2(315,195),Vector2.RIGHT),Fighter.new(Vector2(685,195),Vector2.LEFT)]
 var blades:Array[Blade]=[]
+var jets:Array[ElementJet]=[null,null]
+var clash_ticks:=0
+const PULSE:=12
 var tick:=0
 var winner:=PLAYING
 var events:Array[Dictionary]=[]
@@ -214,6 +222,16 @@ func step(a:Intent, b:Intent) -> void:
 		if MOVES.has(f.action) and tick-f.began==MOVES[f.action].wind:
 			releases[i]=f.action
 			f.action="recover"
+			var id:=DuelGu.template(releases[i])
+			var command:=a if i==0 else b
+			if ElementJet.supports(id) and command.held==id:
+				f.channel=id
+				f.action="channel"
+				f.pulse_at=tick+PULSE
+				f.paid_until=tick+(PULSE if ElementJet.only(id) else 5*PULSE)
+				f.ready=tick+2
+				releases[i]=""
+				_event(i,"flow")
 	for i in 2:
 		var id:=DuelGu.template(releases[i])
 		if id in DuelGu.book and not DuelGu.book[id].shot:
@@ -221,8 +239,12 @@ func step(a:Intent, b:Intent) -> void:
 			releases[i]=""
 	for i in 2:
 		if releases[i]!="": _release(i,releases[i],impacts[1-i])
+	_streams(impacts)
 	_fly(impacts,previous)
-	for i in 2: _apply(i,impacts[i])
+	for i in 2:
+		_apply(i,impacts[i])
+		var f:=fighters[i]
+		if f.channel!="" and (f.action!="channel" or f.has("frozen")): _end_stream(i)
 	_separate()
 	_judge()
 
@@ -231,6 +253,8 @@ func _judge() -> void:
 	var right:=fighters[1].hp
 	if mini(left,right)<=0 or tick>=LIMIT:
 		winner=DRAW if left==right else (0 if left>right else 1)
+		for i in 2:
+			if fighters[i].channel!="": _end_stream(i)
 
 func _event(i:int, kind:String) -> void:
 	events.append({"side":i,"kind":kind})
@@ -284,6 +308,9 @@ func _start(i:int, cmd:Intent) -> void:
 		var id:=DuelGu.template(key)
 		var spell:=id in DuelGu.book
 		if spell:
+			if ElementJet.only(id) and cmd.held!=id:
+				_message(f,"只能长按喷射")
+				return
 			var problem:=f.problem(id,tick)
 			if problem!="":
 				_message(f,problem)
@@ -295,8 +322,8 @@ func _start(i:int, cmd:Intent) -> void:
 				f.dash_origin=f.pos
 		var cost:int=MOVES[key].cost
 		if not spell and f.has("yellow_camel"): cost=ceili(cost*0.5)
-		if not _spend(f,cost): return
-		if spell:
+		if not ElementJet.only(id) and not _spend(f,cost): return
+		if spell and not ElementJet.only(id):
 			f.essence-=MOVES[key].price
 			f.cooldowns[id]=tick+MOVES[key].cd
 		f.counter=key=="light" and tick<f.counter_until
@@ -311,11 +338,24 @@ func _start(i:int, cmd:Intent) -> void:
 
 func _move(i:int, cmd:Intent) -> void:
 	var f:=fighters[i]
+	if f.channel!="":
+		if cmd.held!=f.channel or f.channel not in f.slots or f.has("frozen"): _end_stream(i)
+		else:
+			f.ready=tick+2
+			if not cmd.aim.is_zero_approx(): f.facing=cmd.aim
+	elif ElementJet.only(f.action):
+		if cmd.held!=f.action:
+			_message(f,"只能长按喷射")
+			_recover(f,3)
+		elif tick-f.began==MOVES[f.action].wind:
+			_spend(f,MOVES[f.action].cost)
+			f.essence-=MOVES[f.action].price
+			f.cooldowns[f.action]=tick+MOVES[f.action].cd
 	if tick>=f.ready: f.action=""
 	if tick>=f.regen and f.action=="": f.stamina=minf(100,f.stamina+(30.0 if f.has("lung_bell") else 20.0)/HZ)
 	# 收势最后五拍只暂存一次按下的招式和方向。能行动时才检查消耗，行走仍取当前输入。
 	if f.action in ["recover","stun"] and f.ready-tick<=INPUT_WINDOW and cmd.press!="":
-		f.buffered=Intent.new(cmd.move,cmd.aim,cmd.press)
+		f.buffered=Intent.new(cmd.move,cmd.aim,cmd.press,cmd.held)
 	if f.action=="" and f.buffered!=null:
 		_start(i,f.buffered if cmd.press=="" else cmd)
 		f.buffered=null
@@ -334,6 +374,7 @@ func _move(i:int, cmd:Intent) -> void:
 			speed=0.28
 		"stun": speed=0.0
 		"recover": speed=0.65
+		"channel": speed=0.38
 		_ when MOVES.has(f.action):
 			speed=0.52 if f.action=="light" else 0.28
 			if f.action=="dragon_cricket" and age>1:
@@ -420,7 +461,7 @@ func _apply(i:int, hit:Impact) -> void:
 	if hit.interrupt and tick>=f.protected_until:
 		f.pos+=hit.push.limit_length(29)
 		if f.action!="recover" or hit.broken:
-			interrupted=MOVES.has(f.action)
+			interrupted=MOVES.has(f.action) or f.action=="channel"
 			if interrupted: attacker.interrupts+=1
 			f.action="stun"
 			f.buffered=null
@@ -507,6 +548,51 @@ func _afflict(f:Fighter,id:String) -> void:
 		f.remove("bind")
 		f.effects.burn=tick+90
 		if not f.dots.has("burn"): f.dots.burn=tick+30
+
+func _end_stream(i:int) -> void:
+	var f:=fighters[i]
+	if f.channel=="": return
+	f.cooldowns[f.channel]=tick+DuelGu.book[f.channel].cd
+	if f.action=="channel": _recover(f,DuelGu.book[f.channel].recover)
+	f.channel=""
+	jets[i]=null
+	clash_ticks=0
+
+func _streams(impacts:Array[Impact]) -> void:
+	if fighters[0].channel=="" and fighters[1].channel=="": return
+	var pulses:=[false,false]
+	for i in 2:
+		var f:=fighters[i]
+		var id:=f.channel
+		if id=="": continue
+		var data:Dictionary=GameData.GU[id].skill.jet
+		if tick>=f.pulse_at:
+			if tick>f.paid_until:
+				if f.essence<data.duel_cost:
+					_message(f,"真元耗尽")
+					_end_stream(i)
+					continue
+				f.essence-=data.duel_cost
+			pulses[i]=true
+			f.pulse_at+=PULSE
+		var ray:=ElementJet.new(id,f.pos,f.facing,430)
+		ray.clip_actor(fighters[1-i],fighters[1-i].pos,12)
+		jets[i]=ray
+	if ElementJet.meet(jets[0],jets[1],float(clash_ticks)/HZ):
+		if clash_ticks==0:
+			for f in fighters: f.clashes+=1
+			_event(0,"steam")
+		clash_ticks+=1
+		return
+	clash_ticks=0
+	for i in 2:
+		var ray:=jets[i]
+		if ray==null or not pulses[i] or ray.target==null: continue
+		var pulse:=Blade.new()
+		pulse.id=ray.id
+		pulse.school=ray.school
+		pulse.damage=GameData.GU[ray.id].skill.jet.duel_damage
+		_sample(1-i,impacts[1-i],DuelGu.key(ray.id),ray.direction,false,pulse)
 
 func _shoot(i:int,id:String) -> void:
 	var f:=fighters[i]
@@ -623,7 +709,7 @@ func _sample(i:int, hit:Impact, key:String, direction:Vector2, counter:bool, bla
 	if amount<=0: return
 	if not guarded:
 		hit.broken=frontal or hit.broken
-		hit.interrupt=hit.interrupt or key=="heavy" or (MOVES.has(target.action) and target.action!="light") or (counter and target.action=="light")
+		hit.interrupt=hit.interrupt or key=="heavy" or (target.action=="channel" and not blade) or (MOVES.has(target.action) and target.action!="light") or (counter and target.action=="light")
 		hit.push+=direction*(29 if key=="heavy" else 9)
 		if blade and not blade.weakened and not blade.id in hit.statuses: hit.statuses.append(blade.id)
 	if hit.source=="" or key=="heavy": hit.source=key

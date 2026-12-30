@@ -11,7 +11,7 @@ const PAGE_HINTS := {
 	"inventory":"选择物品查看用途。放下的物品留在脚边，按 G 拾回。",
 	"refinement":"合炼会消耗材料蛊。要炼化单只未炼化蛊，请返回游戏按 R。",
 	"elements":"按蛊名或蛊术检索，查看消耗、效果和食性。",
-	"map":"选择地点可设置标点。返回游戏后跟随方向提示前往。"
+	"map":"按原著整理可跨五域查地名与出处。五域相连，点详图标记目的地。东海入水行舟，登岸收帆。"
 }
 
 var game: Node
@@ -26,7 +26,7 @@ func _ready()->void:
 	UIStyle.fill(self)
 	mouse_filter=MOUSE_FILTER_STOP
 	var dim:=ColorRect.new()
-	dim.color=Color(0.015,0.04,0.04,0.73)
+	dim.color=UIStyle.SHADE
 	UIStyle.fill(dim)
 	add_child(dim)
 	panel=PanelContainer.new()
@@ -38,24 +38,36 @@ func _ready()->void:
 	var layout:=VBoxContainer.new()
 	layout.add_theme_constant_override("separation",8)
 	panel.add_child(layout)
-	var top:=HBoxContainer.new()
-	layout.add_child(top)
-	top.add_child(UIStyle.label("修 行 录",24,UIStyle.GOLD))
-	header=UIStyle.label("",15,UIStyle.DIM)
+	var top:=UIStyle.header_band(layout)
+	top.add_child(UIStyle.title("修 行 录",32))
+	header=UIStyle.label("",15)
 	header.size_flags_horizontal=SIZE_EXPAND_FILL
 	header.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	top.add_child(header)
-	top.add_theme_constant_override("separation",18)
-	var close_button:=UIStyle.button("返回  Esc",close)
+	var close_button:=UIStyle.quiet_button("返回  Esc",close)
 	close_button.custom_minimum_size.x=112
 	top.add_child(close_button)
 	var nav:=HBoxContainer.new()
-	# 扣除左右各 14 的内边距和 8 处间隔，九个页签正好各宽 124。
-	nav.add_theme_constant_override("separation",11)
+	# 1232 - 2 × 14 - 8 × 2 = 9 × 132。快捷键不参与等宽分配。
+	nav.add_theme_constant_override("separation",2)
 	layout.add_child(nav)
-	for item in [["character","人物 / C"],["aperture","空窍 / Q"],["refinement","炼蛊"],["body","身体 / B"],["inventory","背包 / I"],["map","山志 / M"],["elements","蛊术 / V"],["journey","世界 / L"],["pilgrimage","见闻 / P"]]:
+	for item in [["character","人物","C"],["aperture","空窍","Q"],["refinement","炼蛊",""],["body","身体","B"],["inventory","背包","I"],["map","山志","M"],["elements","蛊术","V"],["journey","世界","L"],["pilgrimage","见闻","P"]]:
 		var button:=UIStyle.button(item[1],open_page.bind(item[0]))
+		button.add_theme_font_size_override("font_size",16)
 		button.size_flags_horizontal=SIZE_EXPAND_FILL
+		if not item[2].is_empty():
+			var key:=UIStyle.label(item[2],12,UIStyle.DIM)
+			key.set_anchors_preset(PRESET_CENTER_RIGHT)
+			key.offset_left=-30
+			key.offset_right=-10
+			key.offset_top=-10
+			key.offset_bottom=9
+			key.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			key.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			var cap:=UIStyle.box(Color("081517aa"),Color("48605b"),3)
+			cap.set_content_margin_all(0)
+			key.add_theme_stylebox_override("normal",cap)
+			button.add_child(key)
 		nav.add_child(button)
 		tabs[item[0]]=button
 	var content:=Control.new()
@@ -121,7 +133,7 @@ func open_page(key:String)->void:
 	game.paused=true
 	for name in pages:
 		pages[name].visible=name==key
-		UIStyle.selected(tabs[name],name==key)
+		UIStyle.current_tab(tabs[name],name==key)
 	if pages[key].has_method("refresh"): pages[key].refresh()
 	if key=="inventory": pages[key].refresh_inventory()
 

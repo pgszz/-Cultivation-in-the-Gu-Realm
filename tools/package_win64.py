@@ -26,6 +26,8 @@ DEFAULT = Path(os.environ.get("LOCALAPPDATA", "")) / (
     "Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/"
     "Godot_v4.3-stable_win64_console.exe")
 ATLAS = "assets/painted_world/ATLAS.json"
+FX_SOURCE = "assets/fx/attacks/SOURCE.json"
+WEATHER_ICONS = "assets/ui/weather"
 SHANGHAI = dt.timezone(dt.timedelta(hours=8))
 
 
@@ -51,16 +53,50 @@ def inputs(source):
     # Only ship runtime modules. Development scenes and suites live under tests/.
     paths.extend(p for p in (source / "scripts").rglob("*.gd")
                  if re.fullmatch(r"[A-Z][A-Za-z0-9_]+\.gd", p.name))
-    for folder in ("character_library", "gu/painted", "items/painted", "painted_world",
+    fx = source / "assets/fx"
+    extras = []
+    if (source / "assets/regions").is_dir():
+        extras.append("regions")
+    if (source / "assets/living").is_dir():
+        extras.append("living")
+    if (source / "assets/landscape").is_dir():
+        extras.append("landscape")
+        if (source / "assets/landscape/maps").is_dir():
+            extras.append("landscape/maps")
+    if fx.is_dir():
+        extras.append("fx")
+    if (fx / "attacks").is_dir():
+        extras.append("fx/attacks")
+        paths.extend(fx / "attacks" / name for name in ("SOURCE.json", "REEBOO-LICENSE.txt"))
+    icons = source / WEATHER_ICONS
+    if icons.is_dir():
+        notice = icons / "SOURCE.json"
+        manifest = json.loads(notice.read_text(encoding="utf-8"))
+        paths.append(notice)
+        require(manifest["license"] == "MIT" and "MIT.txt" in manifest["files"], "Missing icon license")
+        for name, entry in manifest["files"].items():
+            require(name == "MIT.txt" or re.fullmatch(r"[a-z0-9_]+\.svg", name), name)
+            require(digest(icons / name) == entry["sha256"], f"Changed icon or license: {name}")
+            paths.append(icons / name)
+            if name.endswith(".svg"):
+                paths.append(icons / (name + ".import"))
+    for folder in (*extras, "character_library", "gu/painted", "items/painted", "painted_world",
                    "people", "people/canon", "shang_city", "ui", "wildlife", "wildlife/painted"):
         for p in (source / "assets" / folder).iterdir():
-            if re.fullmatch(r"[a-z0-9_]+\.(png|gdshader)", p.name):
+            if re.fullmatch(r"[a-z0-9_]+\.(png|jpg|gdshader)", p.name):
                 paths.append(p)
-                if p.suffix == ".png":
-                    paths.append(p.with_suffix(".png.import"))
+                if p.suffix in (".png", ".jpg"):
+                    paths.append(p.with_suffix(p.suffix + ".import"))
     for p in paths:
         require(p.is_file() and p.resolve() == p.absolute(), f"Missing or redirected input {p}")
-    return sorted(p.relative_to(source).as_posix() for p in paths)
+    names = {p.relative_to(source).as_posix() for p in paths}
+    for p in paths:
+        if p.suffix not in {".gd", ".tscn", ".godot"}:
+            continue
+        for asset in re.findall(r'["\']res://(assets/[A-Za-z0-9_./-]+\.(?:png|jpg|svg|gdshader))["\']',
+                                p.read_text(encoding="utf-8")):
+            require(asset in names, f"Missing runtime asset {asset} referenced by {p.name}")
+    return sorted(names)
 
 
 def freeze():
@@ -216,7 +252,7 @@ def audit(run, folder, hashes, template):
     for k in hashes:
         if k.endswith(".gd"):
             required.update((k + "c", k + ".remap"))
-        if k.endswith((".gdshader", ".png.import")):
+        if k in (FX_SOURCE, WEATHER_ICONS + "/SOURCE.json") or k.endswith((".gdshader", ".png.import", ".jpg.import", ".svg.import")):
             required.add(k)
     with (folder / "Gudao.pck").open("rb") as f:
         sig, fmt, major, minor, patch, flags, base = struct.unpack("<4s5IQ", f.read(32))
@@ -233,10 +269,10 @@ def audit(run, folder, hashes, template):
             f.seek(offset)
             content = f.read(size)
             require(len(content) == size and hashlib.md5(content).digest() == md5, name)
-            if name == ATLAS:
-                require(hashlib.sha256(content).hexdigest() == hashes[ATLAS], "ATLAS.json differs")
-            if name.endswith(".png.import"):
-                path = re.search(rb'path="res://(\.godot/imported/[a-z0-9_]+\.png-[a-f0-9]+\.ctex)"', content)
+            if name in (ATLAS, FX_SOURCE, WEATHER_ICONS + "/SOURCE.json"):
+                require(hashlib.sha256(content).hexdigest() == hashes[name], f"{name} differs")
+            if name.endswith((".png.import", ".jpg.import", ".svg.import")):
+                path = re.search(rb'path="res://(\.godot/imported/[a-z0-9_]+\.(?:png|jpg|svg)-[a-f0-9]+\.ctex)"', content)
                 require(path, name)
                 required.add(path[1].decode())
             if name == "main.tscn.remap":
@@ -255,10 +291,32 @@ def zip_trial(run, folder, meta):
 解压整个文件夹，双击 Gudao.exe。请让 Gudao.pck 与它保持同名、同目录。
 无需安装 Godot 或 Python。请使用支持 OpenGL 3.3 的显卡驱动和可显示中文的系统字体。
 
-点击「新建角色」，输入 1 至 16 字的名字，创建后点击「开始游戏」。
+点击「新建角色」，从十二套形貌中挑选一套，输入 1 至 16 字的名字，创建后点击「开始游戏」。
+按 C 看人物、气脉和身体状态。形貌不影响资质或装备。
+点「街坊往来」查看亲身经历的相遇，点街区可在五域全图中查访旧识。
 你从凡人起步，最高可修至五转巅峰。按 Q 查看开窍指引，前往地下溶洞花海。
 WASD 或方向键移动，E 交互，I 打开背包，M 查看山志，Esc 返回或暂停。
+按 T 或点击左上角的时段和天气，查看五域预报。点任一格了解影响和避险办法，再按 T 返回。
+青茅历 180 秒过一日，每 30 秒更新一档天气。恶劣天气提前 8 秒预警。遇毒雨可进屋，海啸时尽快靠岸。
 可在暂停菜单保存并返回角色选择。角色陨落后无法继续，请留意气血。
+
+按 M，选择「五域全图」。滚轮缩放、拖动移图，点地名查看行路，再标记地表目的地。
+在「全部条目」下可以检索原创地点。点域名可查各域详细图志和出处。
+在「街坊寻访」下输入「阿箬」或「西漠 修井匠」。选姓名后可标记当地驿站或店主的柜台。
+到山南驿找驿使，按 E 问人或捎信。带信时按 C 可再找收信人。送达后可回去转告寄信人。
+天晴时，早上去古月青竹作坊看林正青教徒弟收篓口，中午去青茅茶楼东侧听街坊聊天。
+去青茅茶楼找桂娘，选一碗常沏、清饮或浓煎。下次进门，她还记得你的口味。
+在「街坊寻访」搜何明烛，去东海听潮港问他惦记着什么。扎鱼灯、折船灯，或者留给他自己选。
+等他上工做完，午后去灯影茶楼外看叶照水收灯。隔天再等他们碰面，就能听到这盏灯的后话。
+在宝月绿洲，霍焰也想送徒弟弯弯一件东西。按 C 打开「街坊往来」，找回曾经相识的人。
+十九处街区的茶馆可歇脚，工坊可加工猎获。受伤、遇险或店铺损毁都会影响街坊行程。
+搜「归帆埠」并按回车，点「街巷」可看鱼市、船舍和草药屋。点房屋后选择「标记门前」。
+搜「赌石坊」可从商量山预览「商区街图」。到达山门按 E 进城，城内按 M 选门牌引路，从南门驿站返程。
+在「在售补给」中输入「月兰花瓣」，可按直线距离查找营业的店铺，查看售价和每包份量。
+金色行路指引会循商路和浮标规划去向，按 WASD 自行前进。可在山川地表切换直线指引。
+五域陆地相连。经过界壁会减速，进入东海未结冰的海面会自动行舟，靠岸即可下船。
+在城镇靠近有门牌的房屋按 E 进屋，找柜台问路、买补给或包扎。营地首次补给按角色记录。
+地图中的距离、部分方位、街市布局与资源均为游戏设计。无主线章节解锁要求。
 
 试玩存档独立保存在 %APPDATA%\\Godot\\app_userdata\\Gudao-Win64-Trial\\characters
 同一 Windows 用户下的本系列试玩包共用此目录。删除解压文件夹会保留存档。
@@ -266,6 +324,26 @@ WASD 或方向键移动，E 交互，I 打开背包，M 查看山志，Esc 返�
 本项目为《蛊真人》题材的非官方本地试玩。设定与人物参考原著，画面含生成式美术及程序绘制。
 项目代码未指定统一开源许可。Godot 4.3 及其第三方组件的许可和署名见 Godot-LICENSES.txt。
 """
+    if (run / "project/assets/regions").is_dir():
+        guide += "\n五域地表采用 Poly Haven 发布的 CC0 纹理，在运行时缩放、取样和叠色。\n"
+        guide += "Aerial Beach 01  Sergej Majboroda  https://polyhaven.com/a/aerial_beach_01\n"
+        guide += "Sandy Gravel 02  Jarod Guest  https://polyhaven.com/a/sandy_gravel_02\n"
+        if (run / "project/assets/regions/wood_planks.jpg").is_file():
+            guide += "Wood Planks  Rob Tuytel  https://polyhaven.com/a/wood_planks\n"
+    attacks = run / "project/assets/fx/attacks"
+    if attacks.is_dir():
+        source = json.loads((attacks / "SOURCE.json").read_text(encoding="utf-8"))
+        guide += f"\n攻击特效序列图由 {source['author']} 提供，CC BY 4.0  {source['license']}\n"
+        guide += "原始图片未修改，游戏内调整播放、颜色、缩放与旋转。\n"
+        guide += "".join(f"{item['title']}  {item['source']}\n" for item in source["sheets"])
+        guide += "\n电弧参考 Beider 的 Transparent lightning（CC0） https://godotshaders.com/shader/transparent-lightning/\n"
+        guide += "月刃改编自 REEBOO Labs 的 fx2d_slash，修改刃缘、大小及强化内刃。\n"
+        guide += (attacks / "REEBOO-LICENSE.txt").read_text(encoding="utf-8")
+    icons = run / "project" / WEATHER_ICONS
+    if icons.is_dir():
+        source = json.loads((icons / "SOURCE.json").read_text(encoding="utf-8"))
+        guide += f"\n天气图标取自 {source['title']} {source['version']}，游戏内着色和组合。{source['source']}\n"
+        guide += (icons / "MIT.txt").read_text(encoding="utf-8")
     (folder / "启动说明.txt").write_text(guide, encoding="utf-8-sig")
     return archive_files(run, folder, meta)
 
@@ -310,8 +388,13 @@ def verify(run, archive, outputs):
                 require(digest(unpack / key) == item["sha256"], f"Unpacked hash differs: {key}")
         require(len(list(exe.parent.iterdir())) == 4, "Unexpected files inside game folder")
     compare()
+    weather_notice = run / "project" / WEATHER_ICONS / "MIT.txt"
+    if weather_notice.is_file():
+        guide = (exe.parent / "启动说明.txt").read_text(encoding="utf-8-sig")
+        require("Pixelarticons" in guide and weather_notice.read_text(encoding="utf-8") in guide,
+                "Extracted build is missing the weather icon notice")
     cmd = [exe, "--resolution", "1280x720"]
-    boot = execute(qa / "boot.log", cmd + ["--quit-after", "16", "--", "--startup-report"], env)
+    boot = execute(qa / "boot.log", cmd + ["--", "--startup-report", "--exit-after-report"], env)
     require("GUDAO_STARTUP_READY" in boot and (data / "logs/godot.log").is_file(), "Menu or isolation failed")
     script = Path(__file__).with_name("package_win64_smoke.gd").resolve()
     shutil.copyfile(script, qa / script.name)
@@ -325,8 +408,18 @@ def verify(run, archive, outputs):
         files = list((data / "characters").glob("*.json"))
         require(len(files) == 1, "Unexpected number of characters")
         save = json.loads(files[0].read_text(encoding="utf-8"))
-        require(save["version"] == 8 and save["profile"]["name"] == "青竹行客" and save["play_time"] > 0,
+        require(save["version"] == 8 and save["profile"]["name"] == "青竹行客"
+                and save["profile"].get("likeness") == "straw" and save["play_time"] > 0,
                 "Character did not persist")
+        people = save["population"]["people"]
+        require(len(people) == 111 and sum(k.startswith("neighbor_") for k in people) == 76
+                and "streets" in save["population"] and len(save["wildlife"]["slots"]) == 102,
+                "Missing residents or ecology in saved world")
+        craft = save["population"]["streets"]["keepsakes"]["neighbor_e_lantern_0"]
+        require(craft.get("thanks") and craft["own"] and craft["choice"] == 0
+                and 1.99999 <= craft["progress"] < 8 and craft["day"] == -1,
+                "Lantern progress or reason did not persist")
+        report[phase + "_lantern"] = craft
         if phase == "first":
             report["position"] = save["position"]
             report["character"] = files[0].name
@@ -337,7 +430,12 @@ def verify(run, archive, outputs):
         require(not re.search(r"(?im)SCRIPT ERROR|Parse Error|^ERROR:|^FATAL:",
                               path.read_text(encoding="utf-8", errors="replace")), path)
     shots = sorted(qa.glob("*.png"))
-    require(len(shots) == 8, "Expected eight screenshots")
+    expected_shots = {
+        "00-loading", "01-menu", "02-roster", "03-world", "03b-weather", "04-walk", "05-bag", "06-map",
+        "06b-atlas", "06b1-painting", "06b1-city", "06b2-supplies", "06c-port", "06c1-street", "06c2-clinic",
+        "06d-route", "07-restart", "08-resume", "01b-portrait", "04b-character", "06b1-visitor",
+    }
+    require({p.stem for p in shots} == expected_shots, "Missing or unexpected screenshot")
     for shot in shots:
         with shot.open("rb") as f:
             f.seek(16)

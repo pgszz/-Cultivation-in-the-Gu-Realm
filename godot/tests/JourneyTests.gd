@@ -144,7 +144,9 @@ func tide_checks() -> void:
 	bad=t.save_data()
 	bad.tide.entries.erase("0.1")
 	test.expect(not J.valid(bad),"missing member cannot be silently respawned")
-	p.position=Vector2(1008,1200)
+	# 站在北侧巡卫身后两格。即使 08:00 起雾，首击两端也都在视野内。
+	p.position=w.post+Vector2(-64,-32)
+	test.expect(not game.world.collides(p.position.x,p.position.y,p.radius),"patrol observer stands on open ground")
 	game.set_camera_zoom(1.18)
 	game._update_camera(0)
 	game.camera.reset_smoothing()
@@ -157,6 +159,10 @@ func tide_checks() -> void:
 	test.expect(not game.paused and game.waypoint==w.post,"mark defensive line")
 	advance(361)
 	test.expect(first.position.distance_to(w.post)<365 and not game.world.collides(first.position.x,first.position.y,first.radius),"pack marches on the pass")
+	var unseen:Vector2=p.position+Vector2.RIGHT*(game.fog.radius_world()+1.0)
+	game.wolf_signs.strike_guard(w.post,unseen)
+	game.wolf_signs.strike_guard(unseen,w.post)
+	test.expect(game.fog.can_see(w.post) and not game.fog.can_see(unseen) and game.wolf_signs._strikes.is_empty(),"a hidden endpoint never discloses a strike")
 	for i in 48:
 		t.tick(0.05)
 		game.wolf_signs._process(0.05)

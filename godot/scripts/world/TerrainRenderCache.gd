@@ -10,11 +10,11 @@ var stamp := 0
 var rebuilds := 0
 
 func draw(canvas: Node2D, view: Rect2, layer: int, blocks: TerrainLayers) -> void:
-	var size:=TerrainLayers.size_for(layer)
+	var area:=TerrainLayers.cells(layer)
 	var span:=CHUNK_TILES*GameData.TILE
 	var current:Dictionary={}
-	for y in range(maxi(0,floori(view.position.y/span)),mini(ceili(float(size.y)/CHUNK_TILES),ceili(view.end.y/span))):
-		for x in range(maxi(0,floori(view.position.x/span)),mini(ceili(float(size.x)/CHUNK_TILES),ceili(view.end.x/span))):
+	for y in range(maxi(area.position.y/CHUNK_TILES,floori(view.position.y/span)),mini(ceili(float(area.end.y)/CHUNK_TILES),ceili(view.end.y/span))):
+		for x in range(maxi(area.position.x/CHUNK_TILES,floori(view.position.x/span)),mini(ceili(float(area.end.x)/CHUNK_TILES),ceili(view.end.x/span))):
 			var key:=Vector3i(x,y,layer)
 			current[key]=true
 			if not chunks.has(key): _create(canvas,blocks,key)
@@ -40,19 +40,22 @@ func draw(canvas: Node2D, view: Rect2, layer: int, blocks: TerrainLayers) -> voi
 
 func _create(canvas: Node2D, blocks: TerrainLayers, key: Vector3i) -> void:
 	var origin:=Vector2i(key.x,key.y)*CHUNK_TILES
-	var dimensions:=(TerrainLayers.size_for(key.z)-origin).min(Vector2i(CHUNK_TILES,CHUNK_TILES))
+	var dimensions:=(TerrainLayers.cells(key.z).end-origin).min(Vector2i(CHUNK_TILES,CHUNK_TILES))
 	var rect:=Rect2(Vector2(origin)*GameData.TILE,Vector2(dimensions)*GameData.TILE)
 	var chunk:Dictionary={"viewport":null,"painter":null,"rect":rect,"dirty":true,"used":stamp}
 	chunks[key]=chunk
 	if key.z==0:
 		var empty:=true
-		for y in range(origin.y,origin.y+dimensions.y):
-			for x in range(origin.x,origin.x+dimensions.x):
-				if blocks.height_at(Vector2i(x,y))!=0 or blocks.floor_hp(Vector2i(x,y),0)<48:
-					empty=false
-					break
-			if not empty: break
-		if empty: return
+		var area:=MountainRelief.contributors(Rect2i(origin,dimensions))
+		var zero:=PackedByteArray()
+		zero.resize(area.size.x)
+		for y in range(area.position.y,area.end.y):
+			var start:=GameData.surface_index(area.position.x,y)
+			if blocks.heights.slice(start,start+area.size.x)!=zero:
+				empty=false
+				break
+		# 平原上仅破坏过的地面需要额外纹理。坡面被全部挖平后仍要显示坑洞。
+		if empty and blocks.surface_wear(Rect2i(origin,dimensions)).is_empty(): return
 	var viewport:=SubViewport.new()
 	viewport.name="TerrainBake_%d_%d_%d"%[key.z,key.x,key.y]
 	viewport.size=Vector2i(rect.size)+Vector2i(2,2)
@@ -65,17 +68,24 @@ func _create(canvas: Node2D, blocks: TerrainLayers, key: Vector3i) -> void:
 	painter.blocks=blocks
 	painter.cells=Rect2i(origin,dimensions)
 	painter.layer=key.z
-	painter.texture_filter=CanvasItem.TEXTURE_FILTER_NEAREST
+	painter.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR if key.z==0 else CanvasItem.TEXTURE_FILTER_NEAREST
 	viewport.add_child(painter)
 	chunk.viewport=viewport
 	chunk.painter=painter
 
-func invalidate(cell: Vector2i, layer: int) -> void:
+func invalidate(cell: Vector2i, layer: int, old_height:int, removed:bool) -> void:
+	if layer==0:
+		var region:=MountainRelief.affected(cell,old_height,removed)
+		for key:Vector3i in chunks.keys():
+			if key.z>0 or not region.intersects(Rect2i(Vector2i(key.x,key.y)*CHUNK_TILES,Vector2i.ONE*CHUNK_TILES)): continue
+			if chunks[key].viewport==null: chunks.erase(key)
+			else: chunks[key].dirty=true
+		return
 	# Neighbours use this cell's height for their exposed faces and shadows.
 	for offset in [Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
 		var adjacent:Vector2i=cell+offset
-		if adjacent.x<0 or adjacent.y<0: continue
-		var key:=Vector3i(adjacent.x/CHUNK_TILES,adjacent.y/CHUNK_TILES,layer)
+		if not TerrainLayers.cells(layer).has_point(adjacent): continue
+		var key:=Vector3i(floori(float(adjacent.x)/CHUNK_TILES),floori(float(adjacent.y)/CHUNK_TILES),layer)
 		if not chunks.has(key): continue
 		if chunks[key].viewport==null: chunks.erase(key)
 		else: chunks[key].dirty=true

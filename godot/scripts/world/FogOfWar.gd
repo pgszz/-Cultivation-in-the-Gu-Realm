@@ -2,6 +2,10 @@ class_name FogOfWar
 extends ColorRect
 
 const BASE_RADIUS := 430.0
+const RANGE_THRESHOLD:=16384
+const SURFACE_SIZE:=GameData.MAP_W*GameData.MAP_H
+var _range_count:=-1
+var _ranges:Array=[]
 var game: Node
 var explored: Dictionary = {}
 var overlay: ImageTexture
@@ -22,27 +26,7 @@ func _ready() -> void:
 	layer_explored[0]=explored
 	layer_images[0]=mask_image
 	layer_textures[0]=overlay
-	var shader := Shader.new()
-	shader.code = """
-shader_type canvas_item;
-uniform vec2 player_screen;
-uniform vec2 screen_size;
-uniform float radius = 430.0;
-uniform vec2 world_origin;
-uniform vec2 world_span;
-uniform vec2 map_extent;
-uniform sampler2D explored_mask : filter_nearest;
-uniform bool indoors = false;
-void fragment() {
-    vec2 world_pos = world_origin + UV * world_span;
-    vec2 map_uv = world_pos / map_extent;
-    float unknown = texture(explored_mask,clamp(map_uv,vec2(0.0),vec2(1.0))).a;
-    float d = distance(UV * screen_size,player_screen);
-    float fog = smoothstep(radius*0.72,radius,d);
-    float alpha = indoors ? 0.96 : mix(0.76,0.99,unknown);
-    COLOR = vec4(0.018,0.035,0.04,fog*alpha);
-}
-"""
+	var shader:=preload("res://assets/landscape/veil.gdshader")
 	fog_material = ShaderMaterial.new()
 	fog_material.shader = shader
 	fog_material.set_shader_parameter("explored_mask",overlay)
@@ -50,7 +34,7 @@ void fragment() {
 	material = fog_material
 
 func radius_world() -> float:
-	return ((BASE_RADIUS if layer==0 else 320.0)+game.player.utility_gu.vision_bonus()) * game.player.body.get_vision_multiplier()
+	return ((BASE_RADIUS if layer==0 else 320.0)+game.player.utility_gu.vision_bonus()) * game.player.body.get_vision_multiplier() * game.weather.sight_factor()
 
 func can_see(pos: Vector2) -> bool:
 	return game.player.position.distance_to(pos)<radius_world()
@@ -70,9 +54,15 @@ func _process(delta: float) -> void:
 	fog_material.set_shader_parameter("player_screen",transform*game.player.position)
 	fog_material.set_shader_parameter("screen_size",vp)
 	fog_material.set_shader_parameter("radius",radius_world()*game.camera.zoom.x)
-	fog_material.set_shader_parameter("world_origin",inverse*Vector2.ZERO)
+	fog_material.set_shader_parameter("world_origin",inverse*Vector2.ZERO-TerrainLayers.bounds(layer).position)
 	fog_material.set_shader_parameter("world_span",inverse*vp-inverse*Vector2.ZERO)
 	fog_material.set_shader_parameter("indoors",game.world.in_interior)
+	fog_material.set_shader_parameter("surface",layer==0)
+	fog_material.set_shader_parameter("low_detail",game.low_quality)
+	fog_material.set_shader_parameter("clock",fposmod(game.weather.now,3600.0))
+	fog_material.set_shader_parameter("night",game.weather.night)
+	var hour:=MountainJourney.minute_of_day(game.weather.now)/60.0
+	fog_material.set_shader_parameter("evening",smoothstep(15.0,18.6,hour)*(1.0-smoothstep(18.6,20.5,hour)))
 	elapsed += delta
 	if elapsed>=0.15 and not game.paused and not game.world.in_interior:
 		elapsed=0.0
@@ -80,13 +70,16 @@ func _process(delta: float) -> void:
 
 func reveal(pos: Vector2, radius: float) -> void:
 	var changed := false
-	var size:=TerrainLayers.size_for(layer)
-	for y in range(maxi(0,int((pos.y-radius)/32)),mini(size.y,int((pos.y+radius)/32)+1)):
-		for x in range(maxi(0,int((pos.x-radius)/32)),mini(size.x,int((pos.x+radius)/32)+1)):
-			var id := y*size.x+x
+	var cells:=TerrainLayers.cells(layer)
+	var first:=TerrainLayers.cell_at(pos-Vector2.ONE*radius).max(cells.position)
+	var last:=TerrainLayers.cell_at(pos+Vector2.ONE*radius).min(cells.end-Vector2i.ONE)
+	for y in range(first.y,last.y+1):
+		for x in range(first.x,last.x+1):
+			var pixel:=Vector2i(x,y)-cells.position
+			var id:=pixel.y*cells.size.x+pixel.x
 			if not explored.has(id) and pos.distance_to(Vector2(x*32+16,y*32+16))<radius:
 				explored[id]=true
-				mask_image.set_pixel(x,y,Color(0,0,0,0))
+				mask_image.set_pixel(pixel.x,pixel.y,Color(0,0,0,0))
 				changed=true
 	if changed: overlay.update(mask_image)
 
@@ -122,8 +115,9 @@ func overlay_on(value: int) -> ImageTexture:
 	return layer_textures[value]
 
 func discovered_on(pos: Vector2, value: int) -> bool:
-	if not Rect2(Vector2.ZERO,TerrainLayers.extent(value)).has_point(pos): return false
-	return explored_on(value).has(int(pos.y/32)*TerrainLayers.size_for(value).x+int(pos.x/32))
+	if not TerrainLayers.bounds(value).has_point(pos): return false
+	var pixel:=TerrainLayers.cell_at(pos)-TerrainLayers.cells(value).position
+	return explored_on(value).has(pixel.y*TerrainLayers.size_for(value).x+pixel.x)
 
 func save_layers() -> Dictionary:
 	return {"1":explored_on(1).keys(),"2":explored_on(2).keys()}
@@ -142,25 +136,102 @@ func load_layers(data: Dictionary) -> void:
 			img.set_pixel(id%size.x,id/size.x,Color(0,0,0,0))
 		layer_textures[value].update(img)
 
+# 已探索格在一次游玩中只增不减。短途仍写旧数组，长途按连续编号压缩，重新读档时废弃缓存。
+func save_surface(target:Dictionary) -> void:
+	var seen:=explored_on(0)
+	if seen.size()<=RANGE_THRESHOLD:
+		target.explored=seen.keys()
+		return
+	if _range_count!=seen.size():
+		_range_count=seen.size()
+		_ranges=[]
+		if seen.size()==SURFACE_SIZE:
+			_ranges=[0,SURFACE_SIZE]
+		else:
+			var ids:=seen.keys()
+			ids.sort()
+			var start:int=ids[0]
+			var next:=start
+			for id:int in ids:
+				if id!=next:
+					_ranges.append(start)
+					_ranges.append(next-start)
+					start=id
+				next=id+1
+			_ranges.append(start)
+			_ranges.append(next-start)
+	if _ranges.size()<seen.size():
+		target.explored=[]
+		target.explored_runs=_ranges.duplicate()
+	else:
+		target.explored=seen.keys()
+
+static func valid_runs(runs:Variant) -> bool:
+	if not runs is Array or runs.size()%2!=0 or runs.size()>SURFACE_SIZE: return false
+	var end:=0
+	for i in range(0,runs.size(),2):
+		for n in [runs[i],runs[i+1]]:
+			if typeof(n) not in [TYPE_FLOAT,TYPE_INT] or not is_finite(float(n)) or n<0 or n>SURFACE_SIZE or int(n)!=n: return false
+		if runs[i]<end or runs[i+1]<1 or runs[i]+runs[i+1]>SURFACE_SIZE: return false
+		end=int(runs[i]+runs[i+1])
+	return true
+
+func load_surface(data:Dictionary) -> void:
+	var width:=int(data.get("map_width",80))
+	var version:=int(data.get("map_version",1))
+	var ids:Array=data.get("explored",[])
+	var runs:Variant=data.get("explored_runs",[])
+	if version!=GameData.MAP_VERSION or width!=GameData.MAP_W or not ids.is_empty() or not valid_runs(runs) or runs.is_empty():
+		load_data(ids,width,version)
+		return
+	set_layer(0)
+	var complete:bool=runs.size()==2 and runs[0]==0 and runs[1]==SURFACE_SIZE
+	if complete:
+		if explored.size()!=SURFACE_SIZE:
+			explored.clear()
+			for id in SURFACE_SIZE: explored[id]=true
+		mask_image.fill(Color.TRANSPARENT)
+	else:
+		explored.clear()
+		mask_image.fill(Color(0.025,0.045,0.045,0.97))
+		for i in range(0,runs.size(),2):
+			var start:=int(runs[i])
+			for id in range(start,start+int(runs[i+1])):
+				explored[id]=true
+				mask_image.set_pixel(id%GameData.MAP_W,id/GameData.MAP_W,Color.TRANSPARENT)
+	_ranges=runs.duplicate()
+	_range_count=explored.size()
+	overlay.update(mask_image)
+
 func load_data(data: Array, source_width: int = GameData.MAP_W, source_version: int = GameData.MAP_VERSION) -> void:
 	set_layer(0)
+	_range_count=-1
+	_ranges=[]
 	explored.clear()
 	mask_image.fill(Color(0.025,0.045,0.045,0.97))
 	for raw in data:
 		var old_id := int(raw)
 		if old_id<0 or source_width<=0: continue
-		var x:=old_id%source_width
-		var y:=old_id/source_width
-		if x>=GameData.MAP_W or y>=GameData.MAP_H: continue
-		var id := y*GameData.MAP_W+x
-		if id>=0 and id<GameData.MAP_W*GameData.MAP_H:
-			explored[id]=true
-			mask_image.set_pixel(id%GameData.MAP_W,id/GameData.MAP_W,Color(0,0,0,0))
-			if source_version<5:
-				var old_pos:=Vector2(x,y)*GameData.TILE+Vector2(16,16)
-				var migrated:=World.migrate_outdoor_position(old_pos,source_version)
-				if migrated!=old_pos:
-					var cell:=Vector2i(migrated/GameData.TILE)
-					explored[cell.y*GameData.MAP_W+cell.x]=true
-					mask_image.set_pixel(cell.x,cell.y,Color(0,0,0,0))
+		var cell:=Vector2i(old_id%source_width,old_id/source_width)
+		if source_version>=11 and source_width==GameData.MAP_W: cell+=GameData.MAP_MIN
+		elif source_version==10 and source_width==1152:
+			if old_id>=1152*1472: continue
+			cell=RegionMigration.from_v10(cell+Vector2i(-384,-896))
+		elif source_version==9 and source_width==GameData.SOUTH_RECT.size.x:
+			if old_id>=GameData.SOUTH_RECT.get_area(): continue
+			cell+=GameData.SOUTH_RECT.position
+		elif source_version==9 and source_width==704:
+			if old_id>=704*704: continue
+			cell=NorthTerrain.legacy_cell(cell)
+		if not GameData.MAP_RECT.has_point(cell): continue
+		_load_cell(cell)
+		if source_version<5:
+			var old_pos:=TerrainLayers.center(cell)
+			var migrated:=World.migrate_outdoor_position(old_pos,source_version)
+			if migrated!=old_pos: _load_cell(TerrainLayers.cell_at(migrated))
 	overlay.update(mask_image)
+
+func _load_cell(cell:Vector2i) -> void:
+	var pixel:=cell-GameData.MAP_MIN
+	explored[GameData.surface_index(cell.x,cell.y)]=true
+	mask_image.set_pixel(pixel.x,pixel.y,Color.TRANSPARENT)

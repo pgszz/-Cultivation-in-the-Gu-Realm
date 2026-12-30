@@ -1,14 +1,21 @@
 class_name UIStyle
 extends RefCounted
 
-const INK := Color("f1efe1")
-const DIM := Color("aec4bc")
-const GOLD := Color("ebcc90")
-const JADE := Color("89d6bd")
-const RED := Color("ffa195")
-const BG := Color("142c2c")
+const INK := Color("f1f2e9")
+const DIM := Color("a6beb9")
+const GOLD := Color("efd097")
+const JADE := Color("87ddc1")
+const RED := Color("ff9e90")
+const BG := Color("142a2b")
+const EDGE := Color("2b4546")
+const SHADE := Color("030c10c4")
+const HUD_BG := Color("081b1fee")
+const HUD_EDGE := Color("47635f")
+const SECTION_SIZE := 19
+const DETAIL_SIZE := 22
+static var _script_font: SystemFont
 
-static func box(color: Color = BG, border: Color = Color("36564f"), radius: int = 5) -> StyleBoxFlat:
+static func box(color: Color = BG, border: Color = EDGE, radius: int = 5) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = color
 	s.border_color = border
@@ -25,23 +32,110 @@ static func label(text: String, font_size: int = 16, color: Color = INK) -> Labe
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
-static func surface() -> StyleBoxFlat:
-	var style:=box(Color("0e2123"),Color("887d5d"),8)
-	style.set_content_margin_all(14)
-	style.shadow_color=Color(0,0,0,0.4)
+static func title(text: String, font_size: int = 28, color: Color = GOLD) -> Label:
+	if _script_font==null:
+		_script_font=SystemFont.new()
+		_script_font.font_names=PackedStringArray(["KaiTi","STKaiti","Noto Serif CJK SC","SimSun"])
+	var heading:=label(text,font_size,color)
+	heading.add_theme_font_override("font",_script_font)
+	heading.add_theme_color_override("font_shadow_color",Color("041115dc"))
+	heading.add_theme_constant_override("shadow_offset_y",2)
+	return heading
+
+static func section(text: String) -> Label:
+	return label(text,SECTION_SIZE,Color("e4ebe3"))
+
+static func detail_title(text: String) -> Label:
+	return label(text,DETAIL_SIZE,GOLD)
+
+static func surface(padding: int = 14) -> StyleBoxFlat:
+	var style:=box(Color("0b1c20"),Color("887d5d"),7)
+	style.set_content_margin_all(padding)
+	style.shadow_color=Color(0,0,0,0.52)
 	style.shadow_size=12
 	return style
 
+static func header_band(parent: VBoxContainer) -> HBoxContainer:
+	# 只在题头中段露出月色，两端为题字与余额留出暗底。
+	var band:=TextureRect.new()
+	band.texture=preload("res://assets/ui/moon_valley.png")
+	band.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	band.custom_minimum_size.y=40
+	band.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var ink:=ShaderMaterial.new()
+	ink.shader=preload("res://assets/ui/journal_header.gdshader")
+	band.material=ink
+	band.resized.connect(func(): ink.set_shader_parameter("aspect",band.size.aspect()))
+	parent.add_child(band)
+	var row:=HBoxContainer.new()
+	row.add_theme_constant_override("separation",16)
+	band.add_child(row)
+	fill(row)
+	return row
+
+static func _button_theme(theme: Theme) -> void:
+	# 共用样式，切换选择时只换主题类型，保留控件自己的禁用原因和伤势颜色。
+	theme.set_type_variation("GameButton","Button")
+	for kind in ["PrimaryButton","SelectedButton","QuietButton","DangerButton","CompactButton","JournalTab","CurrentTab"]:
+		theme.set_type_variation(kind,"GameButton")
+	var focus:=box(Color.TRANSPARENT,Color("aae1ecbd"),4)
+	focus.set_border_width_all(2)
+	focus.set_expand_margin_all(1)
+	theme.set_stylebox("focus","GameButton",focus)
+	theme.set_stylebox("disabled","GameButton",box(Color("102224"),Color("263c3d"),4))
+	theme.set_color("font_disabled_color","GameButton",Color("879f9d"))
+	theme.set_font_size("font_size","GameButton",14)
+	_button_face(theme,"GameButton",Color("203d3d"),Color("41615e"),INK)
+	_button_face(theme,"CompactButton",Color("173235"),Color("203d3d"),INK)
+	_button_face(theme,"QuietButton",Color("12292c"),Color("2d4949"),DIM)
+	_button_face(theme,"PrimaryButton",Color("e6c384"),Color("ffe0a2"),Color("182322"))
+	_button_face(theme,"DangerButton",Color("382626"),Color("8f554b"),RED)
+	_button_face(theme,"SelectedButton",Color("204e49"),JADE,INK)
+	_button_face(theme,"JournalTab",Color("102528"),Color("3e5655"),DIM)
+	_button_face(theme,"CurrentTab",Color("3b372b"),GOLD,Color("ffe2ab"))
+
+static func _button_face(theme: Theme, kind: String, bg: Color, edge: Color, text: Color) -> void:
+	for state in ["normal","hover","pressed"]:
+		var fill_color:=bg
+		var border:=edge
+		if state=="hover":
+			fill_color=bg.lightened(0.10)
+			border=edge.lightened(0.35)
+		elif state=="pressed":
+			fill_color=bg.darkened(0.12)
+			border=edge.lightened(0.55)
+		var style:=box(fill_color,border,4)
+		if kind=="CompactButton":
+			style.set_content_margin_all(3)
+		elif kind=="SelectedButton":
+			style.border_width_left=4
+		elif kind in ["JournalTab","CurrentTab"]:
+			style.set_corner_radius_all(2)
+			style.set_border_width_all(0)
+			style.border_width_bottom=3 if kind=="CurrentTab" else 1
+		theme.set_stylebox(state,kind,style)
+	for key in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+		theme.set_color(key,kind,INK if text==DIM and key!="font_color" else text)
+
 static func field_theme() -> Theme:
 	var theme:=Theme.new()
+	_button_theme(theme)
+	var rule:=StyleBoxLine.new()
+	rule.color=Color("3a5351")
+	theme.set_stylebox("separator","HSeparator",rule)
 	for kind in ["LineEdit","OptionButton"]:
-		var normal:=box(Color("0c1e20"),Color("46655e"),4)
+		var normal:=box(Color("091b1f"),Color("41615e"),4)
 		normal.content_margin_top=5
 		normal.content_margin_bottom=5
 		theme.set_stylebox("normal",kind,normal)
 		theme.set_stylebox("focus",kind,box(Color.TRANSPARENT,GOLD,4))
 		theme.set_color("font_color",kind,INK)
 		theme.set_font_size("font_size",kind,15)
+	for state in ["hover","pressed"]:
+		var active:StyleBoxFlat=theme.get_stylebox("normal","OptionButton").duplicate()
+		active.bg_color=Color("203d3d")
+		active.border_color=JADE
+		theme.set_stylebox(state,"OptionButton",active)
 	theme.set_color("font_placeholder_color","LineEdit",DIM)
 	theme.set_stylebox("panel","PopupMenu",box(BG,JADE))
 	theme.set_stylebox("hover","PopupMenu",box(Color("275049"),JADE))
@@ -61,48 +155,27 @@ static func focus_loop(first: Control, last: Control) -> void:
 	last.focus_next=last.get_path_to(first)
 
 static func primary(b: Button, active: bool = true) -> void:
-	if not active:
-		b.add_theme_stylebox_override("normal",box(Color("1d3a37"),Color("45635b")))
-		b.add_theme_stylebox_override("hover",box(Color("2d5048"),JADE))
-		b.add_theme_color_override("font_color",INK)
-		b.add_theme_color_override("font_hover_color",INK)
-		b.add_theme_color_override("font_focus_color",INK)
-		return
-	b.add_theme_stylebox_override("normal",box(Color("e6c88f"),Color("f9e1b3")))
-	b.add_theme_stylebox_override("hover",box(Color("f7dfb2"),Color("fff0c9")))
-	for state in ["font_color","font_hover_color","font_focus_color"]:
-		b.add_theme_color_override(state,Color("192721"))
+	b.theme_type_variation="PrimaryButton" if active else "GameButton"
 
 static func selected(b: Button, active: bool) -> void:
-	if b.get_meta("highlighted",false)==active: return
-	b.set_meta("highlighted",active)
-	if active:
-		var style:=box(Color("264940"),Color("ab9969"))
-		style.border_width_left=3
-		b.add_theme_stylebox_override("normal",style)
-		b.add_theme_color_override("font_color",GOLD)
-	else:
-		b.add_theme_stylebox_override("normal",box(Color("1d3a37"),Color("45635b")))
-		b.add_theme_color_override("font_color",INK)
+	b.theme_type_variation="SelectedButton" if active else "GameButton"
+
+static func current_tab(b: Button, active: bool) -> void:
+	b.theme_type_variation="CurrentTab" if active else "JournalTab"
 
 static func button(text: String, callback: Callable = Callable()) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size.y = 32
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", INK)
-	b.add_theme_color_override("font_disabled_color", Color("839a91"))
-	b.add_theme_color_override("font_pressed_color", GOLD)
-	b.add_theme_stylebox_override("normal", box(Color("1d3a37"),Color("45635b")))
-	b.add_theme_stylebox_override("hover", box(Color("305548"), JADE))
-	b.add_theme_stylebox_override("pressed", box(Color("385b48"), GOLD))
-	b.add_theme_stylebox_override("disabled", box(Color("1a2c2a"), Color("2a3e37")))
-	var focus:=box(Color.TRANSPARENT,GOLD)
-	focus.set_border_width_all(2)
-	b.add_theme_stylebox_override("focus",focus)
+	b.theme_type_variation="GameButton"
 	if callback.is_valid():
 		b.pressed.connect(callback)
+	return b
+
+static func quiet_button(text: String, callback: Callable = Callable()) -> Button:
+	var b:=button(text,callback)
+	b.theme_type_variation="QuietButton"
 	return b
 
 static func rich(font_size: int = 16) -> RichTextLabel:

@@ -26,12 +26,15 @@ var impact_kind:=["",""]
 var pulse_at:=0
 var loadout:=DuelLoadout.new()
 var clashes:=ClashVfx.new()
+var attacks:=AttackLayers.new()
+var held:=""
 var last_wave:=""
 var wave_until:=0
 
 func _ready() -> void:
 	UIStyle.fill(self)
 	mouse_filter=MOUSE_FILTER_STOP
+	attacks.setup(self,true)
 	for i in 2:
 		var body:=Node2D.new()
 		body.scale=Vector2.ONE*1.65
@@ -57,6 +60,7 @@ func _restart() -> void:
 	partner=DuelPartner.new()
 	poses=[ActorAnimation.new(),ActorAnimation.new()]
 	started=false
+	held=""
 	pending=""
 	flash=[0.0,0.0]
 	impact_kind=["",""]
@@ -66,6 +70,11 @@ func _restart() -> void:
 
 func _origin() -> Vector2:
 	return (size-DuelRules.BOUNDS.size)*0.5+Vector2.DOWN*8
+
+func _notification(what:int) -> void:
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		held=""
+		pending=""
 
 func _input(event:InputEvent) -> void:
 	if not is_visible_in_tree(): return
@@ -78,7 +87,9 @@ func _input(event:InputEvent) -> void:
 	if event is InputEventMouse: pointer=event.position
 	if not (event is InputEventKey or event is InputEventMouseButton): return
 	get_viewport().set_input_as_handled()
-	if not event.pressed: return
+	if not event.pressed:
+		if event is InputEventKey and event.keycode>=KEY_1 and event.keycode<=KEY_9 and duel.fighters[0].slots[event.keycode-KEY_1]==held: held=""
+		return
 	var key:=""
 	if event is InputEventKey:
 		if event.echo: return
@@ -99,6 +110,7 @@ func _input(event:InputEvent) -> void:
 	elif event.button_index==MOUSE_BUTTON_LEFT: key="heavy" if event.shift_pressed else "light"
 	elif event.button_index==MOUSE_BUTTON_RIGHT: key="guard"
 	if key!="" and pending=="" and duel.winner==DuelRules.PLAYING:
+		if ElementJet.supports(key): held=key
 		pending=key
 		started=true
 
@@ -109,7 +121,7 @@ func _commands() -> Array:
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): motion.y-=1
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): motion.y+=1
 	var aim:=pointer-_origin()-duel.fighters[0].pos
-	var cmd:=DuelRules.Intent.new(motion,aim,pending)
+	var cmd:=DuelRules.Intent.new(motion,aim,pending,held)
 	pending=""
 	return [cmd,partner.intent(duel,1)]
 
@@ -130,6 +142,8 @@ func _after_step() -> void:
 			"light","heavy":
 				pose.play("brace",angle,DuelRules.MOVES[event.kind].wind/60.0)
 				if event.kind=="heavy": game.combat.sound("warn")
+			"flow": game.combat.sound("swing")
+			"steam": game.combat.sound("parry")
 			"clash":
 				clashes.add(event,game)
 				last_wave=event.title
@@ -162,11 +176,20 @@ func _after_step() -> void:
 
 func _render(delta:float) -> void:
 	var origin:=_origin()
+	attacks.begin(float(duel.tick)/DuelRules.HZ)
+	for blade in duel.blades:
+		var color:=blade.color()
+		if blade.weakened: color=color.darkened(0.24)
+		attacks.projectile(blade.id,origin+blade.pos,blade.direction,blade.radius,color,blade.distance,
+			blade.combo!="" or blade.id=="moon_glow",game.low_quality)
+	attacks.streams(duel.jets[0],duel.jets[1],origin+Vector2.UP*17,1.0,game.low_quality)
+	attacks.finish(clashes,origin,1.0,game.low_quality)
 	for i in 2:
 		var f:=duel.fighters[i]
 		var point:=origin+f.pos+Vector2.DOWN*30
 		var distance:=bodies[i].position.distance_to(point) if delta>0 else 0.0
 		poses[i].advance(delta,distance>0,f.facing.angle(),distance)
+		if f.channel!="": poses[i].sustain(f.channel,f.facing.angle())
 		bodies[i].position=point
 		var heat:=clampf((flash[i]-0.10)/0.14,0,1)
 		bodies[i].modulate=Color.WHITE.lerp(CORAL if impact_kind[i]=="hurt" else SKY,heat*0.7)
@@ -213,7 +236,7 @@ func _draw() -> void:
 			var left:=float(f.counter_until-duel.tick)/DuelRules.COUNTER_WINDOW
 			draw_arc(pos,52,-PI/2,TAU*left-PI/2,48,GOLD,4,true)
 		var aim:=f.facing if started or i==1 else (pointer-pos).normalized()
-		draw_line(pos+aim*23,pos+aim*38,color,3,true)
+		if f.channel=="": draw_line(pos+aim*23,pos+aim*38,color,3,true)
 		if f.action=="guard":
 			var arc:=CombatBalance.GUARD_ARC
 			var guard_color:=GOLD if duel.tick-f.began<DuelRules.PRECISE else SKY
@@ -240,20 +263,15 @@ func _draw() -> void:
 				draw_arc(center,move.reach,start,start+move.arc*2*progress,32,color,5,true)
 	for blade in duel.blades:
 		var point:=origin+blade.pos
-		var angle:=blade.direction.angle()
 		var color:=blade.color()
 		if blade.weakened: color=color.darkened(0.24)
 		var radius:=blade.radius
 		if blade.combo!="":
 			draw_arc(point,radius+6,0,TAU,24,GOLD,2,true)
-		draw_line(point,point-blade.direction*minf(54,blade.distance),Color(color,0.48),radius*0.8,true)
-		if blade.school=="moon":
-			draw_arc(point-blade.direction*radius,1.65*radius,angle-1.22,angle+1.22,24,color,7,true)
-			draw_arc(point-blade.direction*radius,1.88*radius,angle-1.22,angle+1.22,24,Color.WHITE,2,true)
-		else:
+		if blade.school!="moon":
 			var kind:=GuSpellArt.motif(blade.id)
 			var base:=point-GuSpellArt.flight_offset(blade.direction,blade.distance,kind)
-			GuSpellArt.projectile(self,{"gu_id":blade.id,"pos":base,"vel":blade.direction,"color":color,"travel":blade.distance,"life":duel.tick/60.0},game.low_quality)
+			GuSpellArt.projectile(self,{"gu_id":blade.id,"pos":base,"vel":blade.direction,"color":color,"travel":blade.distance,"weakened":blade.weakened},game.low_quality)
 	clashes.draw(self,origin,1.0,game.low_quality)
 	_hud()
 
@@ -275,6 +293,7 @@ func _hud() -> void:
 		if duel.tick<f.counter_until: action="反击 +4  ·  %.2f 秒"%((f.counter_until-duel.tick)/60.0)
 		if f.action=="heavy" and duel.tick-f.began<DuelRules.CANCEL_TICKS: action="重拳  ·  可收招"
 		if f.action=="light" and f.counter: action="反击"
+		if f.channel!="": action=DuelGu.name_of(f.channel)+" · 持续喷射"
 		if f.hp<=0: action="倒地"
 		_text(self,Vector2(left,32),name_text+"    "+action,19,tint,280,HORIZONTAL_ALIGNMENT_LEFT)
 		_text(self,Vector2(left+280,32),"气血   %d / 100"%f.hp,17,UIStyle.INK,182,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -300,7 +319,7 @@ func _hud() -> void:
 	if game.player.rank>0: keys+="      1 – 9  催蛊"
 	_text(self,Vector2(x-615,bottom+36),keys,18,UIStyle.INK,1230)
 	var hint:="移动或出招开始    ·    每次按下出一招    ·    限时 90 秒，气血高者胜"
-	if game.player.rank>0: hint="G  配蛊  ·  可替双方配蛊或读取快捷位      移动或出招开始      90 秒内分胜负"
+	if game.player.rank>0: hint="G  配蛊    ·    焰星、溪流可点按或长按    ·    日烬只长按    ·    红莲只扇射"
 	if started:
 		hint="重拳破普通架招    ·    命中前 0.10 秒正面架招可破拳    ·    疾步要躲出范围"
 		var hero:=duel.fighters[0]
@@ -312,6 +331,8 @@ func _hud() -> void:
 		elif enemy.feedback=="落空" and duel.tick<enemy.feedback_until and enemy.action=="recover": hint="对方打空    ·    趁收势靠近，瞄准后用轻拳追击"
 		if hero.protected_until>duel.tick: hint="失衡保护    ·    暂时不会再被打断，仍会受伤"
 		if hero.counter_until>duel.tick: hint="金环消失前，靠近并按左键反击    ·    轻拳伤害 9 + 4"
+		if hero.channel!="": hint="鼠标转向    ·    松键收势    ·    持续喷射按段消耗真元"
+		if duel.clash_ticks>0: hint="水火对波    ·    水势前推，交点截住双方    ·    松键或移开后对方可直接命中"
 		if duel.winner!=DuelRules.PLAYING: hint="切磋结束"
 	_text(self,Vector2(x-580,bottom+73),hint,17,GOLD,1160)
 
@@ -339,10 +360,10 @@ func _slots(f:DuelRules.Fighter,left:float,i:int) -> void:
 		if id=="":
 			_text(self,pos+Vector2(0,25),label,15,UIStyle.DIM,150)
 			continue
-		var cd:int=f.cooldowns.get(id,0)-duel.tick
+		var cd:int=0 if f.channel==id else f.cooldowns.get(id,0)-duel.tick
 		var item:Dictionary=DuelGu.book[id]
-		var price:int=item.price
-		var current:=GOLD if f.has(id) or id in f.primed else (UIStyle.DIM if cd>0 or price>f.essence else tint)
+		var price:int=GameData.GU[id].skill.jet.duel_cost if f.channel==id else item.price
+		var current:=GOLD if f.channel==id or f.has(id) or id in f.primed else (UIStyle.DIM if cd>0 or price>f.essence else tint)
 		draw_texture_rect(GuArt.texture(id),GuArt.fitted_rect(id,Rect2(pos+Vector2(2,2),Vector2(32,32))),false)
 		_text(self,pos+Vector2(36,24),label,14,current,86,HORIZONTAL_ALIGNMENT_LEFT)
 		_text(self,pos+Vector2(116,24),"%.1f"%(cd/60.0) if cd>0 else str(price),14,current,29,HORIZONTAL_ALIGNMENT_RIGHT)
@@ -368,11 +389,11 @@ func _compact_slot(f:DuelRules.Fighter,j:int,pos:Vector2,tint:Color) -> void:
 	var rect:=Rect2(pos,Vector2(47,40))
 	draw_rect(rect,Color("0a2024ed"))
 	if id!="":
-		var cd:int=f.cooldowns.get(id,0)-duel.tick
+		var cd:int=0 if f.channel==id else f.cooldowns.get(id,0)-duel.tick
 		var item:Dictionary=DuelGu.book[id]
 		draw_texture_rect(GuArt.texture(id),GuArt.fitted_rect(id,Rect2(pos+Vector2(9,0),Vector2(36,36))),false)
 		if cd>0 or f.essence<item.price: draw_rect(rect,Color("061617b8"))
-		if f.has(id) or id in f.primed: draw_rect(rect,GOLD,false,2)
+		if f.channel==id or f.has(id) or id in f.primed: draw_rect(rect,GOLD,false,2)
 		if cd>0:
 			_text(self,pos+Vector2(4,29),"%.1f"%(cd/60.0),15,GOLD,40)
 		else:
@@ -389,17 +410,21 @@ func _cooldown(label:String, until:int) -> String:
 func _paint_impact(i:int, p:Vector2) -> void:
 	var f:=duel.fighters[i]
 	var age:=1.0-flash[i]/0.24
-	var hurt:bool=impact_kind[i]=="hurt"
-	var tint:=CORAL if hurt else (SKY if impact_kind[i]=="evade" else GOLD)
-	var force:=1.3 if hurt and f.last_damage>=13 else 1.0
-	if not hurt:
-		overlay.draw_arc(p,28+45*age,0,TAU,44,Color(tint,1-age),4*(1-age)+1,true)
-	for j in 11:
-		var ray:=Vector2.from_angle(j*TAU/11.0+0.18)
-		var offset:=p+ray*(14+age*46*force)
-		var width:=ray.orthogonal()*2.6*(1.0-age)
-		var tip:=offset+ray*(10+j%3*7)*force
-		overlay.draw_colored_polygon(PackedVector2Array([offset+width,offset-width,tip]),Color(tint.lerp(Color.WHITE,0.35),1.0-age))
+	var angle:=f.facing.angle()
+	match impact_kind[i]:
+		"evade":
+			AttackArt.stamp(overlay,AttackArt.DASH,p,Vector2(121,91),3+age*42,angle,SKY)
+		"block","parry":
+			AttackArt.block(overlay,p+f.facing*30,angle,age,impact_kind[i]=="parry",1.52)
+		"hurt":
+			var id:=DuelGu.template(f.last_hit)
+			if id in ["moon_blade","moon_glow"]:
+				AttackArt.moon_hit(overlay,p,angle+PI,age,f.last_damage>=13,game.low_quality)
+			elif id in DuelGu.SHOTS:
+				var col:Color=GameData.GU[id].skill.color
+				GuSpellArt.impact_at(overlay,GuSpellArt.motif(id),p,angle+PI,col,age,game.low_quality)
+			else:
+				AttackArt.contact(overlay,p,angle+PI,age,f.last_damage>=13,1.51)
 
 func _paint_overlay() -> void:
 	if loadout.open:

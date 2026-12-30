@@ -1,0 +1,3 @@
+interface:
+  display_name: "蛊道 · 任务导航"
+  short_description: "根据中文需求、实际代码与本轮改动选择蛊道开发技能和回归入口"

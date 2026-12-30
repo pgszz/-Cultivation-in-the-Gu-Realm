@@ -5,6 +5,9 @@ extends Node2D
 
 var game: Node
 var radius := 12.0
+var likeness:=PortraitArt.DEFAULT
+var attire: String:
+	get: return PortraitArt.outfit(likeness)
 
 var aperture := ApertureState.new()
 var rank: int:
@@ -98,7 +101,8 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	injury_time=maxf(0,injury_time-delta)
-	animation.advance(delta,walking,dir,distance if walking else 0.0)
+	var sailing:bool=swimming and game!=null and game.world.sailing_at(position)
+	animation.advance(delta,walking and not sailing,dir,distance if walking and not sailing else 0.0)
 	if dead:
 		injuries.clear()
 	else:
@@ -199,7 +203,7 @@ func melee_attack() -> float:
 func tick_status(delta: float, main: Node) -> void:
 	if body != null:
 		body.tick(delta)
-		if not dead and not body.dead and body.recovery_delay<=0 and body.total_bleed_rate()<=0 and body.blood>=50 and status.burn<=0 and status.poison<=0 and status.bleed<=0:
+		if not dead and not body.dead and body.recovery_delay<=0 and body.total_bleed_rate()<=0 and body.blood>=50 and status.burn<=0 and status.poison<=0 and status.bleed<=0 and not main.weather.toxic():
 			hp=minf(max_hp,hp+0.15*delta)
 	for k in ["burn", "poison", "wet", "shock", "slow", "bleed"]:
 		if status[k] > 0.0:
@@ -214,10 +218,13 @@ func tick_status(delta: float, main: Node) -> void:
 
 func _draw() -> void:
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if game!=null: GroundPose.align_body(self,game.world)
 	if dead:
-		animation.draw(self,false,0,false,"",0,false,injuries)
+		animation.draw(self,false,0,false,attire,0,false,injuries)
 		return
-	injuries.draw_ground(self)
+	var sailing:bool=swimming and game!=null and game.world.sailing_at(position)
+	if sailing: RegionArt.ship(self,_t,walking,dir)
+	else: injuries.draw_ground(self)
 	if game!=null and game.meditating:
 		draw_arc(Vector2(0,8),26+sin(_t*2)*3,0,TAU,40,UIStyle.JADE,2,true)
 		draw_arc(Vector2(0,8),34,0,TAU,40,Color(0.7,0.8,0.5,0.4),1,true)
@@ -226,10 +233,10 @@ func _draw() -> void:
 	if shield>0:
 		draw_arc(Vector2.ZERO,19,0,TAU,28,Color(0.69,0.54,0.31,0.65),2)
 	var water_depth:=0.0
-	if swimming: water_depth=maxf(0,(10.0 if game.world.water_speed(position)<=0.5 else 3.0)-impact.height)
-	animation.draw(self,false,0,dash_t>0,"",water_depth,game!=null and game.low_quality,injuries,impact)
+	if swimming and not sailing: water_depth=maxf(0,(10.0 if game.world.water_speed(position)<=0.5 else 3.0)-impact.height)
+	animation.draw(self,false,0,dash_t>0,attire,water_depth,game!=null and game.low_quality,injuries,impact)
 	draw_set_transform(Vector2.ZERO)
-	if swimming:
+	if swimming and not sailing:
 		# Water covers the feet; the wake follows actual movement and game time.
 		draw_set_transform(Vector2(0,1),0,Vector2(1,0.65))
 		draw_circle(Vector2.ZERO,18,Color(0.2,0.5,0.57,0.78))

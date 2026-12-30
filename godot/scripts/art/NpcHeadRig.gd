@@ -54,12 +54,16 @@ const HATS := [
 	["trinkets",Rect2i(396,323,338,320),0.57,"pin",0.53,0.46]
 ]
 
-static func assemble(faces: Image, material: Image, person: int, hat: int, row: int) -> Dictionary:
+static func assemble(faces: Image, material: Image, person: int, hat: int, row: int, magnification:int=1) -> Dictionary:
+	# 对话近景直接从原始五官、发饰图按比例读取，不把 160 像素行走格放大。
+	var m:=magnification
+	var pivot:=PIVOT*m
+	var canvas:=SIZE*m
 	var view:=2 if row==2 else (0 if row==0 else 1)
 	var entry:Array=FACES[person]
 	var sheet:Array=SHEETS[entry[0]]
 	var fit:Array=entry[3+view]
-	var width:int=entry[2]
+	var width:int=entry[2]*m
 	var row_crop:Array=sheet[3][view]
 	var scale:=width/float(sheet[2])
 	var face:=faces.get_region(Rect2i(entry[1]*sheet[0]+sheet[1],row_crop[0],sheet[2],row_crop[1]))
@@ -67,23 +71,23 @@ static func assemble(faces: Image, material: Image, person: int, hat: int, row: 
 	var profile:=view==1
 	var root:=Vector2i(roundi(fit[0]*scale),roundi(fit[1]*scale))
 	# Seat the collar two paint pixels below the jaw, just in front of the ear.
-	if profile: root+=Vector2i(1,2)
-	var origin:=PIVOT-root
+	if profile: root+=Vector2i(1,2)*m
+	var origin:=pivot-root
 	var mid:=origin.x+roundi(fit[2]*scale)
 	var eyes:=origin.y+roundi(fit[3]*scale)
-	var guard:=Rect2i(mid+(6 if profile else -11),eyes-3,13 if profile else 23,7)
-	var base:=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGBA8)
+	var guard:=Rect2i(mid+(6 if profile else -11)*m,eyes-3*m,(13 if profile else 23)*m,7*m)
+	var base:=Image.create(canvas.x,canvas.y,false,Image.FORMAT_RGBA8)
 	base.blit_rect(face,Rect2i(Vector2i.ZERO,face.get_size()),origin)
 	# Soften the cut edge of the painted neck into the inner collar.
-	for y in range(-3,origin.y+face.get_height()-PIVOT.y):
-		for x in range(-16,17):
-			var point:=PIVOT+Vector2i(x,y)
+	for y in range(-3*m,origin.y+face.get_height()-pivot.y):
+		for x in range(-16*m,16*m+1):
+			var point:=pivot+Vector2i(x,y)
 			var pixel:=base.get_pixelv(point)
-			var depth:=clampf((y+3.0+absf(x)*0.18)/8.0,0.0,1.0)
+			var depth:=clampf((y+3.0*m+absf(x)*0.18)/(8.0*m),0.0,1.0)
 			pixel=pixel.darkened(depth*0.23)
 			pixel.a*=1.0-smoothstep(0.5,1.0,depth)
 			base.set_pixelv(point,pixel)
-	var worn:=Image.create(SIZE.x,SIZE.y,false,Image.FORMAT_RGBA8)
+	var worn:=Image.create(canvas.x,canvas.y,false,Image.FORMAT_RGBA8)
 	if hat>0:
 		var piece:Array=HATS[hat-1]
 		var crop:Rect2i=piece[1][view] if piece[1] is Array else piece[1]
@@ -96,26 +100,26 @@ static func assemble(faces: Image, material: Image, person: int, hat: int, row: 
 		if profile and kind=="cap": h=roundi(h*0.87)
 		if kind=="brim": h=roundi(h*0.90)
 		sprite.resize(w,h,Image.INTERPOLATE_LANCZOS)
-		var contact:=Vector2i(mid,eyes-7)
+		var contact:=Vector2i(mid,eyes-7*m)
 		var seat:=Vector2i(roundi(w*piece[4]),roundi(h*piece[5]))
 		match kind:
 			"cap","brim","band":
-				if view==2: contact.y+=4
-				if profile: contact.y+=2
-				if kind=="brim": contact.y+=1
+				if view==2: contact.y+=4*m
+				if profile: contact.y+=2*m
+				if kind=="brim": contact.y+=m
 				if kind=="band":
-					contact.y-=1
+					contact.y-=m
 					if view==2: seat.y=roundi(h*0.48)
-			"crown": contact+=Vector2i(6 if profile else 0,-5)
+			"crown": contact+=Vector2i(6 if profile else 0,-5)*m
 			"knot":
 				# Twin buns and low hairlines start further down the crop.
-				contact=Vector2i(origin.x+roundi(fit[4]*scale),origin.y+7)
-				while contact.y<eyes-7 and base.get_pixel(contact.x,contact.y-3).a<0.5:
-					contact.y+=1
+				contact=Vector2i(origin.x+roundi(fit[4]*scale),origin.y+7*m)
+				while contact.y<eyes-7*m and base.get_pixel(contact.x,contact.y-3*m).a<0.5:
+					contact.y+=m
 			"pin":
 				contact=origin+Vector2i(roundi(fit[4]*scale),roundi(fit[5]*scale))
-				if view!=2: contact.x=mini(contact.x,mid-8)
-				contact.y=mini(contact.y,eyes-8)
+				if view!=2: contact.x=mini(contact.x,mid-8*m)
+				contact.y=mini(contact.y,eyes-8*m)
 		var at:=contact-seat
 		# Check real alpha, not the bounding box of a brim or a dangling ornament.
 		if view!=2:
@@ -123,17 +127,17 @@ static func assemble(faces: Image, material: Image, person: int, hat: int, row: 
 				if at.y+y<guard.position.y: break
 				for x in range(maxi(0,guard.position.x-at.x),mini(w,guard.end.x-at.x)):
 					if sprite.get_pixel(x,y).a>0.12:
-						at.y=guard.position.y-y-1
+						at.y=guard.position.y-y-m
 						break
 		worn.blit_rect(sprite,Rect2i(0,0,w,h),at)
 		# Under a closed hat, hide the topknot behind its crown and brim.
 		if kind in ["cap","brim"]:
-			var trim:=clampi(at.y+h-10,origin.y,eyes-4)
-			base.fill_rect(Rect2i(0,0,SIZE.x,trim),Color.TRANSPARENT)
+			var trim:=clampi(at.y+h-10*m,origin.y,eyes-4*m)
+			base.fill_rect(Rect2i(0,0,canvas.x,trim),Color.TRANSPARENT)
 	if row==1:
 		base.flip_x()
 		worn.flip_x()
-		guard.position.x=SIZE.x-guard.end.x
+		guard.position.x=canvas.x-guard.end.x
 	var combined:=base.duplicate() as Image
-	combined.blend_rect(worn,Rect2i(Vector2i.ZERO,SIZE),Vector2i.ZERO)
+	combined.blend_rect(worn,Rect2i(Vector2i.ZERO,canvas),Vector2i.ZERO)
 	return {"image":combined,"face":base,"gear":worn,"eyes":guard}

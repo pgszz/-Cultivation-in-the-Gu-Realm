@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>蛊道修仙 · AI 开发工作台</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{--ink:#1e3735;--teal:#126553;--jade:#cbe5d7;--grey:#5c6a65;--paper:#fcfbf6;--line:#d7ddd2;--red:#a3412e;--gold:#efce8f}
+body{margin:0;background:#f0f1eb;color:var(--ink);font:14px/1.62 "Microsoft YaHei UI","PingFang SC",sans-serif}
+a{color:var(--teal);text-underline-offset:3px;overflow-wrap:anywhere}a:hover{color:var(--red)}
+button,input,textarea,select{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button,summary,select,input[type=checkbox],label{cursor:pointer}button:hover{border-color:var(--teal);color:var(--teal)}
+input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px;vertical-align:middle;margin:0 6px 2px 0}
+:focus-visible{outline:3px solid #cd8b3c;outline-offset:2px}h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:"Songti SC",SimSun,serif}h2{font-size:24px;letter-spacing:1px}h3{font-size:18px}
+small,.muted{color:var(--grey);font-size:13px}
+header{position:relative;isolation:isolate;background:#142928;color:#fff8e5;overflow:hidden}
+header img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 12%;z-index:-2}
+header:after{position:absolute;content:"";inset:0;z-index:-1;background:linear-gradient(90deg,#071b1bf0,#0b282bba 29%,transparent 65%),linear-gradient(0deg,#1026257a,transparent 45%)}
+.wrap{width:min(1472px,94%);margin:auto}.banner{padding:20px 0 22px}
+.brand,.row,.between,.pills,.line,.cmd,.panelTitle{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.between,.cmd,.panelTitle{justify-content:space-between}
+.brand{font-weight:bold;font-size:16px;letter-spacing:3px;color:var(--gold)}
+.seal{padding:1px 3px 2px 5px;background:#983b2a;border:1px solid #f5c8a8;outline:2px solid #983b2a;color:white;font:18px SimSun,serif;transform:rotate(-4deg);border-radius:3px}
+h1{font-size:clamp(28px,3vw,38px);letter-spacing:3px;margin:4px 0 2px}
+#stats{color:#f2eddb}#updated{color:#e6e6d8;background:#102c2bad;border:1px solid #fff3;border-radius:5px;padding:3px 9px}
+.presets{display:flex;align-items:center;gap:8px;margin:18px auto;overflow:auto;padding:2px 0}
+.presets button{border-radius:20px;background:#fbfaf3;white-space:nowrap;padding:5px 15px}
+.presets button[aria-pressed=true]{color:white;border-color:var(--teal);background:var(--teal)}
+.presets b{color:var(--grey);margin-right:7px;white-space:nowrap;font-size:13px}
+.grid{display:grid;grid-template-columns:230px minmax(0,1fr) minmax(300px,29%);gap:18px;align-items:start}
+.panel{border:1px solid var(--line);border-radius:11px;background:var(--paper);min-width:0;box-shadow:0 2px 3px #203d3210}
+.library{padding:14px;position:sticky;top:12px}
+#search,#role{width:100%;background:#fffefa;margin-top:10px}#role{padding:6px 10px}
+#topics{max-height:calc(100vh - 411px);min-height:292px;overflow:auto;margin-top:11px;scrollbar-width:thin}
+#topics button{display:flex;width:100%;align-items:center;justify-content:space-between;border:none;text-align:left;padding:8px 10px;border-radius:5px;gap:5px}
+#topics button:hover{background:#e7efe6}#topics button[aria-pressed=true]{background:#d5e7da;color:#15583e;font-weight:bold}
+#topics small{font-size:12px}#count{font-family:Consolas,monospace}
+.space{padding:20px 22px}.heading{margin-bottom:14px}
+#ask{min-height:93px;width:100%;display:block;margin:8px 0 12px;resize:vertical;background:white;line-height:1.75;padding:10px 12px;border-color:#becdc1}
+#ask:focus{border-color:var(--teal)}
+.primary{background:var(--teal);color:white;border-color:var(--teal);font-weight:bold;letter-spacing:1px;padding:9px 17px}.primary:hover{color:white;background:#164e43}
+#copyStatus{color:var(--teal);font-size:13px}hr{height:1px;background:var(--line);border:none;margin:19px 0}
+.pills{gap:8px;margin-top:10px}.pill{font-size:13px;text-decoration:none;background:#e5eee5;color:#194e41;padding:5px 11px;border-radius:5px}
+.pill:hover{background:#d5e7da}.line{align-items:baseline;flex-wrap:nowrap;margin-top:12px;gap:12px}
+.idx{flex:none;font:16px Consolas,monospace;color:var(--red);border-bottom:2px solid #dbac8b}
+.focus{line-height:1.85}.focus b{margin-right:10px}
+details{border-top:1px solid var(--line);margin-top:15px;padding-top:11px}summary{font-weight:bold}summary::marker{color:var(--teal)}
+#sourceList,#brief{overflow-wrap:anywhere}#sourceList code{font-size:13px}
+#sourceList a{display:block;width:fit-content;margin-top:5px}#brief{white-space:pre-wrap;max-height:360px;overflow:auto;padding:13px;font:13px/1.72 "Microsoft YaHei UI",sans-serif;background:#f2f3ec;border-radius:5px}
+.side{display:grid;gap:15px;min-width:0}.verify{background:#152d2d;border-color:#152d2d;color:#f3ecdb}
+.verify small,.verify .hint{color:#b3c9bf}.verify a{color:#a8e5cc}.verify h3{color:var(--gold)}
+.verify .pills{margin:13px 0}.verify .pills a{background:#264442;padding:3px 7px;font:13px/1.5 Consolas,monospace}
+.cmd{flex-wrap:nowrap;gap:8px;background:#0f2222;border:1px solid #395553;padding:10px 10px 10px 13px;border-radius:7px;margin:8px 0}
+.cmd code{font:13px/1.6 Consolas,"Microsoft YaHei UI",monospace;overflow-wrap:anywhere;user-select:all}
+.cmd button{flex:none;border-color:#55736f;color:var(--gold);font-size:12px;padding:4px 7px}
+.cmd button:hover{border-color:var(--gold)}.verify label{margin:4px 0;display:block}.hint{margin-top:9px;font-size:13px}
+.report{display:block;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none}.report:last-child{border:none;padding-bottom:0}.report b{font-size:13px}.report small{display:block;font:12px/1.8 Consolas,"Microsoft YaHei UI",monospace}.failed{color:var(--red)}
+#issues{color:var(--red)}.links{padding:14px 19px 17px;margin-top:18px}
+footer{padding:17px 1px 32px}.links .pills a{padding:3px 9px}.navlink{font-size:13px}
+@media(max-width:1150px){.grid{grid-template-columns:195px minmax(0,1fr) 286px;gap:12px}.space{padding:16px}.wrap{width:96%}}
+@media(max-width:945px){.grid{grid-template-columns:196px minmax(0,1fr)}.side{grid-column:2}.library{grid-row:1/3}#topics{max-height:60vh}.banner{padding:15px 0}#updated{display:none}}
+@media(max-width:650px){.grid{display:flex;flex-direction:column;align-items:stretch}.library{position:static;display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px}#search,#role{margin:0;min-width:0}.library .between,#topics{grid-column:1/-1}
+#topics{display:flex;overflow:auto;min-height:0;max-height:none;margin:0}#topics button{white-space:nowrap;width:auto;padding:4px 10px;background:#f3f4ed;margin-right:6px}#topics small{display:none}
+.wrap{width:93%}.presets{margin:11px auto}.presets b{display:none}.banner{padding:13px 0 15px}.brand{font-size:14px}#stats{font-size:12px}
+.space{padding:15px}h2{font-size:22px}h1{font-size:26px}.line{gap:8px}.links{margin-top:13px}.primary{width:100%}
+header img{object-position:65% 12%}header:after{background:linear-gradient(90deg,#0c2424ea,#0b2424ac 61%,#09232048)}
+}
+</style>
+<header>
+  <img alt="" src="../../../godot/assets/ui/moon_valley.png">
+  <div class="wrap banner">
+    <div class="brand"><span class="seal">蛊</span>蛊道修仙</div>
+    <h1>AI 开发工作台</h1>
+    <div class="between"><span id="stats"></span><small id="updated"></small></div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="presets" class="presets"><b>常用任务</b></div>
+  <div id="issues"></div>
+  <div class="grid">
+    <aside class="panel library">
+      <div class="between"><h3>开发主题</h3><small id="count"></small></div>
+      <input id="search" type="search" aria-label="搜索主题、脚本或专项" placeholder="搜主题、脚本或专项">
+      <select id="role" aria-label="按技能筛选"><option value="">全部技能</option></select>
+      <div id="topics"></div>
+    </aside>
+    <section class="panel space">
+      <div class="panelTitle heading"><h2 id="title"></h2><a class="navlink" href="../../../docs/development/AI协作.md">协作指南 ↗</a></div>
+      <label for="ask">你希望玩家感受到什么变化？</label>
+      <textarea id="ask" placeholder="写下需求、复现步骤或希望保留的行为。"></textarea>
+      <div class="between"><small id="copyStatus" role="status">只在本机整理，复制后可发给 AI。</small><button id="copyBrief" class="primary">复制任务给 AI</button></div>
+      <details id="preview"><summary>查看完整任务说明</summary><pre id="brief"></pre></details>
+      <hr>
+      <h3>建议使用的技能</h3>
+      <div class="pills" id="skills"></div>
+      <hr>
+      <h3>验收重点</h3>
+      <div id="focus"></div>
+      <details id="source"><summary id="sourceSummary"></summary><div id="sourceList"></div></details>
+    </section>
+    <aside class="side">
+      <section class="panel verify space">
+        <div class="panelTitle"><h3>验证方案</h3><small id="total"></small></div>
+        <div class="pills" id="checks"></div>
+        <label id="visualOption"><input type="checkbox" id="visual">两档窗口与场景截图</label>
+        <p id="visualHint" class="hint"></p>
+        <p class="hint">在仓库根目录用 PowerShell 执行</p>
+        <div class="cmd"><code id="plan"></code><button data-copy="plan">复制</button></div>
+        <div class="cmd"><code id="check"></code><button data-copy="check">复制</button></div>
+        <small id="feedback" role="status">第一行只看方案，第二行运行隔离验证。</small>
+      </section>
+      <section class="panel space">
+        <div class="panelTitle"><h3>最近复盘</h3><small>本地报告</small></div>
+        <div id="reports"></div>
+        <details><summary>如何添加报告</summary><p class="hint">检查结束后，使用本次 RUN 编号运行下方命令，重新打开工作台即可看到报告。</p>
+          <code>python -X utf8 tools/ai.py review 批次号</code></details>
+      </section>
+    </aside>
+  </div>
+  <section class="panel links">
+    <div class="panelTitle"><h3>项目技能库</h3><a class="navlink" href="../../../AGENTS.md">项目协作说明 ↗</a></div>
+    <div id="allSkills" class="pills"></div>
+  </section>
+  <footer class="between"><small>离线工作台 · 双击根目录的 AI工作台.cmd 可更新索引与报告。</small><a class="navlink" href="../../../godot/VALIDATION.md">验证记录 ↗</a></footer>
+</main>
+<script id="deskRecords" type="application/json">/*DESK_DATA*/</script>
+<script>
+'use strict';
+const $ = id=>document.getElementById(id);
+const data=JSON.parse($('deskRecords').textContent);
+const project='../../../', drafts=new Map(), visualPrefs=new Map();
+const presets=data.catalog.filter(p=>p.example), topics=data.catalog.filter(p=>!p.example);
+const unique=values=>[...new Set(values)];
+let selected;
+function add(node,tag,text='',cls=''){
+  const el=document.createElement(tag);
+  el.className=cls;el.textContent=text;node.append(el);return el;
+}
+function link(node,label,url,cls=''){
+  const a=add(node,'a',label,cls);a.href=url;a.target='_blank';a.rel='noopener';return a;
+}
+function repoLink(node,label,path,cls=''){
+  if(!/^(?:godot|docs|\.agents)\/[^\s:]+$/.test(path)||path.includes('..'))return;
+  return link(node,label,project+path,cls);
+}
+function skill(node,key){
+  const a=repoLink(node,data.skills[key]||key,'.agents/skills/'+key+'/SKILL.md','pill');
+  if(a)a.title='$'+key;
+}
+$('stats').textContent='Godot 4.3　·　'+data.topics+' 个主题　·　'+Object.keys(data.skills).length+' 个技能　·　'+data.checks+' 个专项';
+$('updated').textContent='索引更新　'+data.generated;
+for(const [key,title] of Object.entries(data.skills)){
+  skill($('allSkills'),key);
+  if(topics.some(row=>row.skills.includes(key)))add($('role'),'option',title).value=key;
+}
+for(const text of data.issues)add($('issues'),'p',text);
+if(data.unmapped.length)add($('issues'),'p','主题表尚未登记　'+data.unmapped.join('、'),'muted');
+for(const item of data.reviews){
+  const card=link($('reports'),'',item.url,'report');
+  const title=add(card,'div','','between');
+  add(title,'b',item.checks.length?item.checks.slice(0,2).join('、'):'引擎导入');
+  add(title,'span',item.passed?'通过':'需复核',item.passed?'':'failed');
+  add(card,'small',item.id+'　·　'+(item.resolution||'未记录窗口')+'　·　'+item.images+' 张');
+}
+if(!data.reviews.length)add($('reports'),'p','暂无复盘。运行检查后用批次编号生成。','muted hint');
+function pickButton(parent,row){
+  const b=add(parent,'button',row.name);
+  b.dataset.topic=row.name;b.onclick=()=>pick(row);
+  if(!row.example)add(b,'small',row.checks.length+' 项');
+  return b;
+}
+for(const row of presets)pickButton($('presets'),row);
+function mark(){
+  document.querySelectorAll('[data-topic]').forEach(btn=>btn.setAttribute('aria-pressed',String(selected?.name===btn.dataset.topic)));
+}
+function search(){
+  const q=$('search').value.trim().toLowerCase(), role=$('role').value;
+  const hits=topics.filter(row=>{
+    if(role&&!row.skills.includes(role))return false;
+    const keys=[row.name,...row.keywords,...row.checks,...row.topics.flatMap(topic=>[...topic.scripts,...topic.entry])];
+    return !q||keys.some(k=>k.toLowerCase().includes(q));
+  });
+  $('topics').replaceChildren();
+  for(const row of hits)pickButton($('topics'),row);
+  if(!hits.length)add($('topics'),'small','没有匹配主题，试试缩短关键词或选择全部技能。');
+  $('count').textContent=hits.length+' / '+topics.length;
+  mark();
+}
+$('search').oninput=$('role').onchange=search;
+$('search').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('topics').querySelector('button')?.click()};
+function pick(row){
+  if(selected){
+    drafts.set(selected.name,$('ask').value);
+    visualPrefs.set(selected.name,$('visual').checked);
+  }
+  selected=row;mark();
+  $('title').textContent=row.name;
+  $('ask').value=drafts.get(row.name)??row.example??'';
+  $('copyStatus').textContent='只在本机整理，复制后可发给 AI。';
+  $('skills').replaceChildren();row.skills.forEach(key=>skill($('skills'),key));
+  $('checks').replaceChildren();
+  for(const [name,path] of Object.entries(row.test_scripts)){
+    if(path)repoLink($('checks'),name,path,'pill');else add($('checks'),'span',name,'pill');
+  }
+  $('total').textContent=row.checks.length+' 个专项';
+  $('focus').replaceChildren();$('sourceList').replaceChildren();
+  row.topics.forEach((topic,i)=>{
+    const line=add($('focus'),'div','','line');
+    add(line,'span',String(i+1).padStart(2,'0'),'idx');
+    const copy=add(line,'div','','focus');
+    add(copy,'b',topic.topic);copy.append(topic.focus);
+    for(const path of topic.docs){
+      const label=path.split('/').pop().split('#')[0].replace('.md','');
+      repoLink(copy,'　'+label+' ↗',path,'navlink');
+    }
+  });
+  const hooks=unique(row.topics.flatMap(t=>t.entry)), scripts=unique(row.topics.flatMap(t=>t.scripts));
+  $('sourceSummary').textContent='实现入口　'+hooks.length+' 个方法 · '+scripts.length+' 个脚本';
+  for(const hook of hooks)add($('sourceList'),'div',hook,'muted');
+  for(const path of scripts)repoLink($('sourceList'),path,path);
+  const allPerf=row.checks.every(key=>['perftest','weatherperf','perfscenes'].includes(key));
+  $('visualOption').hidden=allPerf;
+  $('visual').checked=!allPerf&&(visualPrefs.get(row.name)??row.visual);
+  refresh();
+}
+function refresh(){
+  const row=selected, visual=$('visual').checked;
+  const perf=row.skills.includes('gudao-performance');
+  const cmd='python -X utf8 tools/ai.py ';
+  $('plan').textContent=cmd+'plan '+row.name;
+  $('check').textContent=cmd+'check '+row.name+(visual?' --visual':'')+' --report';
+  $('feedback').textContent='第一行只看方案，第二行运行隔离验证并生成报告。';
+  $('visualHint').textContent=(visual?'1280×720 与 960×540 依次验证。'+(row.screenshots.length?'补拍 '+row.screenshots.join('、')+'。':'检查专项自带的截图。'):'')+(perf?'性能在 1280×720 单独采样，比较前先核对设备、画质和采样时长。':'');
+  const lines=[
+    '请在《蛊道修仙》工程中完成以下任务，遵循项目 AGENTS.md，保留工作区其他改动。',
+    $('ask').value.trim()||'请检查并改进“'+row.name+'”，说明可复现的问题和玩家可观察的变化。',
+    '按需使用 '+row.skills.map(k=>'$'+k).join('、')+'。',
+    '先运行 '+$('plan').textContent+'，沿实际入口核对调用和数据，再实施改动。',
+    ...row.topics.map(t=>'· '+t.focus),
+    '改后运行 '+$('check').textContent+'，有新增影响时补充相应专项。',
+    ...(visual?['核对两档窗口的截图、交互与反馈。保留批次编号，必要时对照前后画面。']:[]),
+    ...(perf?['在相同设备、场景与设置下记录改前和改后数据，说明帧率与 P95 变化。']:[]),
+    '交付时写出实际改动、测试证据、失败与未覆盖的范围。'
+  ];
+  $('brief').textContent=lines.join('\n');
+}
+$('ask').oninput=$('visual').onchange=refresh;
+async function copy(id,feedback){
+  try{
+    await navigator.clipboard.writeText($(id).textContent);
+    $(feedback).textContent=id==='brief'?'任务已复制，可以粘贴给 AI。':'命令已复制。';
+  }catch{
+    if(id==='brief')$('preview').open=true;
+    const range=document.createRange();range.selectNodeContents($(id));
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+    $(feedback).textContent='已选中内容，请按 Ctrl+C 复制。';
+  }
+}
+$('copyBrief').onclick=()=>copy('brief','copyStatus');
+for(const b of document.querySelectorAll('[data-copy]'))b.onclick=()=>copy(b.dataset.copy,'feedback');
+search();pick(presets[0]||topics[0]);
+</script>
+</html>

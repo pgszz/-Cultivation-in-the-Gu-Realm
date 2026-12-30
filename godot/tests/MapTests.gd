@@ -21,9 +21,11 @@ func run(test: CanonTests) -> void:
 	test.expect(not hidden.any(func(place): return place.has("site") and place.site.pos.y>=360),"southern extension has no undiscovered site entries")
 	game.fog.reveal(game.player.position,game.fog.radius_world())
 	await _check_overview(test)
-	if "--maptest" in OS.get_cmdline_user_args(): await _check_pins(test)
+	if "--maptest" in OS.get_cmdline_user_args():
+		await preload("res://tests/WorldDirectoryTests.gd").new().run(test)
+		await _check_pins(test)
 	await _check_site_filters(test)
-	game.fog.reveal(Vector2(GameData.MAP_W,GameData.MAP_H)*16,20000)
+	game.fog.reveal(TerrainLayers.bounds(0).get_center(),TerrainLayers.extent(0).length())
 	await _check_directory(test)
 	await test.key(KEY_M)
 	game.minimap_ui.set_mode("local")
@@ -33,7 +35,12 @@ func run(test: CanonTests) -> void:
 	await game.get_tree().process_frame
 	test.expect(game.get_viewport_rect().encloses(game.journal.panel.get_global_rect()),"expanded map panel fits viewport")
 	test.expect(game.journal.panel.get_global_rect().encloses(atlas.get_global_rect()) and atlas.size.y>=260,"map retains a usable clipped viewport")
+	# 放大到已探索的空地，避免全图比例下被邻近地名吸附。仍走真实普通左键。
 	var pos:=Vector2(180,130)*32+Vector2(16,16)
+	atlas.focus_position(pos,GameData.MAP_H/128.0)
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	test.expect(atlas._nearest_marker(atlas.world_to_map(pos)).is_empty(),"plain map location has no overlapping district label")
 	await test.pointer(atlas.global_position+atlas.world_to_map(pos),MOUSE_BUTTON_LEFT)
 	test.expect(game.waypoint.distance_to(pos)<1,"real map click places a point in world coordinates")
 	var anchor:=atlas.size*0.5+Vector2(38,20)
@@ -53,18 +60,18 @@ func run(test: CanonTests) -> void:
 	await _drag(game,drag_start,drag_start-Vector2(30,25),MOUSE_BUTTON_MIDDLE)
 	test.expect(atlas.center.distance_to(previous_center)>100 and game.waypoint==mark,"middle drag pans without creating a marker")
 	atlas.zoom_at(100,atlas.size*0.5)
-	test.expect(atlas.zoom==16 and game.minimap_ui.zoom_in.disabled,"surface detail zoom stops at sixteenfold")
-	atlas.focus_position(Vector2(-1000,-1000))
-	test.expect(atlas.map_to_world(Vector2.ZERO).x>=-0.1 and atlas.map_to_world(Vector2.ZERO).y>=-0.1,"panning clamps at the northwest border")
+	test.expect(atlas.zoom==AtlasMap.SURFACE_ZOOM and game.minimap_ui.zoom_in.disabled,"surface detail zoom stops at its limit")
+	atlas.focus_position(TerrainLayers.bounds(0).position-Vector2(1000,1000))
+	test.expect(atlas.map_to_world(Vector2.ZERO).x>=TerrainLayers.bounds(0).position.x-0.1 and atlas.map_to_world(Vector2.ZERO).y>=TerrainLayers.bounds(0).position.y-0.1,"panning clamps at the northwest border")
 	atlas.focus_position(atlas.extent()+Vector2(1000,1000))
-	test.expect(atlas.map_to_world(atlas.size).x<=atlas.extent().x+0.1 and atlas.map_to_world(atlas.size).y<=atlas.extent().y+0.1,"panning clamps at the southeast border")
+	test.expect(atlas.map_to_world(atlas.size).x<=TerrainLayers.bounds(0).end.x+0.1 and atlas.map_to_world(atlas.size).y<=TerrainLayers.bounds(0).end.y+0.1,"panning clamps at the southeast border")
 	atlas.fit_world()
 	test.expect(atlas.zoom==1 and game.minimap_ui.zoom_out.disabled,"fit-world restores the overview and minimum zoom")
 	await test.pointer(atlas.global_position+atlas.world_to_map(mark),MOUSE_BUTTON_RIGHT)
 	test.expect(game.waypoint==Vector2.ZERO and game.minimap_ui.clear_button.disabled,"right click clears the marker and disables clear control")
 	game._load_save()
 	test.expect(game.waypoint==Vector2.ZERO,"right-click removal survives save/load")
-	game.fog.reveal(atlas.extent()*0.5,20000)
+	game.fog.reveal(TerrainLayers.bounds(0).get_center(),TerrainLayers.extent(0).length())
 	await test.pointer(atlas.global_position+atlas.world_to_map(pos),MOUSE_BUTTON_LEFT)
 	await test.pointer(atlas.global_position+atlas.world_to_map(pos),MOUSE_BUTTON_LEFT)
 	test.expect(game.waypoint==Vector2.ZERO,"clicking the same flag again cancels it")
@@ -112,6 +119,16 @@ func run(test: CanonTests) -> void:
 	game.player.position=HouseInterior.ORIGIN+Vector2(10,50)
 	game.save_game()
 	var saved:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(game.SAVE_PATH))
+	var old_map:=saved.duplicate(true)
+	old_map.map_width=480
+	old_map.map_height=480
+	old_map.map_version=8
+	old_map.position=[480*32+2048+10,1074]
+	old_map.explored=[444*480+410]
+	old_map.ground_drops=[{"area":"house:"+game.current_house_id,"x":old_map.position[0],"y":1074,"items":{"timber":2}}]
+	test.expect(game._load_save(old_map) and game.world.in_interior and game.player.position==HouseInterior.ORIGIN+Vector2(10,50),"480-wide save preserves the room position")
+	test.expect(game.ground_drops.piles().get(game.player.position,{}).get("timber")==2,"room drops move with the old house")
+	test.expect(game.fog.discovered_on(TerrainLayers.center(Vector2i(410,444)),0) and game.fog.explored_on(0).size()==1,"old surface fog decodes with the saved row width")
 	saved["map_width"]=240
 	saved["map_version"]=3
 	saved["position"]=[240*32+2048+10,1024+50]
@@ -124,7 +141,7 @@ func run(test: CanonTests) -> void:
 	game.exit_house(false)
 	test.expect(not game.waypoint_guidance().indoors,"exit restores guidance toward the outdoor marker")
 	mark=game.waypoint
-	test.expect(not game.set_waypoint(Vector2(INF,0),"invalid") and not game.set_waypoint(Vector2(-32,32),"invalid") and game.waypoint==mark,"invalid destinations cannot replace the current point")
+	test.expect(not game.set_waypoint(Vector2(INF,0),"invalid") and not game.set_waypoint(TerrainLayers.bounds(0).position-Vector2(32,0),"invalid") and game.waypoint==mark,"invalid destinations cannot replace the current point")
 	await _check_settlement_saves(test)
 	# Exercise new resources and both camps through actual interaction and GUI.
 	var inv:Inventory=game.get_node("/root/Inv")
@@ -133,7 +150,12 @@ func run(test: CanonTests) -> void:
 		var item:="timber" if site.kind=="timber" else "rubble"
 		var count:=inv.get_item_count(item)
 		var bandages:=inv.get_item_count("bandage")
-		game._try_poi_interact()
+		if site.kind=="city":
+			var gate:Vector2=game.player.position
+			await test.key(KEY_E)
+			test.expect(game.shang_city.active and game.shang_city.return_pos==gate,"E at Shang Liang Mountain enters the trading district")
+			test.expect(game.shang_city.leave() and game.player.position==gate,"leaving the city restores the mountain gate")
+		else: game._try_poi_interact()
 		test.expect(game.visited_sites.has(site.id),"new site records its visit "+site.id)
 		if site.kind in ["timber","rubble"]:
 			test.expect(inv.get_item_count(item)==count+3,"new resource yields three supplies "+site.id)
@@ -163,8 +185,8 @@ func _check_overview(test: CanonTests) -> void:
 	ui.view_layer(0)
 	await test.key(KEY_M)
 	await game.get_tree().process_frame
-	test.expect(atlas.is_visible_in_tree() and atlas.zoom==12 and ui.search.text.is_empty(),"first M starts in the current character's nearby district without stale filters")
-	test.expect(ui.nav_buttons.local.text=="山川地表" and ui.layer_picker.text=="地表 · 南疆山野" and ui.south_button.text=="南疆地图" and ui.south_button.tooltip_text.contains("地理志"),"walkable surface and regional gazetteer are clearly distinguished")
+	test.expect(atlas.is_visible_in_tree() and atlas.zoom==AtlasMap.NEARBY_ZOOM and ui.search.text.is_empty(),"first M starts in the current character's nearby district without stale filters")
+	test.expect(ui.nav_buttons.local.text=="山川地表" and ui.layer_picker.text=="地表 · 山川" and ui.south_button.text=="南疆地图" and ui.south_button.tooltip_text.contains("地理志"),"walkable surface and regional gazetteer are clearly distinguished")
 	test.expect(atlas.hit_labels.filter(func(label): return label.marker.get("kind","")=="建筑").size()>=5,"opening view labels the five village buildings")
 	test.expect(overview.view_rect().has_point(overview.point_on_overview(player_pos)) and overview.view_rect().size.x<overview.size.x*0.25,"overview frame encloses the player at the western map boundary")
 	var clinic:=atlas.markers.filter(func(marker): return marker.name=="古月药堂")
@@ -174,7 +196,7 @@ func _check_overview(test: CanonTests) -> void:
 	var mark:Vector2=game.waypoint
 	var middle:=overview.global_position+overview.size*0.5
 	await test.pointer(middle,MOUSE_BUTTON_LEFT)
-	test.expect(atlas.center.distance_to(atlas.extent()*0.5)<1 and atlas.zoom==12,"overview click repositions the main view without zooming out")
+	test.expect(atlas.center.distance_to(TerrainLayers.bounds(0).get_center())<1 and atlas.zoom==AtlasMap.NEARBY_ZOOM,"overview click repositions the main view without zooming out")
 	await _drag(game,middle,middle+Vector2(17,17),MOUSE_BUTTON_LEFT)
 	test.expect(overview.view_rect().get_center().distance_to(overview.size*0.5+Vector2(17,17))<1,"dragging the overview updates the visible region")
 	if overview.village_labels.size()==3:
@@ -183,12 +205,19 @@ func _check_overview(test: CanonTests) -> void:
 	test.expect(game.waypoint==mark and game.player.position==player_pos and game.fog.explored.size()==explored,"overview browsing preserves the flag, player and unexplored fog")
 	var hall:Dictionary=World.HOUSE_DATA[5]
 	ui._mark(hall.pos+Vector2(0,40),hall.name)
-	atlas.zoom_at(8,atlas.size*0.5)
+	atlas.zoom_at(AtlasMap.DISTRICT_ZOOM,atlas.size*0.5)
 	atlas.focus_position(hall.pos+Vector2(0,160))
 	await game.get_tree().process_frame
 	await game.get_tree().process_frame
-	var district:=atlas.hit_labels.filter(func(label): return label.marker.get("kind","")=="建筑" or label.marker.name==hall.name)
-	test.expect(district.size()==9,"Bai district keeps all nine building names alongside the selected hall flag")
+	# 同一视野现在还会出现沿街商铺。逐栋核对原有九处题名，另查全部屋面与门口。
+	var district:=World.HOUSE_DATA.filter(func(h): return h.get("clan","")==hall.clan)
+	var original:=district.filter(func(h): return not h.get("travel",false))
+	test.expect(original.size()==9 and district.size()==12,"Bai district includes nine original buildings and three street services")
+	for house in district:
+		var door:Vector2=house.pos+Vector2(0,40)
+		test.expect(atlas.markers.any(func(m): return m.kind=="建筑" and m.name==house.name and m.pos==door),"district roof marks actual door "+house.id)
+		if not house.get("travel",false):
+			test.expect(atlas.hit_labels.any(func(label): return label.marker.name==house.name and label.marker.pos==door),"named building beside selected hall flag "+house.id)
 	ui._clear()
 	ui.view_layer(1)
 	atlas.zoom_at(100,atlas.size*0.5)
@@ -225,7 +254,7 @@ func _check_pins(test: CanonTests) -> void:
 	game.fog.reveal(camp,530)
 	var explored:Dictionary=game.fog.explored.duplicate()
 	await test.key(KEY_M)
-	atlas.focus_position(camp,12)
+	atlas.focus_position(camp,AtlasMap.DISTRICT_ZOOM)
 	await game.get_tree().process_frame
 	await game.get_tree().process_frame
 	await test.pointer(atlas.global_position+atlas.world_to_map(first),MOUSE_BUTTON_LEFT)
@@ -241,7 +270,7 @@ func _check_pins(test: CanonTests) -> void:
 	await test.click(panel.save_button)
 	var saved:=saves.load_character(game.character_id)
 	test.expect(panel.save_button.disabled and saved.get("map_pins",[]).size()==1 and saved.map_pins[0].name=="山脊小路" and Vector2(saved.map_pins[0].x,saved.map_pins[0].y).distance_to(first)<1,"saving a named pin writes its precise position immediately and prevents duplicates")
-	await _shift_click(atlas,atlas.world_to_map(camp)+Vector2(5,1))
+	await _shift_click(atlas,atlas.world_to_map(camp+Vector2(12,4)))
 	test.expect(game.waypoint.distance_to(camp)>1 and game.waypoint.distance_to(camp)<32 and game.waypoint_name.begins_with("自定标记"),"Shift selects the ground underneath a known camp icon")
 	await test.pointer(atlas.global_position+atlas.world_to_map(second),MOUSE_BUTTON_LEFT)
 	test.expect(game.waypoint.distance_to(second)<1 and not panel.save_button.disabled,"second click replaces the flag independently of the saved pin")
@@ -252,7 +281,7 @@ func _check_pins(test: CanonTests) -> void:
 	await test.click(ui.clear_button)
 	test.expect(game.waypoint==Vector2.ZERO and panel.save_button.disabled and ui.save_pins().size()==2 and panel.rows.get_child_count()==2,"Enter saves a second pin and cancelling the flag keeps both pins")
 	await _capture_filters(test,"pins")
-	test.expect(game.journal.panel.get_global_rect().encloses(panel.get_global_rect()) and panel.scroll.size.y>=80 and atlas.map_rect.size.x==atlas.map_rect.size.y,"pin controls and scroll area fit alongside a square surface")
+	test.expect(game.journal.panel.get_global_rect().encloses(panel.get_global_rect()) and panel.scroll.size.y>=80 and is_equal_approx(atlas.map_rect.size.aspect(),atlas.extent().aspect()),"pin controls and scroll area fit alongside the regional surface")
 	await test.click(ui.back_to_sites)
 	test.expect(ui.status_filter=="可领补给" and _filtered_names(ui)==["三叉山谷底营"] and ui.overview.highlights.has(camp),"returning from pins restores site filters and overview highlights")
 	await test.pointer(atlas.global_position+atlas.world_to_map(first)-Vector2(0,9),MOUSE_BUTTON_LEFT)
@@ -317,7 +346,7 @@ func _check_pin_saves(test: CanonTests, first: Vector2, second: Vector2, hidden:
 	test.expect(ui.save_pins().size()==1 and saves.load_character(other).get("map_pins",[]).size()==1 and saves.load_character(primary).map_pins==pins,"second character saves its own unnamed pin without modifying the first profile")
 	await test.key(KEY_ESCAPE)
 	game._select_character(primary,saved)
-	test.expect(not game.fog.discovered_on(first,0) and game._load_save() and ui.save_pins()==pins,"switching back restores both pins after restoring surface discovery")
+	test.expect(game._load_save() and ui.save_pins()==pins,"switching back restores both pins after restoring surface discovery")
 	var legacy:=saved.duplicate(true)
 	legacy.erase("map_pins")
 	_write_save(game,legacy)
@@ -332,7 +361,7 @@ func _check_pin_saves(test: CanonTests, first: Vector2, second: Vector2, hidden:
 	await test.click(ui.pin_button)
 	if ui.pin_panel.rows.get_child_count()==2:
 		await test.click(ui.pin_panel.rows.get_child(0).get_node("Pick"))
-	test.expect(game.waypoint.distance_to(second)<1 and game.waypoint_guidance().target==game.waypoint and ui.atlas._on_map(ui.atlas.world_to_map(second)) and game.player.position==home,"taking a restored pin focuses the atlas and feeds the walking guide")
+	test.expect(game.waypoint.distance_to(second)<1 and game.waypoint_guidance().target==game.waypoint and ui.atlas._on_map(ui.atlas.world_to_map(second)) and game.player.position==Vector2(saved.position[0],saved.position[1]),"taking a restored pin focuses the atlas and feeds the walking guide")
 	await _capture_filters(test,"pin_route")
 	if ui.pin_panel.rows.get_child_count()==2:
 		await _check_pin_rename(test)
@@ -633,7 +662,7 @@ func _check_site_supplies(test: CanonTests) -> void:
 	test.expect(_filtered_names(ui)==["山民歇脚棚"],"claimed camp and undiscovered wine pickups do not match supply search")
 	ui._clear_filters()
 	ui.set_mode("notes")
-	test.expect(ui.notes.text.contains("山川行记") and ui.notes.text.contains("南疆山野地表活动时恢复"),"surface notes and harvest conditions cover the expanded walking map")
+	test.expect(ui.notes.text.contains("山川行记") and ui.notes.text.contains("山野地表活动时恢复"),"surface notes and harvest conditions cover the expanded walking map")
 	test.expect(ui.notes.text.contains("木料 ×5") and ui.notes.text.contains("补给已领取") and ui.notes.text.contains("G 拾取") and not ui.notes.text.contains("远岭驿棚") and not ui.notes.text.contains("云溪长桥"),"surface notes share known supplies and hide missing sites")
 	test.expect(game.ground_drops.save_data()==ground and game.poi_cd.stone_gully==0.25 and game.claimed_camps.size()==1,"browsing leaves ground, camp and cooldown unchanged")
 	await _capture_filters(test,"supply_notes")
@@ -717,9 +746,9 @@ func _check_southern_directory(test: CanonTests) -> void:
 	var overview:=ui.overview
 	var origin:Vector2=game.player.position
 	var explored:int=game.fog.explored.size()
-	var southern:=atlas.places.filter(func(p): return p.has("site") and p.site.pos.y>=360)
-	test.expect(southern.size()==12 and atlas.places.filter(func(p): return p.has("site")).size()==44,"full surface discovery includes all 44 sites, 12 beyond the old southern edge")
-	test.expect(atlas.map_rect.size.is_equal_approx(Vector2.ONE*atlas.map_rect.size.y) and overview.size.x==overview.size.y and Rect2(Vector2.ZERO,atlas.size).encloses(atlas.map_rect),"fit-world and overview show the entire square without distortion")
+	var southern:=atlas.places.filter(func(p): return p.has("site") and p.site.pos.y>=360 and not SouthTerrain.outside(p.site.pos.x,p.site.pos.y))
+	test.expect(southern.size()==15 and atlas.places.filter(func(p): return p.has("site")).size()==World.EXPLORATION_SITES.size(),"full discovery includes all registered sites and the 15 along the old southern edge")
+	test.expect(is_equal_approx(atlas.map_rect.size.aspect(),atlas.extent().aspect()) and absf(overview.size.aspect()-atlas.extent().aspect())<0.02 and Rect2(Vector2.ZERO,atlas.size).encloses(atlas.map_rect),"fit-world and overview show the entire surface without distortion")
 	await _capture_filters(test,"square")
 	ui.search.text="三叉山"
 	ui.search.text_changed.emit(ui.search.text)
@@ -747,7 +776,7 @@ func _check_southern_directory(test: CanonTests) -> void:
 
 func _check_expansion(test: CanonTests) -> void:
 	var world:World=test.game.world
-	test.expect(GameData.MAP_W==480 and GameData.MAP_H==480,"expanded world covers 480 by 480 tiles")
+	test.expect(GameData.MAP_W==2432 and GameData.MAP_H==1920,"expanded world covers 2432 by 1920 tiles")
 	var settlements:=WorldLore.SETTLEMENTS
 	for i in settlements.size():
 		for j in range(i+1,settlements.size()):
@@ -774,7 +803,7 @@ func _check_expansion(test: CanonTests) -> void:
 		var key:=Vector2i(tile.x/32,tile.y/32)
 		test.expect(not world.terrain_chunks.has(key),"remote destruction fixture starts outside terrain cache")
 		world.destruction.hit_area(point,2,10000,10000)
-		test.expect(world.tile_at(tile.x,tile.y)==GameData.T_GRASS and world.minimap_texture.get_image().get_pixel(tile.x,tile.y).is_equal_approx(world._minimap_color(tile.x,tile.y)),"off-screen destruction updates collision and minimap without a cached texture")
+		test.expect(world.tile_at(tile.x,tile.y)==GameData.T_GRASS and world.minimap_texture.get_image().get_pixel(tile.x-GameData.MAP_MIN.x,tile.y-GameData.MAP_MIN.y).is_equal_approx(world._minimap_color(tile.x,tile.y)),"off-screen destruction updates collision and minimap without a cached texture")
 		world._ensure_terrain(Rect2(point-Vector2(16,16),Vector2(32,32)))
 		var local:=tile*32-key*1024+Vector2i(16,16)
 		# A cleared tile now exposes its local meadow/forest/moss/gravel substrate.

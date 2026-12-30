@@ -1,6 +1,7 @@
 extends RefCounted
 
 ## 主地表南境。江道、山形与驿路按自由探索需要缩尺布置，行路不检查纪年。
+const END := 480
 const START_Y := 359
 const RIVER := "southland_huanglong"
 const GORGE := "southland_baigu"
@@ -110,7 +111,7 @@ const MOUNTAINS := [
 ]
 
 static func zone_at(tx:int,ty:int) -> String:
-	if ty<START_Y or ty>=GameData.MAP_H or tx<0 or tx>=GameData.MAP_W: return ""
+	if ty<START_Y or ty>=END or tx<0 or tx>=END: return ""
 	if tx<160: return RIVER
 	if tx<320: return GORGE
 	return RIDGES
@@ -155,23 +156,23 @@ static func _generate_mainland(world:Node) -> void:
 	# 一条独立随机序列，旧区域只在接入道上改动。旧南边界成为新地表第一行。
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=20261214
-	for y in range(START_Y,GameData.MAP_H):
-		for x in GameData.MAP_W:
-			var idx:=y*GameData.MAP_W+x
+	for y in range(START_Y,END):
+		for x in END:
+			var idx:=GameData.surface_index(x,y)
 			var v:=rng.randf()
 			world.tile_var[idx]=v
-			var edge:=x==0 or x==GameData.MAP_W-1 or y==GameData.MAP_H-1
+			var edge:=x==0 or x==END-1 or y==END-1
 			world.map[idx]=GameData.T_ROCK if edge else (GameData.T_FLOWER if v<0.025 else GameData.T_GRASS)
 	# 岩群集中在中段，两侧以片林为主。河水、路面和驻地优先于植被。
 	for i in 760:
-		var cx:=rng.randi_range(4,GameData.MAP_W-5)
-		var cy:=rng.randi_range(START_Y+3,GameData.MAP_H-5)
+		var cx:=rng.randi_range(4,END-5)
+		var cy:=rng.randi_range(START_Y+3,END-5)
 		var rocky:=rng.randf()<(0.72 if cx>=160 and cx<320 else 0.19)
 		var kind:=GameData.T_ROCK if rocky else GameData.T_TREE
 		for j in rng.randi_range(5,12):
 			var x:=cx+rng.randi_range(-3,3)
 			var y:=cy+rng.randi_range(-3,3)
-			world.map[y*GameData.MAP_W+x]=kind
+			world.map[GameData.surface_index(x,y)]=kind
 	_river(world)
 	for route in MAIN_ROUTES:
 		for i in range(1,route.size()):
@@ -189,7 +190,7 @@ static func _generate_mainland(world:Node) -> void:
 		for dy in range(-3,4):
 			for dx in range(-3,4):
 				if dx*dx+dy*dy>10: continue
-				var idx:=(center.y+dy)*GameData.MAP_W+center.x+dx
+				var idx:=GameData.surface_index(center.x+dx,center.y+dy)
 				world.map[idx]=GameData.T_DIRT
 				world.road_tiles[idx]=true
 
@@ -201,7 +202,7 @@ static func _backroad(world:Node,route:Array,surface:int) -> void:
 		var bounds:=Rect2i(Vector2i(a),Vector2i(b-a)).abs().grow(3)
 		for y in range(bounds.position.y,bounds.end.y+1):
 			for x in range(bounds.position.x,bounds.end.x+1):
-				var idx:=y*GameData.MAP_W+x
+				var idx:=GameData.surface_index(x,y)
 				if world.road_tiles.has(idx): continue
 				var p:=Vector2(x,y)
 				var distance:=p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
@@ -217,14 +218,14 @@ static func _sandbanks(world:Node) -> void:
 		var radius:=Vector2(shelf.size)*0.5
 		for y in range(shelf.position.y,shelf.end.y):
 			for x in range(shelf.position.x,shelf.end.x):
-				var idx:=y*GameData.MAP_W+x
+				var idx:=GameData.surface_index(x,y)
 				if world.road_tiles.has(idx) or world.map[idx] not in [GameData.T_WATER,GameData.T_GRASS,GameData.T_FLOWER]: continue
 				var offset:=(Vector2(x,y)+Vector2(0.5,0.5)-Vector2(shelf.position)-radius)/radius
 				if offset.length()<0.9+0.2*world.tile_var[idx]: world.map[idx]=GameData.T_DIRT
 	# 沙嘴与原岸斜接时，不在脚边留下四面封闭的单格水坑。
 	for y in range(426,451):
 		for x in range(74,94):
-			var idx:=y*GameData.MAP_W+x
+			var idx:=GameData.surface_index(x,y)
 			if world.map[idx]!=GameData.T_WATER: continue
 			if world.map[idx-1]==GameData.T_WATER or world.map[idx+1]==GameData.T_WATER: continue
 			if world.map[idx-GameData.MAP_W]!=GameData.T_WATER and world.map[idx+GameData.MAP_W]!=GameData.T_WATER:
@@ -232,13 +233,13 @@ static func _sandbanks(world:Node) -> void:
 
 static func _river(world:Node) -> void:
 	# 两股水道在梭形江心洲两头汇合，沙滩可步行，深水由地表原有规则处理。
-	for y in range(START_Y,GameData.MAP_H-1):
+	for y in range(START_Y,END-1):
 		var dy:=float(y-417)
 		var middle:=82.0+13.0*sin(dy*0.083)-4.5*sin(dy*0.147)
 		var half_width:=9.0+3.5*cos(dy*0.14)+4.0*maxf(0.0,1.0-absf(dy)/19.0)
 		var shoal:=3.0+2.0*sin(dy*0.18)
 		for x in range(floori(middle-half_width-shoal-1.0),ceili(middle+half_width+shoal+2.0)):
-			var idx:=y*GameData.MAP_W+x
+			var idx:=GameData.surface_index(x,y)
 			var distance:=absf(x-middle)+float(world.tile_var[idx])-0.5
 			var island:=distance/7.5+pow(absf(dy)/13.0,2.0)
 			if island<1.0:

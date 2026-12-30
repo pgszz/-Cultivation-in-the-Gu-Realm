@@ -47,6 +47,8 @@ const NAMED := {
 static func choose(id: String, role: String = "", clan: String = "") -> String:
 	if CanonPeople.has(id): return id
 	if NAMED.has(id): return NAMED[id]
+	var profile:=StreetFolk.profile(id)
+	if not profile.is_empty(): return profile.look
 	var job:=role if role!="" else SettlementData.service(id)
 	var generated:=CharacterLibrary.generate(id,job,clan)
 	if generated!="": return generated

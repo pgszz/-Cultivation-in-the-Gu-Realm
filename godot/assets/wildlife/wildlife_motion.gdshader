@@ -13,6 +13,7 @@ uniform float tail_angle = 0.0;
 uniform float ear_sway = 0.0;
 uniform float wing_lift = 0.0;
 uniform float hit_flash = 0.0;
+varying float flash;
 
 vec2 turn(vec2 point, vec2 pivot, float angle) {
 	float c = cos(angle);
@@ -29,6 +30,8 @@ float limb_weight(vec2 uv, vec4 limb) {
 }
 
 void vertex() {
+	// The actor and its projected silhouette share the same pose, only the fur flashes.
+	flash = hit_flash * step(0.5, COLOR.r);
 	vec2 uv = UV;
 	vec4 weights = vec4(limb_weight(uv,leg_a),limb_weight(uv,leg_b),limb_weight(uv,leg_c),limb_weight(uv,leg_d));
 	vec2 limb_shift = (turn(uv,leg_a.xy,leg_angles.x)-uv)*weights.x;
@@ -46,5 +49,5 @@ void vertex() {
 }
 
 void fragment() {
-	COLOR.rgb = mix(COLOR.rgb,vec3(1.0,0.68,0.52),hit_flash*0.65);
+	COLOR.rgb = mix(COLOR.rgb,vec3(1.0,0.68,0.52),flash*0.65);
 }

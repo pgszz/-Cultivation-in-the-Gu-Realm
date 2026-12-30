@@ -10,10 +10,15 @@ var rings: Array = []
 var hazards: Array = []
 var chunks: Array = []
 var impacts: Array = []
+var materials := FxMaterials.new()
 var low_quality := false
 var _had_fx := false
 var gu := GuVfx.new()
 var clashes:=ClashVfx.new()
+
+
+func _ready() -> void:
+	materials.setup(self)
 
 
 func clear_transients() -> void:
@@ -23,6 +28,7 @@ func clear_transients() -> void:
 	hazards.clear()
 	chunks.clear()
 	impacts.clear()
+	materials.clear()
 	clashes.clear()
 	gu.clear(game.player.position if game!=null and game.player!=null else Vector2.ZERO)
 	queue_redraw()
@@ -31,16 +37,20 @@ func clear_transients() -> void:
 func burst(x: float, y: float, color: Color, n: int = 8, speed: float = 120.0, life: float = 0.45) -> void:
 	if low_quality:
 		n = int(n * 0.5)
+	var start:=project(Vector2(x,y))
 	for i in n:
 		var a := randf() * TAU
 		var s := randf_range(speed * 0.3, speed)
 		particles.append({
-			"pos": Vector2(x, y),
+			"pos": start,
 			"vel": Vector2(cos(a), sin(a)) * s,
 			"life": life, "max": life, "color": color,
 			"size": randf_range(1.5, 3.5), "grav": 40.0,
 		})
 
+
+func project(at:Vector2) -> Vector2:
+	return GroundPose.project(game.world,at) if game!=null else at
 
 func ring(x: float, y: float, color: Color, r0: float, r1: float, life: float = 0.4) -> void:
 	rings.append({"pos": Vector2(x, y), "color": color, "r0": r0, "r1": r1, "life": life, "max": life})
@@ -49,11 +59,16 @@ func eject_blocks(pos: Vector2, direction: Vector2, force: float, color: Color) 
 	var strong:=force>=32
 	for i in (3 if strong else 2):
 		var angle:=direction.angle()+randf_range(-0.45,0.45)
-		chunks.append({"pos":pos,"vel":Vector2.from_angle(angle)*(clampf(force*4,40,260)+i*12),"z":8.0,"vz":150.0 if strong else 70.0,"life":1.4,"size":15.0 if strong else 6.0,"angle":0.0,"spin":randf_range(-6,6),"color":color})
+		var axis:=Vector3(cos(angle+i),sin(angle+i),0.48+i*0.25).normalized()
+		chunks.append({"pos":pos,"vel":Vector2.from_angle(angle)*(clampf(force*4,40,260)+i*12),
+			"z":8.0,"vz":(150.0 if strong else 70.0)*(1.-i*0.14),"life":1.4,
+			# 先抛起高而轻的碎屑，主块更沉，最后绘制在前景。
+			"size":([9.0,12.0,15.0][i] if strong else [4.5,6.0][i]),"axis":axis,
+			"angle":angle,"spin":randf_range(-6,6)*2.35,"color":color})
 	while chunks.size()>48: chunks.pop_front()
 
 func sever(actor: Node2D, id: String) -> void:
-	var piece:=LimbArt.fragment(actor.get_appearance() if actor is Npc else "",id)
+	var piece:=LimbArt.fragment(actor.get_appearance() if actor is Npc else (actor.attire if actor is Player else ""),id)
 	var side:=1.0 if id.ends_with("_l") else -1.0
 	if LimbArt.reversed_sides(actor): side*=-1
 	var pos:=actor.position+Vector2(absf(piece.joint.x)*side,0)
@@ -66,7 +81,7 @@ func sever(actor: Node2D, id: String) -> void:
 
 func text(x: float, y: float, s: String, color: Color = Color("#d8e6d2"), size: int = 12) -> void:
 	texts.append({
-		"pos": Vector2(x, y), "text": s, "color": color, "size": size,
+		"pos": project(Vector2(x,y)), "text": s, "color": color, "size": size,
 		"life": 0.9, "max": 0.9, "vy": -28.0,
 	})
 
@@ -87,8 +102,10 @@ func hazard(x: float, y: float, radius: float, color: Color, dps: float, element
 
 func _process(delta: float) -> void:
 	if game!=null:
+		low_quality=game.low_quality
 		gu.advance(delta,game)
 		if game.paused:
+			materials.refresh(self)
 			queue_redraw()
 			return
 	clashes.advance(delta)
@@ -100,7 +117,7 @@ func _process(delta: float) -> void:
 			continue
 		var v: Vector2 = p["vel"]
 		v.y += float(p["grav"]) * delta
-		v *= 0.98
+		v *= pow(0.98,delta*60.0)
 		p["vel"] = v
 		p["pos"] = p["pos"] + v * delta
 	for i in range(impacts.size()-1,-1,-1):
@@ -117,7 +134,8 @@ func _process(delta: float) -> void:
 		block.z=maxf(0,block.z+block.vz*delta)
 		if block.z<=0:
 			block.vel*=pow(0.03,delta)
-			if block.has("piece"): block.spin*=pow(0.001,delta)
+			block.spin*=pow(0.001,delta)
+			if block.vz< -30 and block.has("axis"): block.spin*=0.52
 			block.vz=-block.vz*0.25 if block.vz<-30 else 0.0
 		block.angle+=block.spin*delta
 
@@ -155,6 +173,7 @@ func _process(delta: float) -> void:
 				if float(actor.status.get("burn",0))+float(actor.status.get("slow",0))+float(actor.status.get("bind",0))>0:
 					status_fx=true
 					break
+	materials.refresh(self)
 	if particles.is_empty() and texts.is_empty() and rings.is_empty() and hazards.is_empty() and chunks.is_empty() and impacts.is_empty() and gu.events.is_empty() and not status_fx:
 		if _had_fx:
 			_had_fx = false
@@ -167,40 +186,55 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	for mark in impacts:
 		var progress:=1.0-float(mark.life)/0.45
-		var color:=Color(0.95,0.91,0.71,(1-progress)*0.85)
-		for i in 6:
-			var direction:=Vector2.from_angle(mark.angle+i*TAU/6)
-			draw_line(mark.pos+direction*(5+progress*8),mark.pos+direction*(12+progress*(24 if mark.broken else 9)),color,2,true)
+		var at:=project(mark.pos)
+		if mark.broken:
+			AttackArt.stamp(self,AttackArt.SLAM,at+Vector2.UP*15,Vector2(107,82),3+progress*50)
+		else:
+			AttackArt.stamp(self,AttackArt.RING,at,Vector2.ONE*75,3+progress*48,mark.angle,Color("ffe2a4",0.64))
 	if game!=null: gu.draw_world(self,game)
 	if game!=null: game.player.utility_gu.draw_world(self,game)
+	var light:=RockChips.light_direction(game.world if game!=null else null) if not chunks.is_empty() else Vector3.ZERO
 	for block in chunks:
 		var alpha:=minf(1,block.life*3)
-		draw_circle(block.pos,block.size*0.4,Color(0.02,0.04,0.04,alpha*0.4))
-		draw_set_transform(block.pos-Vector2(0,block.z),block.angle)
+		var at:=project(block.pos)
+		if block.has("axis"):
+			RockChips.draw(self,block,at,light,low_quality)
+			continue
+		draw_circle(at,block.size*0.4,Color(0.02,0.04,0.04,alpha*0.4))
+		draw_set_transform(at-Vector2(0,block.z),block.angle)
 		if block.has("piece"):
 			var piece:Dictionary=block.piece
 			draw_texture_rect_region(piece.texture,Rect2(-piece.size*0.5,piece.size),piece.region,Color(1,1,1,alpha))
 			InjuryArt.stamp(self,InjuryArt.STAIN,Vector2(0,-piece.size.y*0.38),Vector2(8,5),Color(1,1,1,alpha))
 			draw_set_transform(Vector2.ZERO)
 			continue
-		draw_rect(Rect2(Vector2.ONE*-block.size*0.5,Vector2.ONE*block.size),Color(block.color,alpha))
-		draw_rect(Rect2(Vector2.ONE*-block.size*0.5,Vector2(block.size,3)),Color(Color(block.color).lightened(0.3),alpha))
 		draw_set_transform(Vector2.ZERO)
 	for h in hazards:
-		var a := 0.25 + sin(Time.get_ticks_msec() * 0.006) * 0.08
-		draw_circle(h["pos"], h["r"], Color(h["color"], a))
+		var a := 0.25 + sin(gu.clock * 6.0) * 0.08
+		draw_circle(project(h.pos), h["r"], Color(h["color"], a))
 
 	for p in particles:
 		var a: float = clampf(p["life"] / p["max"], 0.0, 1.0)
 		var s: float = p["size"]
-		draw_rect(Rect2(p["pos"].x - s / 2.0, p["pos"].y - s / 2.0, s, s), Color(p["color"], a))
+		var v:Vector2=p.vel
+		var ink:=Color(p.color,a)
+		if low_quality or v.length_squared()<900.0:
+			draw_circle(p.pos,s*0.49,ink,true,-1,true)
+		else:
+			draw_line(p.pos-v.limit_length(320.0)*0.022,p.pos,Color(ink,a*0.46),maxf(0.8,s*0.62),true)
+			draw_circle(p.pos,s*0.45,ink,true,-1,true)
 
 	for r in rings:
 		var t: float = 1.0 - r["life"] / r["max"]
 		var rad: float = lerpf(r["r0"], r["r1"], t)
-		draw_arc(r["pos"], rad, 0.0, TAU, 32, Color(r["color"], 1.0 - t), 2.0)
+		draw_arc(project(r.pos), rad, 0.0, TAU, 32, Color(r["color"], 1.0 - t), 2.0)
 
+	if game==null or game.top==null: draw_texts(self)
+
+func draw_texts(canvas:CanvasItem) -> void:
 	var font := ThemeDB.fallback_font
 	for t in texts:
 		var a: float = clampf(t["life"] / t["max"], 0.0, 1.0)
-		draw_string(font, t["pos"], t["text"], HORIZONTAL_ALIGNMENT_CENTER, 120, t["size"], Color(t["color"], a))
+		var pixel:=Vector2(t.pos).round()
+		if not low_quality: canvas.draw_string_outline(font,pixel,t.text,HORIZONTAL_ALIGNMENT_CENTER,120,t.size,3,Color("112120",a*0.87))
+		canvas.draw_string(font,pixel,t.text,HORIZONTAL_ALIGNMENT_CENTER,120,t.size,Color(t.color,a))

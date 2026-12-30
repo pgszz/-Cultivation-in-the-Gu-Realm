@@ -46,6 +46,7 @@ static func run(game:Node,check:Callable) -> void:
 	check.call(not route.is_empty() and route[-1]==SettlementWalls.GATE,"wolf road reaches the east gate")
 	for house in World.HOUSE_DATA:
 		var entrance:=TerrainLayers.cell_at(house.pos+Vector2.DOWN*50)
+		if not GameData.SOUTH_RECT.has_point(entrance): continue
 		check.call(not nav.get_id_path(door,entrance).is_empty(),"settlement entrance remains reachable "+house.id)
 	walls.restore({})
 	check.call(walls.hp==SettlementWalls.MAX_HP and walls.hit_gate(-10)==0 and walls.hit_gate(NAN)==0,"old saves get intact gate and reject invalid damage")

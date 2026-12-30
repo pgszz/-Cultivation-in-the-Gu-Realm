@@ -8,13 +8,16 @@ var scroll: ScrollContainer
 var heading: Label
 var note: Label
 var banner: TextureRect
+var street_map:ShangCityMap
 var mode := "travel"
 var buttons: Dictionary={}
+var tab_buttons: Dictionary={}
 var stone_view: ShangStoneView
 var last_result: Dictionary={}
 var practice: DuelPractice
 
 func _ready() -> void:
+	theme=get_window().theme
 	UIStyle.fill(self)
 	visible=false
 	mouse_filter=MOUSE_FILTER_STOP
@@ -28,17 +31,17 @@ func _ready() -> void:
 	panel.offset_right=-24
 	panel.offset_top=18
 	panel.offset_bottom=-18
-	panel.add_theme_stylebox_override("panel",UIStyle.box(Color("152a29"),UIStyle.GOLD,9))
+	panel.add_theme_stylebox_override("panel",UIStyle.surface(8))
 	add_child(panel)
 	var layout:=VBoxContainer.new()
 	layout.add_theme_constant_override("separation",7)
 	panel.add_child(layout)
 	var top:=HBoxContainer.new()
 	layout.add_child(top)
-	heading=UIStyle.label("商家城",22,UIStyle.GOLD)
+	heading=UIStyle.title("商家城")
 	heading.size_flags_horizontal=SIZE_EXPAND_FILL
 	top.add_child(heading)
-	var close_button:=UIStyle.button("返回游历  Esc",close)
+	var close_button:=UIStyle.quiet_button("返回游历  Esc",close)
 	close_button.name="CloseCity"
 	top.add_child(close_button)
 	banner=TextureRect.new()
@@ -53,7 +56,12 @@ func _ready() -> void:
 	for tab in [ ["travel","城镇指南"],["arena","演武场"],["stones","赌石坊"],["market","百货商楼"],["inn","客栈"],["guild","货栈订单"] ]:
 		var b:=UIStyle.button(tab[1],open.bind(tab[0]))
 		b.size_flags_horizontal=SIZE_EXPAND_FILL
+		b.icon=ShangCityData.illustration("gate" if tab[0]=="travel" else String(tab[0]))
+		b.custom_minimum_size.y=46
+		b.expand_icon=true
+		b.add_theme_constant_override("icon_max_width",44)
 		tabs.add_child(b)
+		tab_buttons[tab[0]]=b
 	note=UIStyle.label("",14,UIStyle.GOLD)
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(note)
@@ -119,30 +127,87 @@ func perform(callback: Callable) -> void:
 	callback.call()
 	refresh()
 
+func _point_to(id:String) -> void:
+	if not city.active:
+		if id!="gate": open(id)
+		return
+	if city.bout: return
+	city.guide="" if city.guide==id else id
+	city.queue_redraw()
+	close()
+
+func _travel() -> void:
+	var layout:=HBoxContainer.new()
+	layout.add_theme_constant_override("separation",16)
+	rows.add_child(layout)
+	street_map=ShangCityMap.new()
+	street_map.city=city
+	street_map.selected.connect(_point_to)
+	layout.add_child(street_map)
+	var list:=VBoxContainer.new()
+	list.custom_minimum_size.x=395
+	list.add_theme_constant_override("separation",6)
+	layout.add_child(list)
+	var caption:="点击商楼预览服务"
+	if city.active:
+		caption="演武中 · 结束后可以引路" if city.bout else "点门牌引路 · 再选同处取消"
+	list.add_child(UIStyle.title(caption,21))
+	for id:String in ShangCityData.SERVICES:
+		var place:=ShangCityData.place_name(id)
+		var info:String=ShangCityData.SERVICES[id]
+		var broken:=false
+		if id!="gate":
+			var state:String=city.game.world.destruction.state_text("shang:"+id)
+			broken=state=="已毁损"
+			if state!="完好": info=state+" · F 修缮"
+		elif not city.active: continue
+		var b:=UIStyle.button(place+"    ·    "+info,_point_to.bind(id))
+		b.disabled=city.bout
+		b.icon=ShangCityData.illustration(id)
+		b.expand_icon=true
+		b.custom_minimum_size.y=50
+		b.add_theme_constant_override("icon_max_width",62)
+		if broken: b.add_theme_color_override("font_color",UIStyle.RED)
+		if city.guide==id: UIStyle.primary(b)
+		buttons["Route_"+id]=b
+		b.name="Route_"+id
+		list.add_child(b)
+	if city.active:
+		var back:=UIStyle.button("随商队返回"+city.return_title(),city.leave)
+		back.name="LeaveCity"
+		back.disabled=not city.near_gate() or city.bout
+		back.tooltip_text="在南门驿站办理返程"
+		list.add_child(back)
+		buttons.LeaveCity=back
+		if not back.disabled: UIStyle.primary(back)
+	else:
+		var enter:=UIStyle.button("随商队前往商家城 · 免费试玩交通",func():
+			if city.enter(): close()
+			else: refresh())
+		enter.name="EnterCity"
+		list.add_child(enter)
+		buttons.EnterCity=enter
+		UIStyle.primary(enter)
+		list.add_child(UIStyle.label("也可从南疆商量山步入，离城时原路返回。",14,UIStyle.DIM))
+	paragraph("商量山的商家城有山外商街与山内五区。当前可逛外城商区和第五内城演武坪，街道与店铺布局为游戏设计。",UIStyle.DIM)
+	paragraph("WASD 行走，门前按 E，建筑受损按 F 检查或重建。正式演武死亡会永久封存角色，单人对练可安全试招。",UIStyle.DIM)
+
 func refresh() -> void:
+	for key in tab_buttons: UIStyle.current_tab(tab_buttons[key],key==mode)
 	for child in rows.get_children(): rows.remove_child(child); child.queue_free()
 	buttons.clear()
 	heading.text="商家城 · %s     元石 %d"%[{"travel":"城镇指南","arena":"演武场","stones":"赌石坊","market":"百货商楼","inn":"行客栈","guild":"商队货栈"}.get(mode,"游历"),city.game.player.crystals]
 	note.text=city.notice
+	note.visible=not city.notice.is_empty()
+	banner.visible=mode!="travel"
+	street_map=null
 	if mode!="travel" and not city.available(mode) and not (mode=="arena" and city.bout):
 		paragraph("请走到对应建筑门前办理。建筑损毁后须先按 F 修缮。",UIStyle.DIM)
 		if city.active:
-			action("在街道标出路线", "Guide",func(): city.guide=mode; close())
+			action("在街道标出路线", "Guide",_point_to.bind(mode),not city.bout)
 	match mode:
 		"travel":
-			paragraph("商量山 · 商家城\n山外商街与山内五区。当前开放缩尺外城商区和第五内城演武坪；随商队往返青茅山，不要求推进小说剧情。")
-			paragraph("WASD / 方向键行走，E 在门前办理服务，左键和蛊术可破坏建筑，F 检查 / 重建。报名演武沿用野外战斗与人体规则，死亡仍会永久封存角色。单人对练可安全试招，开窍后按 G 配蛊。",UIStyle.DIM)
-			if not city.active:
-				action("随商队前往商家城 · 免费试玩交通", "EnterCity",func():
-					if city.enter(): close()
-					else: refresh())
-			else:
-				for b in ShangCityData.BUILDINGS:
-					var state:String=city.game.world.destruction.state_text("shang:"+b.id)
-					action(b.name+" · "+state+" · 标出路线", "Route_"+b.id,func(): city.guide=b.id; close())
-				var near_gate:bool=city.game.player.position.distance_to(ShangCityData.ORIGIN+ShangCityData.GATE)<110
-				action("随商队返回青茅山（南门驿站办理）", "LeaveCity",func(): city.leave(),near_gate and not city.bout)
-			paragraph("原著参考：分层山城、演武净胜场、购买原石后解石及空石 / 死蛊 / 活蛊。城镇布局、费用、概率、NPC 和订单为游戏改编；未开放内城资格与完整演武排名。",UIStyle.DIM)
+			_travel()
 		"arena":
 			paragraph("战绩 %d 胜 / %d 负 · 净胜 %d 场\n每净胜 10 场提升一档对手，最多三档；当前仍在第五内城试玩演武场。"%[city.wins,city.losses,city.wins-city.losses])
 			paragraph("报名 20 元石，三档胜奖依次为 50 / 80 / 120 元石。180 秒未决、认输或中途退出游戏记负。暂停不计时。胜利不增加修为。气血不足一半不能报名；一旦死亡，角色存档永久作废。",UIStyle.DIM)

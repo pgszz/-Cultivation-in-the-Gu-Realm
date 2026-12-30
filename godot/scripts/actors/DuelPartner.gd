@@ -11,9 +11,10 @@ var observed:=-1
 var last_jab:=-1000
 var pressure_until:=0
 var feint:=false
+var held:=""
 
 func intent(duel:DuelRules, side:int) -> DuelRules.Intent:
-	if duel.tick%THINK!=0: return DuelRules.Intent.new(motion,facing)
+	if duel.tick%THINK!=0: return DuelRules.Intent.new(motion,facing,"",held)
 	var me:=duel.fighters[side]
 	var foe:=duel.fighters[1-side]
 	var distance:=me.pos.distance_to(foe.pos)
@@ -21,6 +22,14 @@ func intent(duel:DuelRules, side:int) -> DuelRules.Intent:
 	motion=facing if distance>75 else Vector2.ZERO
 	var t:=duel.tick
 	var age:=t-foe.began
+	if held!="" and (me.action==held or me.channel==held) and distance<=430 and t-me.began<168:
+		motion=Vector2.ZERO
+		# 试探起手后看对面实际施放的招式。未见对向射流起手时，双用蛊以原弹出手。
+		if me.channel=="" and not ElementJet.only(held) and t-me.began>=REACTION:
+			var spell:=foe.channel if foe.channel!="" else foe.action
+			if not ElementJet.supports(spell) or GuClash.school(spell)==GuClash.school(held): held=""
+		return DuelRules.Intent.new(motion,facing,"",held)
+	held=""
 	if foe.action=="light" and age>=REACTION and observed!=foe.began:
 		observed=foe.began
 		if foe.began-last_jab<=54: pressure_until=t+54
@@ -37,7 +46,16 @@ func intent(duel:DuelRules, side:int) -> DuelRules.Intent:
 		feint=false
 		key=_choose(duel,side,distance,age)
 		if key!="": turn+=1
-	return DuelRules.Intent.new(motion,facing,key)
+	if ElementJet.supports(key):
+		if ElementJet.only(key) or _opposing_slot(foe,key):
+			held=key
+			motion=Vector2.ZERO
+	return DuelRules.Intent.new(motion,facing,key,held)
+
+func _opposing_slot(foe:DuelRules.Fighter,id:String) -> bool:
+	for slot in foe.slots:
+		if ElementJet.supports(slot) and GuClash.school(slot)!=GuClash.school(id): return true
+	return false
 
 func _choose(duel:DuelRules, side:int, distance:float, age:int) -> String:
 	var t:=duel.tick
@@ -54,6 +72,9 @@ func _choose(duel:DuelRules, side:int, distance:float, age:int) -> String:
 		if id in ["bitter_liver","warm_muscle","nerve_lantern"] and me.problem(id,t+1)=="":
 			var effect:String={"bitter_liver":"poison","warm_muscle":"slow","nerve_lantern":"bind"}[id]
 			if me.has(effect): return id
+	if distance>150 and distance<=430:
+		for id in me.slots:
+			if ElementJet.supports(id) and _opposing_slot(foe,id) and me.problem(id,t+1)=="": return id
 	if age>=REACTION and DuelRules.MOVES.has(foe.action) and foe.facing.dot(-facing)>0.36:
 		var left:int=DuelRules.MOVES[foe.action].wind-age
 		if DuelRules.MOVES[foe.action].get("shot",false):

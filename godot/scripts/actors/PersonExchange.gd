@@ -78,6 +78,7 @@ static func _commit(game: Node, person: Npc, inv: Inventory, before: Dictionary)
 	person.hostile=before.hostile
 	person.speech_left=before.speech
 	person.social.load_data(person,before.social)
+	StreetLife.restore_observer(before.get("observer",{}))
 	if person is WorldPerson:
 		person.target=before.target
 		person.flee_left=before.flee
@@ -152,6 +153,8 @@ static func steal(game: Node, person: Npc, id: String, amount: int) -> bool:
 		if person.carried_items[id]==0: person.carried_items.erase(id)
 		inv.add_item(id,amount)
 	var item_name:String="元石" if id=="currency" else inv.get_item_name(id)
+	before["observer"]=game.population.streets.observer(person)
+	game.population.streets.witness(person,"theft")
 	var change:=person.social.theft_event(person,item_name,amount,int(offer.loss))
 	# One roll only after successful transfer; previews and invalid attempts never roll.
 	var retaliates:bool=game._rng.randf()<float(offer.risk)

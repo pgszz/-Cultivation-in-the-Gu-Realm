@@ -3,7 +3,7 @@ extends RefCounted
 
 # 三层俯视地形。台阶、洞网、矿脉和耐久都是自由探索游戏参数。
 const UNDER_SIZE := Vector2i(128,96)
-const NAMES := ["地表 · 青茅山","地下一层 · 岩溪洞网","地下二层 · 深岩洞窟"]
+const NAMES := ["地表 · 五域","地下一层 · 岩溪洞网","地下二层 · 深岩洞窟"]
 const ENTRANCES := [
 	{"id":"bamboo_shaft","name":"竹林地穴","pos":Vector2(1008,1456),"landing":Vector2(528,592)},
 	{"id":"bai_shaft","name":"白溪地穴","pos":Vector2(12176,2384),"landing":Vector2(3408,592)},
@@ -27,6 +27,10 @@ var world: Node
 var heights := PackedByteArray()
 var caves: Dictionary = {}
 var damage: Dictionary = {}
+# 只用于地表绘制的稀疏索引。伤害、通行和存档仍读取原有的逐层记录。
+var _surface_wear:Dictionary={}
+var _wear_count:=0
+const WEAR_SHIFT:=5
 var claimed: Dictionary = {}
 var visited: Dictionary = {}
 var minimaps: Dictionary = {}
@@ -37,6 +41,12 @@ var render_cache := TerrainRenderCache.new()
 static func size_for(layer: int) -> Vector2i:
 	return Vector2i(GameData.MAP_W,GameData.MAP_H) if layer==0 else UNDER_SIZE
 
+static func cells(layer:int) -> Rect2i:
+	return GameData.MAP_RECT if layer==0 else Rect2i(Vector2i.ZERO,UNDER_SIZE)
+
+static func bounds(layer:int) -> Rect2:
+	return Rect2(Vector2(cells(layer).position)*GameData.TILE,extent(layer))
+
 static func extent(layer: int) -> Vector2:
 	return Vector2(size_for(layer))*GameData.TILE
 
@@ -46,21 +56,21 @@ static func cell_at(pos: Vector2) -> Vector2i:
 static func center(cell: Vector2i) -> Vector2:
 	return Vector2(cell)*32+Vector2(16,16)
 
-func setup(owner: Node) -> void:
+func setup(owner: Node,bake:bool=true) -> void:
 	world=owner
-	heights.resize(GameData.MAP_W*GameData.MAP_H)
-	heights.fill(0)
+	heights=world.south_terrain.relief.duplicate()
 	for i in World.MOUNTAINS.size():
 		var mountain:Dictionary=World.MOUNTAINS[i]
 		var origin:Vector2=mountain.pos-Vector2(0,mountain.size.y*0.28)
 		var radius:Vector2=mountain.size*Vector2(0.5,0.4)
 		mountain_cells[str(i)]=[]
-		for y in range(maxi(1,int((origin.y-radius.y)/32)),mini(GameData.MAP_H-1,ceili((origin.y+radius.y)/32))):
-			for x in range(maxi(1,int((origin.x-radius.x)/32)),mini(GameData.MAP_W-1,ceili((origin.x+radius.x)/32))):
+		for y in range(maxi(GameData.MAP_MIN.y+1,floori((origin.y-radius.y)/32)),mini(GameData.MAP_END.y-1,ceili((origin.y+radius.y)/32))):
+			for x in range(maxi(GameData.MAP_MIN.x+1,floori((origin.x-radius.x)/32)),mini(GameData.MAP_END.x-1,ceili((origin.x+radius.x)/32))):
 				var cell:=Vector2i(x,y)
 				var p:=center(cell)
 				var d:=((p-origin)/radius).length()
-				if d>=1 or world.road_tiles.has(y*GameData.MAP_W+x): continue
+				if d>=1 or world.road_tiles.has(GameData.surface_index(x,y)): continue
+				if world.south_terrain.rivers[GameData.surface_index(x,y)]!=0: continue
 				var protected:=false
 				for house in World.HOUSE_DATA:
 					if p.distance_to(house.pos)<150: protected=true; break
@@ -68,8 +78,8 @@ func setup(owner: Node) -> void:
 					if p.distance_to(gate.pos)<100: protected=true; break
 				if protected: continue
 				var height:=maxi(1,ceili((1-d)*5))
-				heights[y*GameData.MAP_W+x]=maxi(heights[y*GameData.MAP_W+x],height)
-				world.map[y*GameData.MAP_W+x]=GameData.T_GRASS
+				heights[GameData.surface_index(x,y)]=maxi(heights[GameData.surface_index(x,y)],height)
+				world.map[GameData.surface_index(x,y)]=GameData.T_GRASS
 				mountain_cells[str(i)].append(cell)
 	for layer in [1,2]:
 		var grid:=PackedByteArray()
@@ -99,7 +109,7 @@ func setup(owner: Node) -> void:
 			for room:Vector2i in rooms:
 				if Vector2(room-cell).length()<Vector2(nearest-cell).length(): nearest=room
 			corridor(layer,cell,nearest)
-		bake_minimap(layer)
+		if bake: bake_minimap(layer)
 
 func carve(layer: int, at: Vector2i, radius: int) -> void:
 	for y in range(at.y-radius,at.y+radius+1):
@@ -113,15 +123,14 @@ func corridor(layer: int, a: Vector2i, b: Vector2i) -> void:
 		carve(layer,Vector2i(Vector2(a).lerp(Vector2(b),float(i)/maxi(1,steps)).round()),2)
 
 func valid(cell: Vector2i, layer: int) -> bool:
-	var size:=size_for(layer)
-	return cell.x>=0 and cell.y>=0 and cell.x<size.x and cell.y<size.y
+	return cells(layer).has_point(cell)
 
 func key(cell: Vector2i, layer: int, height: int = 0) -> String:
 	return "%d:%d:%d:%d"%[layer,cell.x,cell.y,height]
 
 func height_at(cell: Vector2i) -> int:
 	if not valid(cell,0) or heights.is_empty(): return 0
-	var h:int=heights[cell.y*GameData.MAP_W+cell.x]
+	var h:int=heights[GameData.surface_index(cell.x,cell.y)]
 	if damage.is_empty(): return h
 	while h>=0 and float(damage.get(key(cell,0,h),1))<=0: h-=1
 	return h
@@ -156,7 +165,7 @@ func info(cell: Vector2i, layer: int, lateral: bool = false) -> Dictionary:
 	elif lateral and h>0: h=1
 	if h<0: return {}
 	var kind:=0 if tunnel else kind_at(cell,layer)
-	if kind==2 or (layer==0 and world.map[cell.y*GameData.MAP_W+cell.x]==GameData.T_WATER): return {}
+	if kind==2 or (layer==0 and world.map[GameData.surface_index(cell.x,cell.y)]==GameData.T_WATER): return {}
 	# Removing a cave wall exposes a separate floor block underneath it.
 	if layer>0 and caves[layer][cell.y*UNDER_SIZE.x+cell.x] in [1,3,4] and kind==0: h=-1
 	var id:=key(cell,layer,h)
@@ -169,6 +178,30 @@ func info(cell: Vector2i, layer: int, lateral: bool = false) -> Dictionary:
 func solid(cell: Vector2i, layer: int) -> bool:
 	return not valid(cell,layer) or (walk_height(cell)>0 if layer==0 else kind_at(cell,layer) in [1,2,3,4])
 
+func _index_wear(cell:Vector2i) -> void:
+	var block:=Vector2i(cell.x>>WEAR_SHIFT,cell.y>>WEAR_SHIFT)
+	if not _surface_wear.has(block): _surface_wear[block]={}
+	_surface_wear[block][cell]=true
+
+func _reindex_wear() -> void:
+	_surface_wear.clear()
+	for id:String in damage:
+		if not id.begins_with("0:"): continue
+		_index_wear(Vector2i(id.get_slice(":",1).to_int(),id.get_slice(":",2).to_int()))
+	_wear_count=damage.size()
+
+func surface_wear(area:Rect2i) -> Array[Vector2i]:
+	var result:Array[Vector2i]=[]
+	if _wear_count!=damage.size(): _reindex_wear()
+	if _surface_wear.is_empty() or not area.has_area(): return result
+	for y in range(area.position.y>>WEAR_SHIFT,((area.end.y-1)>>WEAR_SHIFT)+1):
+		for x in range(area.position.x>>WEAR_SHIFT,((area.end.x-1)>>WEAR_SHIFT)+1):
+			var block:=Vector2i(x,y)
+			if not _surface_wear.has(block): continue
+			for cell:Vector2i in _surface_wear[block]:
+				if area.has_point(cell): result.append(cell)
+	return result
+
 func hit(cell: Vector2i, layer: int, amount: float, lateral: bool = false) -> Dictionary:
 	var data:=info(cell,layer,lateral)
 	if data.is_empty() or amount<=0: return {}
@@ -176,8 +209,13 @@ func hit(cell: Vector2i, layer: int, amount: float, lateral: bool = false) -> Di
 	if dealt<float(data.hardness): dealt=0
 	dealt=minf(dealt,float(data.hp))
 	data.hp=maxf(0,float(data.hp)-dealt)
+	var old_height:=height_at(cell) if layer==0 else 0
+	if _wear_count!=damage.size(): _reindex_wear()
 	damage[data.id]=data.hp
-	render_cache.invalidate(cell,layer)
+	if layer==0: _index_wear(cell)
+	_wear_count=damage.size()
+	if layer!=0: world.light_revision+=1
+	render_cache.invalidate(cell,layer,old_height,data.hp<=0)
 	data["destroyed"]=data.hp<=0
 	data["blocked"]=dealt<=0
 	data["damage"]=dealt
@@ -240,6 +278,8 @@ func navigation_portal(pos: Vector2, layer: int, target_layer: int, target: Vect
 func color_at(cell: Vector2i, layer: int) -> Color:
 	if layer==0:
 		if tunnel_at(cell): return Color("e6b778")
+		if RegionalTerrain.covers(cell.x,cell.y): return world.regions.color(GameData.surface_index(cell.x,cell.y),GameData.T_GRASS,height_at(cell))
+		if GameData.SOUTH_RECT.has_point(cell): return world.south_terrain.hill_color(GameData.surface_index(cell.x,cell.y),height_at(cell))
 		return Color("697c52").lerp(Color("b9b7a3"),clampf(height_at(cell)/5.0,0,1))
 	var kind:=kind_at(cell,layer)
 	return {0:Color("697471") if layer==1 else Color("626679"),1:Color("a4a48c"),2:Color("275564"),3:Color("639c81"),4:Color("818496")}[kind]
@@ -257,31 +297,38 @@ func draw(canvas: Node2D, view: Rect2, layer: int) -> void:
 	draw_markers(canvas,view,layer)
 
 func draw_cells(canvas: Node2D, cells: Rect2i, layer: int) -> void:
+	if layer==0:
+		MountainRelief.paint(canvas,self,cells)
+		return
 	for y in range(cells.position.y,cells.end.y):
 		for x in range(cells.position.x,cells.end.x):
 			var cell:=Vector2i(x,y)
-			var h:=height_at(cell) if layer==0 else 0
 			var floor_health:=floor_hp(cell,layer)
-			if layer==0 and (h<=0 or tunnel_at(cell)):
-				if h>0: _draw_tunnel(canvas,cell)
-				if floor_health<48: GroundDamage.draw(canvas,self,cell,layer,floor_health)
-				continue
 			var kind:=kind_at(cell,layer)
 			var rect:=Rect2(Vector2(cell)*32,Vector2(32,32))
 			var color:=color_at(cell,layer).lightened(float(posmod(x*13+y*7,5))*0.012)
-			_draw_block_model(canvas,rect,cell,layer,h,kind,color)
+			_draw_cave_block(canvas,rect,cell,layer,kind,color)
 			if kind==0 and floor_health<48: GroundDamage.draw(canvas,self,cell,layer,floor_health)
 
 # 俯视剖面。相邻洞格共用地板，岩壁和透光的入口只画在通道边缘。
 func _draw_tunnel(canvas: Node2D, cell: Vector2i) -> void:
 	var mid:=center(cell)
-	var floor_rect:=Rect2(mid-Vector2(16,16),Vector2(32,32))
 	var dug:=float(damage.get(key(cell,0,0),1))<=0
+	# 第一凿在岩壁里留下拱形凹口。继续横向掘进后改用连通的俯视剖面。
+	var isolated:=true
+	for dir:Vector2i in [Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
+		if tunnel_at(cell+dir) or height_at(cell+dir)<=0:
+			isolated=false
+			break
+	if isolated:
+		MountainRelief.recess(canvas,mid,dug)
+		return
+	var floor_rect:=Rect2(mid-Vector2(16,16),Vector2(32,32))
 	canvas.draw_rect(floor_rect,Color("192124") if dug else Color("32393a"))
 	var source:=Rect2(Vector2(posmod(cell.x,4)*128,512+posmod(cell.y,4)*128),Vector2(128,128))
 	canvas.draw_texture_rect_region(PaintedArt.TERRAIN,floor_rect,source,Color(0.43,0.40,0.35,0.5))
 	var rng:=RandomNumberGenerator.new()
-	rng.seed=cell.y*GameData.MAP_W+cell.x
+	rng.seed=GameData.surface_index(cell.x,cell.y)
 	for dir:Vector2i in [Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
 		var next:=cell+dir
 		if tunnel_at(next): continue
@@ -322,10 +369,7 @@ func draw_markers(canvas: Node2D, view: Rect2, layer: int) -> void:
 	for portal in portals(layer):
 		if not view.grow(90).has_point(portal.pos): continue
 		var p:Vector2=portal.pos
-		canvas.draw_rect(Rect2(p-Vector2(30,26),Vector2(60,52)),Color("233637"))
-		for i in 5:
-			canvas.draw_rect(Rect2(p+Vector2(-24,-20+i*8),Vector2(48-i*5,5)),Color("c4b38a").darkened(i*0.08))
-		canvas.draw_string(ThemeDB.fallback_font,p+Vector2(-110,-38),portal.name,HORIZONTAL_ALIGNMENT_CENTER,220,13,UIStyle.GOLD)
+		LandscapeArt.stairs(canvas,p,portal.to_layer>layer,portal.name)
 	for site in SITES:
 		if site.layer!=layer or not view.grow(80).has_point(site.pos): continue
 		var p:Vector2=site.pos
@@ -333,31 +377,22 @@ func draw_markers(canvas: Node2D, view: Rect2, layer: int) -> void:
 		canvas.draw_rect(Rect2(p-Vector2(18,12),Vector2(36,24)),UIStyle.GOLD,false,2)
 		canvas.draw_string(ThemeDB.fallback_font,p+Vector2(-100,-23),site.name+(" · 已取" if claimed.has(site.id) else " · E"),HORIZONTAL_ALIGNMENT_CENTER,200,13,UIStyle.GOLD)
 
-func _draw_block_model(canvas: Node2D, rect: Rect2, cell: Vector2i, layer: int, height: int, kind: int, color: Color) -> void:
+func _draw_cave_block(canvas: Node2D, rect: Rect2, cell: Vector2i, layer: int, kind: int, color: Color) -> void:
 	var origin:=rect.position
-	var raised:=height>0 if layer==0 else kind in [1,3,4]
-	var south:=height_at(cell+Vector2i.DOWN) if layer==0 else (1 if kind_at(cell+Vector2i.DOWN,layer) in [1,3,4] else 0)
-	var east:=height_at(cell+Vector2i.RIGHT) if layer==0 else (1 if kind_at(cell+Vector2i.RIGHT,layer) in [1,3,4] else 0)
-	var level:=height if layer==0 else (1 if raised else 0)
-	var depth:=clampf((level-south)*11.0,0,22) if raised else 0.0
-	var side:=clampf((level-east)*5.0,0,9) if raised else 0.0
+	var raised:=kind in [1,3,4]
+	var depth:=11.0 if raised and kind_at(cell+Vector2i.DOWN,layer) not in [1,3,4] else 0.0
+	var side:=5.0 if raised and kind_at(cell+Vector2i.RIGHT,layer) not in [1,3,4] else 0.0
 	var grain:=posmod(cell.x*127+cell.y*311+layer*41,97)
 	# A continuous top surface with exposed layered south/east walls, inside each
 	# collision footprint. No art-only displacement of the playable cells.
 	var relief:=sin(cell.x*0.42+cell.y*0.26)*0.035+cos(cell.y*0.53)*0.025
 	color=color.lightened(relief)
-	if layer==0 and height>0:
-		color=Color("82925c").lerp(Color("acafa0"),clampf((height-1)/4.0,0,1)).lightened(relief)
 	canvas.draw_rect(rect,color.darkened(0.42))
 	var top:=Rect2(origin,Vector2(32-side,32-depth))
 	canvas.draw_rect(top,color)
-	if kind!=2 and height>=0:
-		# Reuse small stone/turf material regions, while all height, sides and
-		# damage remain code-built blocks rather than a whole mountain sprite.
-		var turf:=layer==0 and height==1
-		var source:=Rect2(Vector2(posmod(cell.x,4)*128,posmod(cell.y,4)*128+(0 if turf else 512)),Vector2(128,128))
-		var tint:=Color("bdc59c") if turf else Color("c4c8b7").lightened(relief)
-		if layer>0: tint=Color("737e7b") if kind==0 else (Color("9ea6b7") if kind==4 else Color("c4c8b7"))
+	if kind!=2:
+		var source:=Rect2(Vector2(posmod(cell.x,4)*128,posmod(cell.y,4)*128+512),Vector2(128,128))
+		var tint:=Color("737e7b") if kind==0 else (Color("9ea6b7") if kind==4 else Color("c4c8b7"))
 		canvas.draw_texture_rect_region(PaintedArt.TERRAIN,top,source,tint)
 	canvas.draw_rect(top,Color(color.darkened(0.35),0.24),false,0.8)
 	if depth>0:
@@ -376,19 +411,16 @@ func _draw_block_model(canvas: Node2D, rect: Rect2, cell: Vector2i, layer: int, 
 		for fleck in 5:
 			var at:=origin+Vector2(3+posmod(grain+fleck*11,maxi(4,int(top.size.x)-7)),3+posmod(grain*3+fleck*7,maxi(4,int(top.size.y)-6)))
 			canvas.draw_line(at,at+Vector2(2+fleck%3,1),Color(color.lightened(0.2) if fleck%2==0 else color.darkened(0.22),0.65),1)
-		if layer==0 and height in [1,2,3] and grain%3==0:
-			canvas.draw_colored_polygon(PackedVector2Array([origin+Vector2(2,2),origin+Vector2(18,3),origin+Vector2(12,8),origin+Vector2(3,6)]),Color("6a804d"))
-		if layer==0 and height_at(cell+Vector2i.UP)>height:
-			canvas.draw_rect(Rect2(origin,Vector2(32,5)),Color(0.12,0.18,0.12,0.3))
 	else:
 		canvas.draw_texture_rect_region(PaintedArt.TERRAIN,rect,Rect2(Vector2(1024+posmod(cell.x,4)*128,posmod(cell.y,4)*128),Vector2(128,128)),Color("6491a2"))
 		canvas.draw_line(origin+Vector2(4,12),origin+Vector2(24,12),Color("518d9a"),1.2,true)
 		canvas.draw_line(origin+Vector2(12,24),origin+Vector2(29,24),Color("3d7a8a"),1.2,true)
-	if height<0:
-		canvas.draw_rect(Rect2(origin,Vector2(32,6)),color.darkened(0.5))
-		canvas.draw_rect(Rect2(origin,Vector2(5,32)),color.darkened(0.3))
-	if kind==3 and layer>0:
+	if kind==3:
 		canvas.draw_polyline(PackedVector2Array([origin+Vector2(5,5),origin+Vector2(15,13),origin+Vector2(23,8)]),Color("b5e3c6"),2.6,true)
+	_draw_fracture(canvas,cell,layer,0,kind,color)
+
+func _draw_fracture(canvas:Node2D,cell:Vector2i,layer:int,height:int,kind:int,color:Color) -> void:
+	var origin:=Vector2(cell)*32
 	var block:=info(cell,layer)
 	if layer==0 and height>1 and float(damage.get(key(cell,0,1),72))<72:
 		var depth_ratio:=1.0-float(damage[key(cell,0,1)])/72.0
@@ -408,7 +440,7 @@ func surface_changes() -> Dictionary:
 	var cells:Dictionary={}
 	for id:String in damage:
 		if id.begins_with("0:"):
-			cells[id.get_slice(":",2).to_int()*GameData.MAP_W+id.get_slice(":",1).to_int()]=true
+			cells[GameData.surface_index(id.get_slice(":",1).to_int(),id.get_slice(":",2).to_int())]=true
 	return cells
 
 func save_data() -> Dictionary:
@@ -416,6 +448,7 @@ func save_data() -> Dictionary:
 
 func load_data(data: Dictionary, legacy_damage: Dictionary = {}) -> void:
 	render_cache.clear()
+	if world!=null and world.details!=null: world.details.invalidate()
 	damage.clear()
 	for id in data.get("damage",{}):
 		var parts:=String(id).split(":")
@@ -427,7 +460,7 @@ func load_data(data: Dictionary, legacy_damage: Dictionary = {}) -> void:
 		if String(id)!=key(cell,layer,height): continue
 		var kind:=0
 		if layer==0:
-			if height<0 or height>heights[cell.y*GameData.MAP_W+cell.x]: continue
+			if height<0 or height>heights[GameData.surface_index(cell.x,cell.y)]: continue
 			kind=1 if height>0 else 0
 		else:
 			kind=caves[layer][cell.y*UNDER_SIZE.x+cell.x]
@@ -442,7 +475,8 @@ func load_data(data: Dictionary, legacy_damage: Dictionary = {}) -> void:
 			if not legacy_damage.has(old_id): continue
 			var ratio:=clampf(float(legacy_damage[old_id])/900.0,0,1)
 			for cell:Vector2i in mountain_cells[index]:
-				for h in range(1,heights[cell.y*GameData.MAP_W+cell.x]+1): damage[key(cell,0,h)]=72.0*ratio
+				for h in range(1,heights[GameData.surface_index(cell.x,cell.y)]+1): damage[key(cell,0,h)]=72.0*ratio
+	_reindex_wear()
 	claimed=data.get("claimed",{}).duplicate()
 	visited=data.get("visited",{}).duplicate()
 	for layer in [1,2]: bake_minimap(layer)

@@ -10,7 +10,7 @@ var heading: Button
 var expanded := false
 var _character := ""
 var _room := ""
-var _open_panel := UIStyle.box(Color(0.04,0.10,0.09,0.92),Color("465b50"),7)
+var _open_panel := UIStyle.box(UIStyle.HUD_BG,UIStyle.HUD_EDGE,6)
 var _closed_panel := StyleBoxEmpty.new()
 var cards: Dictionary = {}
 var previous: Button
@@ -29,9 +29,9 @@ func _ready() -> void:
 	heading.name="NearbyPeople"
 	heading.focus_mode=FOCUS_NONE
 	heading.custom_minimum_size=Vector2(144,28)
-	heading.add_theme_color_override("font_color",UIStyle.GOLD)
+	heading.add_theme_color_override("font_color",UIStyle.DIM)
 	for state in ["normal","hover","pressed","focus"]:
-		var style:=UIStyle.box(Color("23443d") if state=="hover" else Color(0.04,0.10,0.09,0.92),UIStyle.GOLD if state=="hover" else Color("526d60"),5)
+		var style:=UIStyle.box(Color("23443d") if state=="hover" else UIStyle.HUD_BG,UIStyle.JADE if state=="hover" else UIStyle.HUD_EDGE,5)
 		style.set_content_margin_all(2)
 		heading.add_theme_stylebox_override(state,style)
 	heading.size_flags_horizontal=SIZE_EXPAND_FILL

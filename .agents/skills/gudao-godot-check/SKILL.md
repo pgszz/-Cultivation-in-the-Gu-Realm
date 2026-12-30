@@ -20,9 +20,12 @@ python -X utf8 tools/check_game.py --checks canontest --screenshots aperture bag
 
 正式玩家存档是 `user://characters/<角色ID>.json` version 8，死亡 `.dead` 与删除 `.deleted` 标记优先于快照。旧 `canon_save.json` 一次导入且保留原文件，旧 `save.json` 不自动迁移或覆盖。角色行为使用 `charactertest` 验证；运行器随后以同一隔离目录重启引擎检查永久死亡与关窗保存。不要直接在真实玩家目录执行会保存的测试；需要复现存档时只复制到独立测试命名空间。
 
+[五域连续地图](../../../docs/design/五域连续世界地图.md)修改后运行 `fiveregionstest`，结合 `maptest`、`worldquerytest` 和对应区域专项。独立 SceneTree 检查在添加场景后先等 `game.wait_for_world()`。导出离线行图时加 `--checks atlasexporttest --keep-project`，核对生成的初始地表、街巷与通行路格。
+
 ## 判读与补充
 
 - 报告在 `.test-runs/时间戳/`，包括 stdout/stderr、实际命令、report.json、截图。
+- [自动清理](../../../docs/development/开发检查清单.md#测试副本自动清理)默认保留最近 3 次成功和 1 次失败的工程。要长期保存工程、专项截图或动画帧，在生成副本时加 `--keep-project`。批次目录的日志、报告和 `--screenshots` 指定截图会保留。
 - `CANONTEST checked=... failures=[]`、退出码 0 且无 SCRIPT ERROR / Parse Error 才能判通过。阅读断言覆盖，不能只看总数。
 - 饥饿死亡用例会故意产生“蛊虫已经饿死”警告；区分预期断言和其他警告。
 - 当前断言覆盖数据边界、实际施法、炼化/喂食、地图路线、人体、交互与存档往返。新缺陷只补有意义的行为边界，不为文案写镜像测试。

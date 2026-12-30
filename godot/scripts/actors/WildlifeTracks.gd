@@ -73,7 +73,7 @@ func _ground(p:Vector2) -> bool:
 	var hi:=TerrainLayers.cell_at(p+Vector2.ONE*EDGE)
 	for y in range(lo.y,hi.y+1):
 		for x in range(lo.x,hi.x+1):
-			var id:=y*GameData.MAP_W+x
+			var id:=GameData.surface_index(x,y)
 			if world.road_tiles.has(id) or world.bridge_tiles.has(id): return false
 			if world.tile_at(x,y) not in [GameData.T_GRASS,GameData.T_FLOWER,GameData.T_DIRT]: return false
 			var cell:=Vector2i(x,y)

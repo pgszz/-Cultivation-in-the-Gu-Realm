@@ -20,6 +20,7 @@ var clock := 0.0
 var low_quality := false
 var _last_pos := Vector2.ZERO
 var _step_time := 0.0
+var shell:GuardSurface
 
 static func tint(id: String) -> Color:
 	return COLORS.get(id,Color("e8dfbc"))
@@ -33,6 +34,7 @@ func emit(kind: String, pos: Vector2, id: String, duration: float, extra: Dictio
 func clear(pos: Vector2 = Vector2.ZERO) -> void:
 	events.clear()
 	active.clear()
+	if is_instance_valid(shell): shell.hide()
 	_last_pos=pos
 	_step_time=0
 
@@ -59,6 +61,9 @@ func advance(delta: float, game: Node) -> void:
 	low_quality=game.low_quality
 	var next:=snapshot(game)
 	if next!=active: game.player.queue_redraw()
+	if next.has("guard") and not is_instance_valid(shell):
+		shell=GuardSurface.new()
+		game.player.add_child(shell)
 	if game.player.dead:
 		clear(game.player.position)
 		return
@@ -69,6 +74,7 @@ func advance(delta: float, game: Node) -> void:
 				if events[i].kind=="awaken" and events[i].id==active[key]: events.remove_at(i)
 	if game.paused:
 		active=next
+		if is_instance_valid(shell): shell.sync(game.player,self,next)
 		_last_pos=game.player.position
 		return
 	clock+=delta
@@ -79,6 +85,7 @@ func advance(delta: float, game: Node) -> void:
 		if next[key]!=active.get(key,""):
 			emit("awaken",game.player.position,next[key],0.45)
 	active=next
+	if is_instance_valid(shell): shell.sync(game.player,self,next)
 	_step_time+=delta
 	var p:Player=game.player
 	if p.dash_t>0 and _step_time>=0.035 and _last_pos!=Vector2.ZERO and p.position.distance_to(_last_pos)>2:
@@ -86,15 +93,18 @@ func advance(delta: float, game: Node) -> void:
 		_step_time=0
 	_last_pos=p.position
 
-func guard_hit(pos: Vector2, id: String, reduced: float, broken: bool) -> void:
-	emit("guard_break" if broken else "guard_hit",pos,id,0.45 if broken else 0.32,{"reduced":reduced})
+func guard_hit(pos: Vector2, id: String, reduced: float, broken: bool, incoming:=Vector2.ZERO) -> void:
+	var direction:=incoming.normalized() if not incoming.is_zero_approx() else Vector2(0.82,-0.57).normalized()
+	emit("guard_break" if broken else "guard_hit",pos,id,0.52 if broken else 0.36,{"reduced":reduced,"incoming":direction})
 
 func impact(pr: Dictionary, surface: bool = false) -> void:
 	var id:String=pr.get("gu_id","")
 	if GameData.is_utility_gu(id):
 		emit("element_hit",pr.pos,id,0.36,{"angle":Vector2(pr.vel).angle(),"color":pr.color,"surface":surface,"travel":pr.travel})
 		return
-	if id not in ["moon_blade","moon_glow"]: return
+	if id not in ["moon_blade","moon_glow"]:
+		emit("projectile_hit",pr.pos,id,0.25,{"angle":Vector2(pr.vel).angle(),"color":pr.color})
+		return
 	emit("moon_hit",pr.pos,pr.gu_id,0.34,{"angle":Vector2(pr.vel).angle(),"strong":float(pr.r)>6,"surface":surface})
 
 static func _star(c:CanvasItem,pos:Vector2,r:float,color:Color,rotation:float=0) -> void:
@@ -124,6 +134,8 @@ func draw_player(c:CanvasItem,game:Node,front:bool) -> void:
 	var state:=snapshot(game)
 	var pulse:=0.7+sin(clock*3.4)*0.15
 	if not front:
+		if game.streams.gu!=null:
+			CombatDepth.formation(c,game.streams,clock,low_quality)
 		if state.has("training"):
 			var col:=tint(state.training)
 			c.draw_set_transform(Vector2(0,6),0,Vector2(1,0.35))
@@ -131,38 +143,10 @@ func draw_player(c:CanvasItem,game:Node,front:bool) -> void:
 			c.draw_arc(Vector2.ZERO,31,-clock*0.5,-clock*0.5+PI,24,Color(col,0.3),1.5,true)
 			c.draw_set_transform(Vector2.ZERO)
 		if state.has("guard"):
-			var col:=tint(state.guard)
-			var hull:=PackedVector2Array([Vector2(-12,5),Vector2(-23,-8),Vector2(-21,-31),Vector2(-10,-47),Vector2(10,-47),Vector2(21,-31),Vector2(23,-8),Vector2(12,5)])
-			c.draw_colored_polygon(hull,Color(col,0.08*pulse))
-			hull.append(hull[0])
-			c.draw_polyline(hull,Color(col,0.22*pulse),3,true)
+			CombatDepth.guard_orbit(c,tint(state.guard),clock,false,low_quality)
 		return
 	if state.has("guard"):
-		var id:String=state.guard
-		var col:=tint(id)
-		for side in [-1,1]:
-			for j in 3:
-				var pos:=Vector2(side*(19-j*2),-30+j*13)
-				match id:
-					"jade_skin": _plate(c,pos,Vector2(4,7),col)
-					"white_jade":
-						_plate(c,pos,Vector2(6,9),col)
-						c.draw_circle(pos,2,Color(col,0.65))
-					"moon_raiment":
-						c.draw_arc(pos,8+sin(clock*3+j)*2,clock+j,clock+j+PI,18,Color(col,0.8),3,true)
-					"copper_skin":
-						_line(c,[pos+Vector2(-4,-4),pos+Vector2(4,-2),pos+Vector2(4,4),pos+Vector2(-4,3)],col,2)
-						c.draw_circle(pos,1.2,Color("fff0cb"))
-					"iron_skin":
-						_plate(c,pos,Vector2(5,5),col,1)
-						c.draw_line(pos+Vector2(-3,-3),pos+Vector2(3,-3),Color("f1f6ff"),1,true)
-					"stone_skin":
-						_plate(c,pos,Vector2(5,6),col,1)
-						_line(c,[pos+Vector2(-3,-1),pos+Vector2(1,1),pos+Vector2(-1,4)],Color(col,0.7))
-					"beast_skin":
-						for k in 3:
-							c.draw_line(pos+Vector2(side*k*2,-4),pos+Vector2(side*(k*2+3),3),Color(col,0.8-k*0.12),1.6,true)
-		c.draw_arc(Vector2(0,-24),21,PI*1.15,PI*1.85,24,Color(col,pulse*0.6),1.5,true)
+		CombatDepth.guard_orbit(c,tint(state.guard),clock,true,low_quality)
 	if state.has("brute"):
 		for side in [-1,1]:
 			var center:=Vector2(side*15,-19)
@@ -193,102 +177,43 @@ func draw_player(c:CanvasItem,game:Node,front:bool) -> void:
 		for side in [-1,1]:
 			c.draw_arc(Vector2(side*7,-17),12,-PI/2 if side>0 else PI/2,PI/2 if side>0 else PI*1.5,20,Color(col,0.5*pulse),1.3,true)
 
-static func draw_moon(c:CanvasItem,pr:Dictionary,low:bool=false) -> void:
-	var pos:Vector2=pr.pos+CAST_HEIGHT
-	var angle:=Vector2(pr.vel).angle()
-	var r:float=pr.r
-	var col:Color=pr.color
-	var trail:Array=pr.get("trail",[])
-	if trail.size()>1:
-		var ribbon:=PackedVector2Array()
-		var colors:=PackedColorArray()
-		var normal:=Vector2.from_angle(angle+PI/2)
-		for side in [1,-1]:
-			for n in trail.size():
-				var i:int=n if side==1 else trail.size()-1-n
-				var f:=float(i)/trail.size()
-				ribbon.append(trail[i]+CAST_HEIGHT+normal*side*r*f*0.4)
-				colors.append(Color(col,f*f*0.28))
-		c.draw_polygon(ribbon,colors)
-	# The visible crescent fits the collision radius; its translucent trail does not deal damage.
-	c.draw_set_transform(pos,angle)
-	var outer:=PackedVector2Array()
-	var shape:=PackedVector2Array()
-	var steps:=12 if low else 20
-	for i in steps+1:
-		var a:=lerpf(-PI/2,PI/2,float(i)/steps)
-		var v:=Vector2(cos(a)*r,sin(a)*r)
-		outer.append(v)
-		shape.append(v)
-	for i in range(steps,-1,-1):
-		var a:=lerpf(-PI/2,PI/2,float(i)/steps)
-		shape.append(Vector2(cos(a)*r*0.18,sin(a)*r))
-	c.draw_polyline(outer,Color(col,0.16),5,true)
-	c.draw_colored_polygon(shape,Color(col,0.95))
-	c.draw_polyline(outer,Color("f0fcff"),1.6,true)
-	if r>6:
-		c.draw_arc(Vector2(-2,0),r*0.7,-1.2,1.2,16,Color("fff2bd"),1.2,true)
-	c.draw_set_transform(Vector2.ZERO)
-
 func draw_world(c:CanvasItem,game:Node) -> void:
 	var effects:GuEffects=game.player.gu_effects
 	if effects.ward_id!="" and effects.ward_valid(game):
-		var center:Vector2=effects.ward_target.position+CAST_HEIGHT
+		var center:=GroundPose.project(game.world,effects.ward_target.position)+CAST_HEIGHT
 		for i in 3:
 			c.draw_arc(center,18+i*5,clock*(1 if i%2==0 else -1)+i,clock*(1 if i%2==0 else -1)+i+PI*1.4,28,Color("a3d8ff",0.65-i*0.15),2.5,true)
-		c.draw_line(game.player.position+CAST_HEIGHT,center,Color("a3d8ff",0.18),1.5,true)
-	for e in events:
+		c.draw_line(GroundPose.project(game.world,game.player.position)+CAST_HEIGHT,center,Color("a3d8ff",0.18),1.5,true)
+	for source in events:
+		var e:=GroundPose.effect(game.world,source)
 		var t:float=1.0-float(e.life)/float(e.max)
 		var fade:=1.0-t
 		var col:=tint(e.id)
 		var pos:Vector2=e.pos
 		match e.kind:
 			"element_hit": GuSpellArt.impact(c,e,t,low_quality)
+			"projectile_hit":
+				AttackArt.stamp(c,AttackArt.ENERGY,pos,Vector2.ONE*67,2+46*t,e.angle,Color(e.color,fade))
 			"moon_cast":
-				c.draw_set_transform(pos+CAST_HEIGHT+Vector2.from_angle(e.angle)*13,e.angle)
-				c.draw_arc(Vector2.ZERO,8+t*11,-1.3,1.3,20,Color(col,fade),2,true)
-				c.draw_line(Vector2(0,0),Vector2(20+t*10,0),Color(col,fade*0.5),3,true)
-				c.draw_set_transform(Vector2.ZERO)
+				CombatDepth.release(c,pos,e.angle,t,col,e.get("strong",false),low_quality)
 			"moon_hit":
-				pos+=CAST_HEIGHT
-				var scale_factor:=1.4 if e.strong else 1.0
-				var count:=5 if low_quality else 9
-				for i in count:
-					var a:float=e.angle+(float(i)/count-0.5)*TAU
-					var dir:=Vector2.from_angle(a)
-					var start:=pos+dir*(4+t*18)*scale_factor
-					c.draw_line(start,start+dir*(4+fade*7),Color(col,fade),1.5 if i%2 else 2.2,true)
-				c.draw_arc(pos,4+t*19,0,TAU,24,Color(col,fade*0.6),1.4,true)
+				AttackArt.moon_hit(c,pos+CAST_HEIGHT,e.angle,t,e.strong,low_quality)
+				CombatDepth.moon_contact(c,e,t,col,low_quality)
+			"punch":
+				AttackArt.contact(c,pos,e.angle,t,e.strong)
+				CombatDepth.contact(c,pos,e.angle,t,e.strong,low_quality)
+			"block":
+				AttackArt.block(c,pos,e.angle,t,e.perfect)
 			"melee":
-				var a:float=e.angle
-				var radius:=lerpf(24,48,t)
-				var beat:=int(e.get("beat",0))
-				pos+=ActorMotion.strike_center(a,beat)
-				if beat>=3:
-					# The actor's hand trail already conveys the direction of these moves.
-					if e.strong: GuSpellArt.sweep(c,pos,Vector2(radius,radius*0.65),a-1.35,2.7,5,Color(col,fade))
-					continue
-				if beat==0:
-					var dir:=Vector2.from_angle(a)
-					for i in [-1,1]: c.draw_line(pos+dir*(radius-17)+dir.orthogonal()*i*6,pos+dir*radius,Color(col,fade),3 if e.strong else 1.5,true)
-					continue
-				if beat==2:
-					var at:=pos+Vector2.from_angle(a)*33
-					c.draw_arc(at,t*14+2,0,TAU,20,Color(col,fade),3 if e.strong else 1.5,true)
-					continue
-				var start:=a-0.05-t*0.9
-				c.draw_arc(pos,radius,start,start+0.9,24,Color(col,fade*0.85),4 if e.strong else 2,true)
-				c.draw_arc(pos,radius-5,start+0.1,start+0.75,20,Color(col,fade*0.3),2,true)
+				# 六式手势由出拳动作播放。这里只在施力时留下短促的掌风。
+				var d:=Vector2.from_angle(e.angle)
+				pos+=ActorMotion.strike_center(e.angle,e.beat)
+				if e.strong:
+					AttackArt.stamp(c,AttackArt.WIND,pos+d*20,Vector2(74,65),t*32,e.angle,Color("ff9960",fade))
+				elif not low_quality:
+					AttackArt.stamp(c,AttackArt.DASH,pos+d*12,Vector2(40,25),6+t*43,e.angle,Color("ffe4aa",fade*0.66))
 			"guard_hit","guard_break":
-				var broken:bool=e.kind=="guard_break"
-				var center:=pos+Vector2(0,-21)
-				for i in (6 if low_quality else 10):
-					var a:=i*TAU/10
-					var at:=center+Vector2(cos(a)*23,sin(a)*27)*(1+t*(0.8 if broken else 0.2))
-					if broken:
-						c.draw_line(at,at+Vector2.from_angle(a+0.6)*6,Color(col,fade),2,true)
-					else:
-						c.draw_arc(at,3+5*t,a-0.6,a+0.6,8,Color(col,fade),2,true)
+				CombatDepth.guard_contact(c,e,t,col,low_quality)
 			"leap":
 				var origin:Vector2=e.from
 				var destination:Vector2=e.pos
@@ -304,14 +229,16 @@ func draw_world(c:CanvasItem,game:Node) -> void:
 			"step":
 				c.draw_line(e.from+Vector2(0,7),pos+Vector2(0,7),Color(col,fade*0.35),3,true)
 			"refine":
-				pos=game.player.position+Vector2(0,-17)
+				pos=GroundPose.project(game.world,game.player.position)+Vector2(0,-17)
 				for i in (4 if low_quality else 8):
 					var a:=i*TAU/8+t*5
 					var at:=pos+Vector2(cos(a),sin(a)*0.7)*(26*(1-t)+3)
 					c.draw_circle(at,2+sin(t*PI)*2,Color(col,fade*0.45))
 				_star(c,pos,3+sin(t*PI)*5,Color("d5f4c3"),t*2)
 			"awaken":
-				# Brief accents at the body, never a large opaque screen flash.
+				if e.id==active.get("guard",""):
+					CombatDepth.opening(c,GroundPose.project(game.world,game.player.position),col,t,low_quality)
+					continue
 				for i in (4 if low_quality else 7):
 					var a:=i*TAU/7
 					var at:=pos+Vector2(0,-20)+Vector2(cos(a)*20,sin(a)*26)*(0.8+t*0.5)

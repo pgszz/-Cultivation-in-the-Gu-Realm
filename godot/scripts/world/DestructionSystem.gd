@@ -6,6 +6,9 @@ var objects: Dictionary = {}
 var structures: Dictionary = {}
 # 树石按格注册，其他固定物件按室内 ID 分组。保持原有的先树石后建筑顺序。
 var _fixtures:Dictionary={}
+# 地表注册了大量远处的树、竹和岩块。所有受击、修缮和读档都走 _sync_visual。
+# 这里只保留受损编号，具体耐久仍从物件本身取，快照绝不持有可变对象。
+var _damaged:Dictionary={}
 
 var wood_impacts: Dictionary = {}
 var changed := false
@@ -49,7 +52,8 @@ func register_building(id: String, kind: String, rect: Rect2, visual: Node = nul
 	objects[id].former_hp=values.former
 
 func register(id: String, kind: String, rect: Rect2, hp: float, hardness: float, visual: Node = null, tile: Vector2i = Vector2i(-1,-1), house: String = "") -> void:
-	if tile.x<0 and not objects.has(id):
+	if not _damaged.is_empty(): _damaged.erase(id)
+	if not id.begins_with("tile:") and not objects.has(id):
 		if not _fixtures.has(house): _fixtures[house]=[]
 		_fixtures[house].append(id)
 	objects[id]={"id":id,"kind":kind,"rect":rect,"hp":hp,"max_hp":hp,"hardness":hardness,"visual":visual,"tile":tile,"house":house}
@@ -121,8 +125,8 @@ func _candidates(pos:Vector2,radius:float,house:String) -> Array:
 	var lo:=TerrainLayers.cell_at(pos-Vector2.ONE*radius)-Vector2i.ONE
 	var hi:=TerrainLayers.cell_at(pos+Vector2.ONE*radius)
 	var ids:Array=[]
-	for y in range(maxi(0,lo.y),mini(GameData.MAP_H,hi.y+1)):
-		for x in range(maxi(0,lo.x),mini(GameData.MAP_W,hi.x+1)):
+	for y in range(maxi(GameData.MAP_MIN.y,lo.y),mini(GameData.MAP_END.y,hi.y+1)):
+		for x in range(maxi(GameData.MAP_MIN.x,lo.x),mini(GameData.MAP_END.x,hi.x+1)):
 			var id:="tile:%d:%d"%[x,y]
 			if objects.has(id): ids.append(id)
 	ids.append_array(_fixtures.get("",[]))
@@ -235,6 +239,9 @@ func hit_area(center: Vector2, radius: float, damage: float, power: float, house
 	return hits
 
 func _sync_visual(obj: Dictionary, animate: bool = false, opened: Array = []) -> void:
+	if obj.hp<obj.max_hp: _damaged[obj.id]=true
+	else: _damaged.erase(obj.id)
+	world.light_revision+=1
 	if is_instance_valid(obj.visual):
 		obj.visual.wood_impact=int(wood_impacts.get(obj.id,1))
 		obj.visual.sync_damage(float(obj.hp),animate)
@@ -245,14 +252,18 @@ func _sync_visual(obj: Dictionary, animate: bool = false, opened: Array = []) ->
 
 func _remove_collision(obj: Dictionary) -> void:
 	var tile: Vector2i=obj.tile
-	if tile.x>=0:
-		world.map[tile.y*GameData.MAP_W+tile.x]=GameData.T_GRASS
+	if obj.id.begins_with("tile:"):
+		world.map[GameData.surface_index(tile.x,tile.y)]=GameData.T_GRASS
 		world.refresh_terrain_tile(tile)
 
-func save_data() -> Dictionary:
+func save_data(reconcile:bool=true) -> Dictionary:
 	var data := {}
-	for id in objects:
+	# 离场和独立快照完整核对一次，自动存档无需每次扫完五域。
+	for id in (objects if reconcile else _damaged):
 		if float(objects[id].hp)<float(objects[id].max_hp): data[id]=objects[id].hp
+	if reconcile:
+		_damaged.clear()
+		for id in data: _damaged[id]=true
 	return data
 
 func save_sections() -> Dictionary:
@@ -263,6 +274,7 @@ func save_sections() -> Dictionary:
 	return result
 
 func load_data(data: Dictionary, salvage_ids: Array = [], sections: Variant = {}, impacts: Variant = {}, bake:bool=true, version:int=STRUCTURE_VERSION) -> void:
+	_damaged.clear()
 	wood_impacts.clear()
 	if impacts is Dictionary:
 		for id in impacts:
@@ -285,8 +297,8 @@ func load_data(data: Dictionary, salvage_ids: Array = [], sections: Variant = {}
 		obj.hp=clampf(saved,0,float(obj.max_hp))
 		if obj.has("structure"): obj.structure.restore(obj.hp,split)
 		var tile: Vector2i=obj.tile
-		if tile.x>=0:
-			world.map[tile.y*GameData.MAP_W+tile.x]=GameData.T_TREE if obj.kind in ["tree","bamboo"] else GameData.T_ROCK
+		if obj.id.begins_with("tile:"):
+			world.map[GameData.surface_index(tile.x,tile.y)]=GameData.T_TREE if obj.kind in ["tree","bamboo"] else GameData.T_ROCK
 		_sync_visual(obj)
 		if obj.hp<=0:
 			# Older saves already awarded materials when these objects collapsed.

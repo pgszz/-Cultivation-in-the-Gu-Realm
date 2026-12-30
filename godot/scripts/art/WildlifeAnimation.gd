@@ -19,8 +19,12 @@ const PROFILES := {
 static var shared_mesh: ArrayMesh
 var rig: MeshInstance2D
 var shadow: Polygon2D
+var silhouette:MeshInstance2D
+var _body_offset:=Vector2.ZERO
+var _paw:=Vector2.ZERO
 var profile: Dictionary
 var action := "idle"
+var behaviour:="wander"
 var elapsed := 0.0
 var duration := 0.0
 var clock := 0.0
@@ -77,6 +81,16 @@ func setup(actor: Node2D, species: String) -> void:
 	for i in 4: material.set_shader_parameter(["leg_a","leg_b","leg_c","leg_d"][i],profile.legs[i])
 	material.set_shader_parameter("head_pivot",profile.head)
 	material.set_shader_parameter("leg_width",profile.width)
+	# 投影与本体复用网格和同一份骨骼参数，行走、腾跃时不会出现静止的兽影。
+	silhouette=MeshInstance2D.new()
+	silhouette.name="WildlifeSilhouette"
+	silhouette.mesh=rig.mesh
+	silhouette.texture=rig.texture
+	silhouette.texture_filter=rig.texture_filter
+	silhouette.material=material
+	silhouette.show_behind_parent=true
+	silhouette.hide()
+	actor.add_child(silhouette)
 	# Shadow precedes the rig; the parent's labels and effects remain above both.
 	rig.show_behind_parent=true
 	actor.add_child(rig)
@@ -141,6 +155,17 @@ func sync_pose(radius: float) -> void:
 	var body_scale:=Vector2(1,1+sin(clock*2.4)*0.012*(1-motion))
 	var head:=sin(clock*1.9)*0.025*(1-motion)+sin(phase)*0.045*motion
 	var flash:=0.0
+	if action=="idle":
+		if behaviour in ["browse","feed"]:
+			var nod:=0.5+0.5*sin(clock*(5.5 if style=="bird" else 2.6))
+			head+=0.11+nod*0.19
+			offset.y+=radius*nod*0.07
+		elif behaviour in ["sleep","cover"]:
+			head+=0.20
+			legs=Vector4(0.28,0.20,-0.36,-0.31)
+			body_scale.y*=0.79
+			offset.y+=radius*0.18
+		elif behaviour=="watch": head-=0.12
 	if action=="attack":
 		var windup:float=profile.windup
 		var strike:float=profile.strike
@@ -177,10 +202,12 @@ func sync_pose(radius: float) -> void:
 		legs=Vector4(0.4,0.2,-0.5,-0.3)*fall
 		rig.modulate.a=1.0-smoothstep(0.6,1.0,elapsed/DEATH_SECONDS)
 	else: rig.modulate.a=1.0
-	rig.position=offset
+	_body_offset=offset
+	rig.position=_body_offset
 	rig.rotation=rotation
 	rig.scale=body_scale*radius*4.2*Vector2(facing,1)
-	shadow.position=Vector2(0,radius*0.77)
+	_paw=Vector2(0,radius*0.77)
+	shadow.position=_paw
 	shadow.scale=Vector2.ONE*radius*1.35*(1.0-absf(sin(phase))*0.16*motion)
 	shadow.modulate.a=rig.modulate.a
 	material.set_shader_parameter("leg_angles",legs)
@@ -189,6 +216,20 @@ func sync_pose(radius: float) -> void:
 	material.set_shader_parameter("ear_sway",sin(phase+clock)*0.024*(0.2+motion) if style=="hop" else 0.0)
 	material.set_shader_parameter("wing_lift",absf(sin(phase*2))*0.06*motion if style=="bird" else 0.0)
 	material.set_shader_parameter("hit_flash",flash)
+
+func place_on_slope(lift:float,light:Vector3) -> void:
+	if not is_instance_valid(rig): return
+	var rise:=Vector2.UP*lift
+	rig.position=rise+_body_offset
+	shadow.position=rise+_paw
+	var ray:=Vector2(light.x,light.y)
+	silhouette.visible=light.z>0.08 and ray.length_squared()>0.005
+	if not silhouette.visible: return
+	var footprint:=GroundPose.cast_basis(ray,shadow.position)
+	var shape:=rig.transform
+	shape.origin=_body_offset-_paw
+	silhouette.transform=footprint*shape
+	silhouette.self_modulate=Color(0.065,0.115,0.14,light.z*rig.modulate.a*0.87)
 
 func draw_effects(canvas: CanvasItem, radius: float, monster: bool) -> void:
 	if action=="death": return
@@ -204,6 +245,12 @@ func draw_effects(canvas: CanvasItem, radius: float, monster: bool) -> void:
 			tint.a=0.3+0.3*elapsed/float(profile.windup)
 			canvas.draw_arc(Vector2.ZERO,radius+14,angle-0.65,angle+0.65,16,tint,2,true)
 		elif elapsed<float(profile.windup)+float(profile.strike):
-			tint.a=0.85
-			for i in (3 if profile.style=="claw" else 1):
-				canvas.draw_arc(attack_direction*radius*0.6,radius+8+i*4,angle-0.75,angle+0.6,16,tint,2,true)
+			var t:float=(elapsed-profile.windup)/profile.strike
+			var at:=attack_direction*(radius+10)
+			var size:=Vector2.ONE*(radius*2.2+38.0)
+			if profile.style=="claw":
+				AttackArt.stamp(canvas,AttackArt.CLAW,at,size,4+t*40,angle)
+			elif profile.style=="bite":
+				AttackArt.stamp(canvas,AttackArt.CUT,at,size*0.65,3+t*44,angle,tint)
+			else:
+				AttackArt.stamp(canvas,AttackArt.THRUST,at-attack_direction*12,size,3+t*43,angle,tint)

@@ -23,6 +23,7 @@ func _run() -> void:
 	game=load("res://main.tscn").instantiate()
 	root.add_child(game)
 	current_scene=game
+	await game.wait_for_world()
 	game.set_process(false)
 	test.game=game
 	await test.start_character(false)
@@ -341,7 +342,14 @@ func _orders() -> void:
 	test.expect(ledger.requirements_met(RIDGES,game) and not ledger.ready(RIDGES,game) and not ledger.requirements_met(GORGE,game),"all prior visits count independently of acceptance")
 	if not await _map_orders(): return
 	test.expect(inv.get_item_count("rubble")==3 and game.poi_cd.southland_talus>0,"three stones short and standing at a cooling source")
+	# 新图中的东南断石台近于白骨山。先核对最近可采点，再核对两处冷却后的备选。
+	test.expect(ledger.next_site("rubble",game).get("id")=="southeast_broken_stage","twenty steps to the nearest refreshed stone")
+	await _mark("rubble","southeast_broken_stage")
+	game.poi_cd.southeast_broken_stage=90.0
+	ui.show_commissions()
+	await process_frame
 	await _mark("rubble","southland_scree")
+	game.poi_cd.erase("southeast_broken_stage")
 	await _mark(GORGE,"southland_gate")
 	await _capture(GORGE,"detour")
 	await test.key(KEY_ESCAPE)

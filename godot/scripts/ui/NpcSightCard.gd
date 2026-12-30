@@ -7,6 +7,7 @@ var head: AtlasTexture
 var look := ""
 
 func _ready() -> void:
+	texture_filter=TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	custom_minimum_size=Vector2(108,88)
 	focus_mode=Control.FOCUS_NONE
 	mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -21,7 +22,7 @@ func refresh() -> void:
 	var id:=person.get_appearance()
 	if id!=look:
 		look=id
-		head=NpcAppearance.headshot(id)
+		head=PortraitArt.icon(person)
 	var info:=person.inspection_data()
 	var health:String=info.health
 	if info.wound!="": health+=" · "+info.wound

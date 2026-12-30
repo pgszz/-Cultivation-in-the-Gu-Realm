@@ -12,14 +12,22 @@ static func movement(game: Node, direction: Vector2) -> Dictionary:
 	if float(p.status.get("shock",0))>0: factors.append(["震颤",0.8])
 	var ice:float=game.timeline.ice_speed(p.position)
 	if ice<1.0: factors.append(["冰川余寒",ice])
+	if game.weather.pace_factor()!=1.0: factors.append([game.weather.title(),game.weather.pace_factor()])
 	var water:float=game.world.water_speed(p.position)
-	if game.world.swimming_at(p.position) and p.utility_gu.has("swim"): water=1.0
-	factors.append(["游泳" if game.world.swimming_at(p.position) else "冰面",water])
+	if game.world.sailing_at(p.position):
+		factors.append(["东海行舟",water])
+	else:
+		if game.world.swimming_at(p.position) and p.utility_gu.has("swim"): water=1.0
+		factors.append(["游泳" if game.world.swimming_at(p.position) else "冰面",water])
 	if game.world.in_interior:
 		if game.world.destruction.broken(game.world.interior.plank_at(p.position)): factors.append(["破损地板",0.74])
-	else:
+	elif game.world.on_surface() or game.world.layer>0:
+		# 独立商区与五域地表有重叠坐标。坡度与湿地仅属于当前地表或洞层。
 		if float(game.world.environment.state(TerrainLayers.cell_at(p.position),game.world.layer).get("wet",0))>0 and not game.world.water_at(p.position):
 			factors.append(["湿地",0.85])
+		if game.world.on_surface():
+			var region:=FiveRegions.wall_at(TerrainLayers.cell_at(p.position))
+			if region!="": factors.append([WorldLore.REGIONS[region].wall,0.85-0.08*p.rank])
 		factors.append(["地形坡度",game.world.blocks.speed_multiplier(p.position,direction)])
 	if p.dash_t>0: factors.append(["疾步",3.2])
 	if p.body.unconscious or p.dead: factors.append(["无法行动",0.0])
@@ -62,6 +70,13 @@ static func snapshot(game: Node) -> Dictionary:
 	var vision_sources:Array[String]=[]
 	if u.vision_bonus()>0: vision_sources.append("视野蛊术 +%.0f"%u.vision_bonus())
 	if b.get_vision_multiplier()<1: vision_sources.append("眼伤 %+.0f%%（%+.1f）"%[(b.get_vision_multiplier()-1)*100,(vision_base+u.vision_bonus())*(b.get_vision_multiplier()-1)])
+	var sky:WeatherSystem=game.weather
+	var sight:=sky.sight_factor()
+	if sight<1.0:
+		vision_sources.append("%s %+.0f%%（%+.1f）"%[sky.sight_source(),(sight-1.0)*100,(vision_base+u.vision_bonus())*b.get_vision_multiplier()*(sight-1.0)])
+	if sky.exposed() and (sky.pace_factor()!=1.0 or sky.recovery()!=8.0 or WeatherData.TYPES[sky.kind].has("sight")):
+		var advice:=WeatherData.description(sky.kind)+"。"+String(WeatherData.TYPES[sky.kind].tip)
+		effects.append(effect("weather",sky.title(),sky.title(),advice,false,sky.remaining() if sky.kind!=sky.next_kind else -1.0))
 	rows.append(row("视野半径",vision_base,game.fog.radius_world(),"像素",vision_sources))
 	rows.append(row("疾步体力消耗",25,g.stamina_cost(25),"",["黄骆耐力 -60%"] if g.endurance_left>0 else []))
 	if g.brute_left>0: effects.append(effect("brute","蛮力天牛","攻击 +22","徒手攻击 +22；不叠加、不提前续时。",true,g.brute_left))
@@ -85,7 +100,7 @@ static func snapshot(game: Node) -> Dictionary:
 				detail="移动速度 ×%.2f，与伤势、水域、地形和疾步依次相乘。"%u.speed_multiplier()
 			"vision":
 				short_text="视野 +%.0f"%u.vision_bonus()
-				detail="视野半径 +%.0f 像素，再乘眼部视野倍率；当前净增 %.1f。"%[u.vision_bonus(),u.vision_bonus()*b.get_vision_multiplier()]
+				detail="视野半径 +%.0f 像素，再计入眼伤和天色影响，当前净增 %.1f。"%[u.vision_bonus(),u.vision_bonus()*b.get_vision_multiplier()*sight]
 			"veil":
 				short_text="侦测距 -%.0f%%"%((1-u.detection_multiplier())*100)
 				detail="敌人侦测你的距离 ×%.2f；攻击或受击后解除，不清除已有追击。"%u.detection_multiplier()
@@ -132,7 +147,7 @@ static func snapshot(game: Node) -> Dictionary:
 	if p.aperture.stone_reserve>0: effects.append(effect("stone","吸收元石","真元 +1/s","额外补充普通真元 +1/秒，剩余储量 %.1f；元海已满时停止消耗储量。"%p.aperture.stone_reserve,true))
 	if not p.dead and not b.dead and b.recovery_delay<=0 and b.total_bleed_rate()<=0:
 		var recovery:Array[String]=[]
-		if p.hp<p.max_hp and b.blood>=50 and float(p.status.get("burn",0))<=0 and float(p.status.get("poison",0))<=0 and float(p.status.get("bleed",0))<=0: recovery.append("气血 +0.15/秒")
+		if p.hp<p.max_hp and b.blood>=50 and float(p.status.get("burn",0))<=0 and float(p.status.get("poison",0))<=0 and float(p.status.get("bleed",0))<=0 and not sky.toxic(): recovery.append("气血 +0.15/秒")
 		if b.blood<100: recovery.append("血液余量 +0.25/秒")
 		if b.consciousness<100: recovery.append("意识 +1/秒")
 		for part in b.parts.values():
@@ -188,15 +203,17 @@ static func snapshot(game: Node) -> Dictionary:
 	return {"attributes":rows,"effects":effects}
 
 static func attributes_text(data: Dictionary) -> String:
-	var lines:Array[String]=[]
+	var cells:Array[String]=["[table=5]"]
+	for title in ["属性","基础","当前","变化","影响来源"]:
+		cells.append("[cell][color=#a6beb9]%s[/color][/cell]"%title)
 	for item in data.attributes:
 		var change:float=item.value-item.base
-		var col:="#76c2aa" if change>0 else "#df8775"
-		if item.name=="疾步体力消耗": col="#76c2aa" if change<0 else "#df8775"
-		var delta:="持平" if is_zero_approx(change) else "[color=%s]%+.1f%s[/color]"%[col,change," 个百分点" if item.unit=="%" else ""]
-		lines.append("[b]%s[/b]   %.1f%s → %.1f%s   %s"%[item.name,item.base,item.unit,item.value,item.unit,delta])
-		if not item.sources.is_empty(): lines.append("[color=#93a99f]"+" · ".join(item.sources)+"[/color]")
-	return "\n".join(lines)
+		var better:=change<0 if item.name=="疾步体力消耗" else change>0
+		var delta:="[color=#a6beb9]持平[/color]" if is_zero_approx(change) else "[color=%s]%+.1f%s[/color]"%["#87ddc1" if better else "#ff9e90",change," 个百分点" if item.unit=="%" else ""]
+		cells.append("[cell]%s[/cell][cell][color=#a6beb9]%.1f%s[/color][/cell]"%[item.name,item.base,item.unit])
+		cells.append("[cell][color=#efd097]%.1f%s[/color][/cell][cell]%s[/cell]"%[item.value,item.unit,delta])
+		cells.append("[cell=1][color=#b9cec9]%s[/color][/cell]"%" · ".join(item.sources))
+	return "".join(cells)+"[/table]"
 
 static func effects_text(data: Dictionary) -> String:
 	var lines:Array[String]=[]

@@ -7,6 +7,12 @@ const GOODS := {"bandage":{"name":"绷带","price":2,"cap":8},"bamboo_wine":{"na
 const SOUTH_TRADER := "southland_peddler"
 var game: Node
 var actors: Dictionary = {}
+# 南疆商道共用连续寻路区，其余街区各有局部寻路区，不给海面分配陆路导航。
+var streets:=StreetLife.new()
+var bandits:Array[WorldPerson]=[]
+var locals:Array[WorldPerson]=[]
+var local_budget:=0
+const ROUTE_BOUNDS := GameData.SOUTH_RECT
 var navigation := AStarGrid2D.new()
 var initialized := false
 var day_clock := 480.0
@@ -22,6 +28,7 @@ var caravan_ids: Array[String] = ["caravan_merchant","caravan_porter","caravan_g
 
 func setup(main: Node) -> void:
 	game=main
+	streets.game=main
 
 static func site(id: String) -> Vector2:
 	for data in World.EXPLORATION_SITES:
@@ -59,6 +66,7 @@ func definitions() -> Array[Dictionary]:
 	result.append({"id":SOUTH_TRADER,"name":"行商柳禾","role":"traveler","faction":"南境散商",
 		"route":[site("southland_ledge")+roadside,site("southland_hollow")-roadside],
 		"stops":["白骨山崖下营","三叉山谷底营"],"wait":18.0})
+	result.append_array(streets.definitions())
 	return result
 
 func initialize(navigation_ready:bool=false) -> void:
@@ -67,7 +75,10 @@ func initialize(navigation_ready:bool=false) -> void:
 	for config in definitions():
 		var person:=WorldPerson.new()
 		person.configure(config,game)
-		for i in person.route.size(): person.route[i]=walkable_position(person.route[i])
+		var graph:=graph_for(person)
+		for i in person.route.size(): person.route[i]=walkable_position(person.route[i],graph)
+		if person.role=="bandit": bandits.append(person)
+		if not person.neighbor.is_empty(): locals.append(person)
 		person.home=person.route[0]
 		person.position=person.route[person.route_index]
 		person.route_index=(person.route_index+1)%person.route.size()
@@ -78,7 +89,7 @@ func initialize(navigation_ready:bool=false) -> void:
 			for other in actors.values():
 				if person.position.distance_to(other.position)<28: occupied=true
 			if not occupied: break
-			person.position=walkable_position(person.position+Vector2.from_angle(attempt*2.4)*48)
+			person.position=walkable_position(person.position+Vector2.from_angle(attempt*2.4)*48,graph)
 		person.trail=PackedVector2Array([person.position])
 		# 加入场景前应用实际视野，避免首帧为远处行人合成整套动作图。
 		person.visible=game.world.on_surface() and game.fog.can_see(person.position)
@@ -90,18 +101,21 @@ func clear() -> void:
 	for person in actors.values():
 		if is_instance_valid(person): person.queue_free()
 	actors.clear()
+	bandits.clear()
+	locals.clear()
+	streets.reset()
 	initialized=false
 
 func rebuild_navigation() -> void:
 	_begin_navigation()
-	for y in GameData.MAP_H: _navigation_row(y)
+	for y in range(ROUTE_BOUNDS.position.y,ROUTE_BOUNDS.end.y): _navigation_row(y)
 	_finish_navigation()
 
 func prepare_navigation() -> void:
 	# 角色进场前分帧预备寻路。全图完成前不生成居民，也不推进日程。
 	_begin_navigation()
 	var until:=Time.get_ticks_usec()+10000
-	for y in GameData.MAP_H:
+	for y in range(ROUTE_BOUNDS.position.y,ROUTE_BOUNDS.end.y):
 		_navigation_row(y)
 		if Time.get_ticks_usec()>=until:
 			await game.get_tree().process_frame
@@ -109,16 +123,16 @@ func prepare_navigation() -> void:
 	_finish_navigation()
 
 func _begin_navigation() -> void:
-	navigation.region=Rect2i(0,0,GameData.MAP_W,GameData.MAP_H)
+	navigation.region=ROUTE_BOUNDS
 	navigation.cell_size=Vector2(32,32)
 	navigation.offset=Vector2(16,16)
 	navigation.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_NEVER
 	navigation.update()
 
 func _navigation_row(y:int) -> void:
-	for x in GameData.MAP_W:
+	for x in range(ROUTE_BOUNDS.position.x,ROUTE_BOUNDS.end.x):
 		var point:=Vector2i(x,y)
-		var index:=y*GameData.MAP_W+x
+		var index:=GameData.surface_index(x,y)
 		navigation.set_point_solid(point,game.world.is_solid_tile(game.world.map[index]))
 		navigation.set_point_weight_scale(point,1.0 if game.world.road_tiles.has(index) else 2.8)
 
@@ -134,7 +148,7 @@ func outdoor_blocked(pos: Vector2, radius: float = 12.0) -> bool:
 	for offset in [Vector2(-radius,-radius),Vector2(radius,-radius),Vector2(-radius,radius),Vector2(radius,radius),Vector2.ZERO]:
 		var p:Vector2=pos+offset
 		var tile:=Vector2i(floori(p.x/32),floori(p.y/32))
-		if not game.world._in_map(tile.x,tile.y) or game.world.is_solid_tile(game.world.map[tile.y*GameData.MAP_W+tile.x]): return true
+		if not game.world._in_map(tile.x,tile.y) or game.world.is_solid_tile(game.world.map[GameData.surface_index(tile.x,tile.y)]): return true
 	if game.world.obstacles.blocking_house(game.world.destruction,pos,radius)!="": return true
 	if game.world.obstacles.blocks_mountain(game.world.destruction,pos,radius): return true
 	if not game.world.destruction.broken("bonfire") and pos.distance_to(GameData.BONFIRE)<14+radius: return true
@@ -143,18 +157,22 @@ func outdoor_blocked(pos: Vector2, radius: float = 12.0) -> bool:
 
 func refresh_navigation(rect: Rect2) -> void:
 	if navigation.is_dirty(): return
-	for y in range(maxi(0,floori(rect.position.y/32)),mini(GameData.MAP_H,ceili(rect.end.y/32)+1)):
-		for x in range(maxi(0,floori(rect.position.x/32)),mini(GameData.MAP_W,ceili(rect.end.x/32)+1)):
-			navigation.set_point_solid(Vector2i(x,y),outdoor_blocked(Vector2(x*32+16,y*32+16)))
+	streets.refresh(navigation,rect)
+	for local:AStarGrid2D in streets.grids.values(): streets.refresh(local,rect)
 
-func walkable_position(pos: Vector2) -> Vector2:
-	var base:=Vector2i(floori(pos.x/32),floori(pos.y/32))
+func graph_for(person:WorldPerson) -> AStarGrid2D:
+	if person.neighbor.is_empty(): return navigation
+	return streets.grid(person.settlement_id)
+
+func walkable_position(pos: Vector2,graph:AStarGrid2D=null) -> Vector2:
+	if graph==null: graph=navigation
+	var base:=TerrainLayers.cell_at(pos)
 	for ring in range(0,13):
 		for y in range(-ring,ring+1):
 			for x in range(-ring,ring+1):
 				if ring>0 and absi(x)!=ring and absi(y)!=ring: continue
 				var point:=base+Vector2i(x,y)
-				if navigation.is_in_boundsv(point) and not navigation.is_point_solid(point): return Vector2(point)*32+Vector2(16,16)
+				if graph.is_in_boundsv(point) and not graph.is_point_solid(point): return TerrainLayers.center(point)
 	return pos
 
 func set_visible(value: bool) -> void:
@@ -162,8 +180,17 @@ func set_visible(value: bool) -> void:
 
 func tick(delta: float) -> void:
 	if not initialized or not game.running or game.paused or game.player.dead: return
+	local_budget=6
 	if not game.world.on_surface():
-		# 地表以外只推进纪事人物，沿缓存的地表寻路网格走，不借用室内或地下碰撞。
+		# 进屋或下洞后沿已有地表路网走。禁止把室内玩家当作攻击目标，也不跨层结算战斗。
+		for p in locals:
+			if p.dead or p.impact.active or p.target!=null or p.flee_left>0 or p.ice_trapped() or game.timeline.orders.has(p.resident_id): continue
+			var step:=streets.time_step(p,delta)
+			if step<=0: continue
+			p.replan_left=maxf(0,p.replan_left-step)
+			p.hurt_timer=maxf(0,p.hurt_timer-step)
+			if p.hurt_timer<=0 and game.player.utility_gu.person_speed(p)>0: streets.follow(p,step)
+		# 纪事人物也沿缓存的地表寻路网格走。
 		path_budget=3
 		for id in game.timeline.orders:
 			var walker:WorldPerson=actors.get(id)
@@ -179,10 +206,16 @@ func tick(delta: float) -> void:
 			if game.timeline.tide.guard_busy(walker): continue
 			_follow_order(walker,delta)
 		return
-	day_clock=fmod(day_clock+delta,1440.0)
+	# 青茅历在每段行程开始前给出目标分钟，避免日程又多走一套时钟。
 	restock_left=maxf(0,restock_left-delta)
 	path_budget=3
+	var frame_delta:=delta
 	for person:WorldPerson in actors.values():
+		delta=frame_delta
+		if not person.neighbor.is_empty():
+			if person.dead and not person.visible: continue
+			delta=streets.time_step(person,frame_delta)
+			if delta<=0: continue
 		person.player_pos=game.player.position
 		if person.ice_trapped():
 			person.hold_in_ice()
@@ -245,7 +278,8 @@ func find_target(person: WorldPerson) -> void:
 			person.target=threat
 			return
 	var best:=230.0
-	for other:WorldPerson in actors.values():
+	var possible:Array=actors.values() if person.role=="bandit" else bandits
+	for other:WorldPerson in possible:
 		if other==person or other.dead: continue
 		var opposed:=other.role!="bandit" if person.role=="bandit" else other.role=="bandit"
 		if not opposed or not valid_target(person,other): continue
@@ -299,6 +333,7 @@ func update_person(person: WorldPerson, delta: float) -> void:
 			person.facing=offset.angle()
 			var distance:=offset.length()
 			var sight:=clear_line(person.position,person.target.position)
+			if sight and game.streams.prepare(game,person,distance): return
 			if (person.target==game.player and person.combat_rank>0 and sight and person.leg_speed()==1.0
 					and distance>=CombatBalance.RUSH_MIN and distance<=CombatBalance.RUSH_RANGE
 					and person.rush_cd<=0 and person.attack_timer<=0
@@ -311,7 +346,21 @@ func update_person(person: WorldPerson, delta: float) -> void:
 				game.combat.engage()
 				person.activity="蓄势突进"
 				person.path.clear()
-			elif distance>42 or not sight: navigate(person,person.target.position,delta,person.combat_speed/person.speed)
+			elif distance>42 or not sight:
+				# 有视野时在对手身前停稳，防止拿上一次的寻路终点追穿近战目标。
+				var closed:=false
+				if sight and distance<140 and person.target is WorldPerson:
+					var advance:=minf(distance-33.0,minf(delta,0.25)*person.combat_speed*game.player.utility_gu.person_speed(person))
+					if game.timeline.outcome=="ice": advance*=game.timeline.ice_speed(person.position)
+					var step:=offset.normalized()*advance
+					if person.role!="bandit" or not peaceful_area(person.position+step):
+						var previous:=person.position
+						game.world.move_body(person,step.x,step.y,person.radius)
+						closed=person.position.distance_squared_to(previous)>0.01
+						if closed:
+							person.path.clear()
+							person.replan_left=0
+				if not closed: navigate(person,person.target.position,delta,person.combat_speed/person.speed)
 			elif person.attack_timer<=0:
 				person.start_strike(person.target)
 				person.follow_up=person.target==game.player and person.role=="bandit" and person.arm_speed()==1.0 and person.hp<=person.max_hp*CombatBalance.DESPERATE_HP
@@ -328,6 +377,9 @@ func update_person(person: WorldPerson, delta: float) -> void:
 	if game.timeline.orders.has(person.resident_id):
 		_follow_order(person,delta)
 		return
+	if not person.neighbor.is_empty():
+		streets.follow(person,delta)
+		return
 	if person.caravan:
 		var leader:=caravan_leader()
 		if leader!=null and leader!=person:
@@ -343,7 +395,7 @@ func update_person(person: WorldPerson, delta: float) -> void:
 			if member.caravan and not member.dead and member.position.distance_to(person.position)>280:
 				person.activity="等候队伍"
 				return
-	if person.role in ["villager","gatherer"] and (day_clock<360 or day_clock>=1080):
+	if person.role in ["villager","gatherer"] and not MountainJourney.village_awake(day_clock):
 		person.activity="归家歇息"
 		navigate(person,person.home,delta)
 		return
@@ -374,6 +426,7 @@ func _follow_order(person:WorldPerson,delta:float) -> void:
 func flee(person: WorldPerson, delta: float) -> void:
 	var away:Vector2=(person.position-person.attacker_position).normalized()
 	if away==Vector2.ZERO: away=Vector2.RIGHT
+	if not person.neighbor.is_empty() and streets.retreat(person,away,delta): return
 	# 挑夫若能沿安全方向退回行商身边，就跟随领队撤离，避免沿另一条岔路独自冲进匪巢。
 	if person.caravan and person.role=="porter":
 		var leader:=caravan_leader()
@@ -390,13 +443,20 @@ func flee(person: WorldPerson, delta: float) -> void:
 
 func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplier: float = 1.0) -> bool:
 	if person.ice_trapped(): return false
-	var goal:=walkable_position(destination)
+	var local:=not person.neighbor.is_empty()
+	var graph:=graph_for(person)
+	var goal:=walkable_position(destination,graph)
 	if person.position.distance_to(goal)<6: return true
-	if (person.path.is_empty() or person.path_goal.distance_to(goal)>40) and person.replan_left<=0 and path_budget>0:
-		path_budget-=1
-		var start:=Vector2i(walkable_position(person.position)/32)
-		var end:=Vector2i(goal/32)
-		person.path=navigation.get_point_path(start,end)
+	if local and not person.path.is_empty() and person.path_goal.distance_to(goal)>40 and person.flee_left>0:
+		person.path.clear()
+		person.replan_left=0
+	if (person.path.is_empty() or person.path_goal.distance_to(goal)>40) and person.replan_left<=0 and (local_budget>0 if local else path_budget>0):
+		if local: local_budget-=1
+		else: path_budget-=1
+		var start:=TerrainLayers.cell_at(walkable_position(person.position,graph))
+		var end:=TerrainLayers.cell_at(goal)
+		if not graph.is_in_boundsv(start) or not graph.is_in_boundsv(end): return false
+		person.path=graph.get_point_path(start,end)
 		person.path_index=0
 		person.path_goal=goal
 		person.replan_left=0.6
@@ -415,7 +475,7 @@ func navigate(person: WorldPerson, destination: Vector2, delta: float, multiplie
 		var before:=person.position
 		if game.world.on_surface():
 			game.world.move_body(person,step.x,step.y,person.radius)
-		else:
+		elif not local or not outdoor_blocked(person.position+step,person.radius):
 			person.position+=step
 		remaining-=step.length()
 		if before.distance_squared_to(person.position)<0.01:
@@ -519,6 +579,7 @@ func nearest_speaker() -> WorldPerson:
 	return nearest
 
 func description(person: WorldPerson) -> String:
+	if not person.neighbor.is_empty(): return streets.describe(person)
 	if person.resident_id==SOUTH_TRADER:
 		if person.dead: return "柳禾生前独自往返白骨山与三叉山。余下的货物都在行囊里。"
 		return "独自往返白骨山崖下营和三叉山谷底营，随身买卖月兰花瓣、绷带和青竹酒。货物有限，沿途不补货。\n当前："+person.activity+"\n下一站："+person.route_names[person.route_index]
@@ -545,7 +606,7 @@ func buy(person: WorldPerson, item: String) -> bool:
 func save_data() -> Dictionary:
 	var people:Dictionary={}
 	for id in actors: people[id]=actors[id].save_data()
-	return {"clock":day_clock,"restock":restock_left,"people":people}
+	return {"clock":day_clock,"restock":restock_left,"people":people,"streets":streets.save_data()}
 
 func load_data(raw: Variant,navigation_ready:bool=false) -> void:
 	clear()
@@ -554,13 +615,17 @@ func load_data(raw: Variant,navigation_ready:bool=false) -> void:
 	initialize(navigation_ready)
 	if not raw is Dictionary: return
 	day_clock=fposmod(float(raw.get("clock",480)),1440)
+	streets.load_data(raw.get("streets"))
 	restock_left=clampf(float(raw.get("restock",600)),0,600)
 	var people:Variant=raw.get("people",{})
 	if people is Dictionary:
 		for id in actors:
 			if people.get(id) is Dictionary:
 				actors[id].load_data(people[id])
-				if outdoor_blocked(actors[id].position): actors[id].position=walkable_position(actors[id].position)
+				var actor:WorldPerson=actors[id]
+				var graph:=graph_for(actor)
+				if not graph.is_in_boundsv(TerrainLayers.cell_at(actor.position)): actor.position=actor.home
+				if outdoor_blocked(actor.position): actor.position=walkable_position(actor.position,graph)
 	# Migrate the former shared caravan stock only when personal inventory is absent.
 	var merchant_data:Dictionary=people.get("caravan_merchant",{}) if people is Dictionary else {}
 	var goods:Variant=raw.get("stock")

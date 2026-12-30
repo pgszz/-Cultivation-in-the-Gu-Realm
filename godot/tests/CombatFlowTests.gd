@@ -8,6 +8,7 @@ func run(main: Node) -> void:
 	game=main
 	game.set_process(false)
 	game.start_game()
+	WildlifeTests.initial_population(game)
 	t.game=game
 	p=game.player
 	pop=game.population
@@ -40,6 +41,9 @@ func run(main: Node) -> void:
 		await _spoils()
 		_hunt()
 		_care()
+		game._load_save(start.duplicate(true))
+		foe=pop.actors.east_bandit_0
+		await _bandit_jet()
 	var state:int=game._rng.state
 	for id in CombatSounds.LENGTH:
 		var wav:=CombatSounds.clip(id)
@@ -133,12 +137,15 @@ func _parry() -> void:
 	flow.tick(0.13)
 	pop.update_person(foe,0.13)
 	t.expect(p.hp==26 and flow.opponent==foe and foe.hurt_timer>0 and foe.strike_left==0,"perfect guard stops the real strike")
+	t.expect(game.fx.gu.events.any(func(e): return e.kind=="block" and e.perfect),"precise guard emits contact flash")
 	await _capture("counter")
 	_mouse(MOUSE_BUTTON_LEFT)
 	t.expect(foe.hp==foe.max_hp-18 and foe.impact.active and flow.counters==1 and flow.counter_left==0,"one aimed riposte launches the attacker")
+	t.expect(game.fx.gu.events.any(func(e): return e.kind=="punch" and e.strong),"riposte gets a heavy hit")
 	p.atk_cd=0
 	game.basic_attack(spot)
 	t.expect(foe.hp==foe.max_hp-22,"cannot reuse riposte")
+	t.expect(game.fx.gu.events.any(func(e): return e.kind=="punch" and not e.strong),"ordinary follow-up gets a light hit")
 	_reset()
 	p.position=spot+Vector2.RIGHT*144
 	pop.update_person(foe,0.01)
@@ -160,6 +167,7 @@ func _limits() -> void:
 	flow.tick(0.25)
 	flow.receive(foe,10,"none",Vector2.RIGHT)
 	t.expect(p.hp==96 and flow.opponent==null and flow.guard_left==0,"early guard only reduces damage")
+	t.expect(game.fx.gu.events.any(func(e): return e.kind=="block" and not e.perfect),"ordinary guard uses its own flash")
 	_reset()
 	flow.begin_guard(spot)
 	flow.tick(0.43)
@@ -186,7 +194,9 @@ func _limits() -> void:
 	_reset()
 	flow.begin_guard(spot)
 	flow.receive(foe,10,"none",Vector2.RIGHT)
+	game.fx.gu.clear()
 	game.basic_attack(p.position+Vector2.RIGHT)
+	t.expect(not game.fx.gu.events.any(func(e): return e.kind=="punch"),"a miss cannot emit a contact flash")
 	t.expect(flow.counter_left==0 and foe.hp==foe.max_hp,"miss loses riposte")
 	_reset()
 	flow.begin_guard(spot)
@@ -299,3 +309,74 @@ func _care() -> void:
 	t.expect(flow.danger(),"neck timer forces alert despite high HP")
 	_key(KEY_H)
 	t.expect(p.body.neck_timer<0 and not flow.danger(),"H prioritizes emergency neck treatment")
+
+func _bandit_jet() -> void:
+	_reset()
+	CanonTests.prepare_cultivator(game)
+	var start:=Vector2.INF
+	var fallback:=Vector2.INF
+	for y in range(-8,9):
+		for x in range(-6,7):
+			var at:=foe.home+Vector2(32*x,32*y)
+			var end:=at+Vector2(192,0)
+			if pop.peaceful_area(at) or pop.peaceful_area(end) or not pop.clear_line(at,end): continue
+			if not game.world.attack_trace(at,end,ElementJet.RADIUS).is_empty(): continue
+			var clear:=true
+			for actor in game.active_npcs()+game.active_enemies():
+				if actor==foe or actor.dead: continue
+				if actor.position.distance_to(Geometry2D.get_closest_point_to_segment(actor.position,at,end))<32: clear=false
+			if clear: fallback=at
+			for dx in range(0,215,24):
+				for dy in [24,56,88]:
+					if game.world.collides(at.x+dx,at.y+dy,18): clear=false
+			if clear:
+				start=at
+				break
+		if start.is_finite(): break
+	if not start.is_finite(): start=fallback
+	t.expect(start.is_finite(),"bandit stream lane")
+	if not start.is_finite(): return
+	p.position=start
+	foe.position=start+Vector2(192,0)
+	foe.gu_arts.next_cast=0
+	foe.show()
+	game.set_camera_zoom(1.7)
+	game.fog.reveal(start,500)
+	var water:GuVirtual=game.get_node("/root/Gus").add_gu("stream_gu")
+	p.skill_slots[0]=water.id
+	p.yuan=44
+	var s:StreamCombat=game.streams
+	pop.update_person(foe,0.01)
+	t.expect(s.bandit==foe and s.rival==null and foe.activity=="蓄势喷火","actual bandit AI telegraphs before dealing damage")
+	if s.bandit==null: return
+	s.tick(game,StreamCombat.WINDUP-ElementJet.HOLD)
+	s.press(game,0)
+	var hp:=foe.hp
+	s.tick(game,0.35,foe.position)
+	t.expect(s.clash_time>0 and s.hero!=null and s.rival!=null,"player water meets enemy flame on surface")
+	if s.hero==null or s.rival==null: return
+	var point:=s.hero.tip
+	s.tick(game,0.8,foe.position)
+	t.expect(s.hero.tip.x>point.x+18 and s.hero.tip==s.rival.tip and p.hp==100 and foe.hp==hp,"neither side leaks damage past a moving collision")
+	p.queue_redraw()
+	foe.queue_redraw()
+	game.logs.clear()
+	game.top._process(0)
+	await _capture("stream_world")
+	game.low_quality=true
+	game.top._process(0)
+	t.expect(game.top.attacks.layers.jet.quads.size()==2 and game.top.attacks.layers.steam.visible,"low quality keeps both sides and contact")
+	game.low_quality=false
+	s.release(game,0)
+	s.tick(game,0.3)
+	t.expect(s.hero==null and s.rival!=null and p.hp<100 and p.status.burn>0,"releasing water leaves the real player exposed to enemy fire")
+	s.tick(game,1)
+	t.expect(s.rival==null and s.bandit==null and foe.gu_arts.next_cast>game.social_time,"bandit stops on schedule with cooldown")
+	_reset()
+	foe.position=start+Vector2(192,0)
+	p.position=start
+	foe.gu_arts.next_cast=0
+	pop.update_person(foe,0.01)
+	s.tick(game,StreamCombat.WINDUP+0.03)
+	t.expect(p.hp<100 and s.rival!=null,"an undefended opening pulse hits before any later clash")
+	game.clear_impacts()

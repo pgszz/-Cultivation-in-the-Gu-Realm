@@ -1,0 +1,190 @@
+{
+  "author": "vinish.dev",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "date": "2026-12-29",
+  "layout": "8 x 8, row-major, 64 frames. PNGs unchanged. Playback, rotation, scale and tint adapted in the game.",
+  "sheets": [
+    {
+      "title": "Sword Slash Arc",
+      "file": "sword_slash_arc.png",
+      "source": "https://vinish.dev/free-vfx/sword-slashes-and-trails#sword_slash_arc",
+      "url": "https://vinish-vfx.pages.dev/sword-slashes-and-trails/sword_slash_arc_sheet_512.png",
+      "sha256": "9d80cd3ba16ce9543b037ad65cd21bd775eaf8eb4b3079289ea45d676d5318e8"
+    },
+    {
+      "title": "Thrust Stab Streak",
+      "file": "thrust_stab.png",
+      "source": "https://vinish.dev/free-vfx/sword-slashes-and-trails#thrust_stab",
+      "url": "https://vinish-vfx.pages.dev/sword-slashes-and-trails/thrust_stab_sheet_512.png",
+      "sha256": "40d64b5c70e5b4b93dbe238d1ee28fc8862e585be867e0c46035acff2a7c542c"
+    },
+    {
+      "title": "Claw Scratch",
+      "file": "claw_slash.png",
+      "source": "https://vinish.dev/free-vfx/sword-slashes-and-trails#claw_slash",
+      "url": "https://vinish-vfx.pages.dev/sword-slashes-and-trails/claw_slash_sheet_512.png",
+      "sha256": "63970dafdb03418be0e6ac2b34e9b013e432ce934144175a3c5f1b84c6c13a43"
+    },
+    {
+      "title": "Dash Speed Streaks",
+      "file": "dash_streak.png",
+      "source": "https://vinish.dev/free-vfx/sword-slashes-and-trails#dash_streak",
+      "url": "https://vinish-vfx.pages.dev/sword-slashes-and-trails/dash_streak_sheet_512.png",
+      "sha256": "ac0fe86301b46f0dbc0b3f7855161a8975ef5ca2b88efc0dbb37fa6c6fe18132"
+    },
+    {
+      "title": "Kick Motion Arc",
+      "file": "kick_arc.png",
+      "source": "https://vinish.dev/free-vfx/sword-slashes-and-trails#kick_arc",
+      "url": "https://vinish-vfx.pages.dev/sword-slashes-and-trails/kick_arc_sheet_512.png",
+      "sha256": "4ff4d4a59b7834722678667f869142f445d8eb752f85ef1e86a91e78fd28e299"
+    },
+    {
+      "title": "Punch Impact",
+      "file": "punch_impact.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#punch_impact",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/punch_impact_sheet_512.png",
+      "sha256": "795bab5293533c30887ba367b35ca05e4cc6564b83a3cc24e1dac96d06bea549"
+    },
+    {
+      "title": "Slash Hit Cross",
+      "file": "slash_hit.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#slash_hit",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/slash_hit_sheet_512.png",
+      "sha256": "a59270bf2215e30fae0118219f9a062bafa03cf73792f923e7566e90adfc51b1"
+    },
+    {
+      "title": "Guard Block Flash",
+      "file": "guard_block_flash.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#guard_block_flash",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/guard_block_flash_sheet_1024.png",
+      "sha256": "ed48c8db24e6b58739b1f4fe49013c7fa3b297bca0d4d1b197d12624c4a07fdf"
+    },
+    {
+      "title": "Critical Hit Burst",
+      "file": "critical_hit.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#critical_hit",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/critical_hit_sheet_1024.png",
+      "sha256": "a18ea44a97fd33d641abbb3fb693226cee243d65d2c229217d2e521ead16c7c8"
+    },
+    {
+      "title": "Energy Hit Splash",
+      "file": "energy_hit.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#energy_hit",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/energy_hit_sheet_1024.png",
+      "sha256": "a2144c00dc5fce857e59655d621bbf2b2d23aaadc49f30ddf65826560331228e"
+    },
+    {
+      "title": "Hit Flash and Impact Ring",
+      "file": "impact_ring.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#impact_ring",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/impact_ring_sheet_1024.png",
+      "sha256": "243a5a6e1c13d4d73ad539b8e010aab5f88758d8deb66aaed483b24a0222ab77"
+    },
+    {
+      "title": "Ground Slam Shockwave",
+      "file": "ground_slam.png",
+      "source": "https://vinish.dev/free-vfx/hit-flashes-and-impacts#ground_slam",
+      "url": "https://vinish-vfx.pages.dev/hit-flashes-and-impacts/ground_slam_sheet_512.png",
+      "sha256": "b5e20986855708c6e265df107736e0aef0df569365f70a7f21bb4747680b90ba"
+    },
+    {
+      "title": "Water Splash",
+      "file": "water_splash.png",
+      "source": "https://vinish.dev/free-vfx/water-splashes-and-ripples#water_splash",
+      "url": "https://vinish-vfx.pages.dev/water-splashes-and-ripples/water_splash_sheet_512.png",
+      "sha256": "efc90eb70c6a1b9f606250023fd0d199af48203378ae10aa8d8d07009e1381ac"
+    },
+    {
+      "title": "Ice Shatter",
+      "file": "ice_shatter.png",
+      "source": "https://vinish.dev/free-vfx/ice-and-frost#ice_shatter",
+      "url": "https://vinish-vfx.pages.dev/ice-and-frost/ice_shatter_sheet_512.png",
+      "sha256": "2285b755f7eafdb171fa37168284eb93498c09a07a35d6ecb1f8b6b32d6f3ee7"
+    },
+    {
+      "title": "Fire Burst",
+      "file": "fire_burst.png",
+      "source": "https://vinish.dev/free-vfx/fire-and-flames#fire_burst",
+      "url": "https://vinish-vfx.pages.dev/fire-and-flames/fire_burst_sheet_512.png",
+      "sha256": "fcf0ace3be6020c07f989e0f2a3e103c110905b1bf452d5efdef81132faf973f"
+    },
+    {
+      "title": "Electric Shock Hit",
+      "file": "shock_zap_hit.png",
+      "source": "https://vinish.dev/free-vfx/lightning-and-electricity#shock_zap_hit",
+      "url": "https://vinish-vfx.pages.dev/lightning-and-electricity/shock_zap_hit_sheet_512.png",
+      "sha256": "d47c5bc797990f71062021f4518ad095098d96fe066be850747e132727789490"
+    },
+    {
+      "title": "Swirling Leaves Loop",
+      "file": "nature_leaves_swirl_loop.png",
+      "source": "https://vinish.dev/free-vfx/magic-and-spells#nature_leaves_swirl_loop",
+      "url": "https://vinish-vfx.pages.dev/magic-and-spells/nature_leaves_swirl_loop_sheet_512.png",
+      "sha256": "73e6d0ffebc28cec65a260395c2dd8ee3552ce7661b65f96723f0856c5fa1609"
+    },
+    {
+      "title": "Sonic Wave Loop",
+      "file": "sonic_wave_loop.png",
+      "source": "https://vinish.dev/free-vfx/energy-orbs-and-projectiles#sonic_wave_loop",
+      "url": "https://vinish-vfx.pages.dev/energy-orbs-and-projectiles/sonic_wave_loop_sheet_512.png",
+      "sha256": "48f00afdbb7f3f6f686dae4b79b9aabc61bfaf7e743b558cb3507b1d20eb462f"
+    },
+    {
+      "title": "Acid Splash",
+      "file": "acid_splash.png",
+      "source": "https://vinish.dev/free-vfx/poison-and-gas-clouds#acid_splash",
+      "url": "https://vinish-vfx.pages.dev/poison-and-gas-clouds/acid_splash_sheet_512.png",
+      "sha256": "c4c7c2f4ae5379590e4e00d611cd1b8a06591525835dc69d532a39b3e7f7ad38"
+    },
+    {
+      "title": "Rock Debris Burst",
+      "file": "rock_debris_burst.png",
+      "source": "https://vinish.dev/free-vfx/debris-and-destruction#rock_debris_burst",
+      "url": "https://vinish-vfx.pages.dev/debris-and-destruction/rock_debris_burst_sheet_512.png",
+      "sha256": "85786582980d5d1d7a3836d9e6d187855f23b7ceb3c4a7190adbfdb5e012d241"
+    },
+    {
+      "title": "Frost Blade Slash",
+      "file": "ice_slash.png",
+      "source": "https://vinish.dev/free-vfx/sword-slashes-and-trails#ice_slash",
+      "url": "https://vinish-vfx.pages.dev/sword-slashes-and-trails/ice_slash_sheet_512.png",
+      "sha256": "b20c1a7fa630428e300177073955669c24e731da3692f5714988f757e53e18f8"
+    },
+    {
+      "title": "Ice Shard Projectile Loop",
+      "file": "ice_shard_projectile_loop.png",
+      "source": "https://vinish.dev/free-vfx/energy-orbs-and-projectiles#ice_shard_projectile_loop",
+      "url": "https://vinish-vfx.pages.dev/energy-orbs-and-projectiles/ice_shard_projectile_loop_sheet_512.png",
+      "sha256": "1eb718d6ebb1b2a6372ad35974fb534a2fb64d890a464c5a1bd80c7dcb8a4b25"
+    },
+    {
+      "title": "Fireball Projectile Loop",
+      "file": "fireball_projectile_loop.png",
+      "source": "https://vinish.dev/free-vfx/energy-orbs-and-projectiles#fireball_projectile_loop",
+      "url": "https://vinish-vfx.pages.dev/energy-orbs-and-projectiles/fireball_projectile_loop_sheet_512.png",
+      "sha256": "58ede2cb19547ab0cb77b3c31a12d4b96003d403a6eeba325e1b0688397b4735"
+    },
+    {
+      "title": "Light Arrow Loop",
+      "file": "light_arrow_loop.png",
+      "source": "https://vinish.dev/free-vfx/energy-orbs-and-projectiles#light_arrow_loop",
+      "url": "https://vinish-vfx.pages.dev/energy-orbs-and-projectiles/light_arrow_loop_sheet_512.png",
+      "sha256": "acec37333b912bdd7e4c041b8d48348ba01ffb742f207e43d0d4f511e3c274ad"
+    },
+    {
+      "title": "Acid Glob Projectile Loop",
+      "file": "acid_glob_loop.png",
+      "source": "https://vinish.dev/free-vfx/energy-orbs-and-projectiles#acid_glob_loop",
+      "url": "https://vinish-vfx.pages.dev/energy-orbs-and-projectiles/acid_glob_loop_sheet_512.png",
+      "sha256": "0d4facfbb31bdce7418d05e0cf79e63ab1c56354e455a715a7dac37fef6cf487"
+    },
+    {
+      "title": "Spinning Energy Disc Loop",
+      "file": "energy_disc_loop.png",
+      "source": "https://vinish.dev/free-vfx/energy-orbs-and-projectiles#energy_disc_loop",
+      "url": "https://vinish-vfx.pages.dev/energy-orbs-and-projectiles/energy_disc_loop_sheet_512.png",
+      "sha256": "98ca77a495ec9f7887f9079a91557d25e41db80b3b527ef27e6e558e76f6ffbc"
+    }
+  ]
+}

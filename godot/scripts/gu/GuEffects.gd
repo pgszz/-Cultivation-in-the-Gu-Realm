@@ -31,7 +31,8 @@ func cancel(id: String) -> void:
 		endurance_left=0
 
 func tick(delta: float, p: Player, gus: GuManager) -> void:
-	stamina=minf(MAX_STAMINA,stamina+8.0*delta)
+	var rate:float=p.game.weather.recovery() if p.game!=null and not p.game.paused else 8.0
+	stamina=clampf(stamina+rate*delta,0.0,MAX_STAMINA)
 	strain=maxf(0,strain-delta)
 	leap_cd=maxf(0,leap_cd-delta)
 	brute_left=maxf(0,brute_left-delta)

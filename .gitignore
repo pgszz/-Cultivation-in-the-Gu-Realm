@@ -6,6 +6,7 @@
 
 # Godot cache, exports and throwaway captures
 **/.godot/
+/godot/.gdbox/
 /godot/shot_*.png
 /godot/shot_*.png.import
 /godot/crop_*.png

@@ -22,6 +22,7 @@ var bout_time := 0.0
 var retry_time := 0.0
 var notice := ""
 var guide := ""
+var streets:=ShangStreets.new()
 var panorama: Texture2D
 var ground: Sprite2D
 
@@ -53,7 +54,7 @@ func setup(main: Node) -> void:
 		prop.title=b.name
 		prop.position=ShangCityData.ORIGIN+Vector2(b.pos)
 		prop.draw_size=b.size
-		prop.art_id="house:"+String(b.art)
+		prop.field_frame=b.art
 		prop.visible=false
 		game.add_child(prop)
 		game.world.destruction.register_building("shang:"+b.id,"house",ShangCityData.body_rect(b.id),prop)
@@ -91,7 +92,7 @@ func _restock() -> void:
 func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 	if active or game.player.dead: return false
 	if not resume:
-		if not game.world.on_surface() or not game.projectiles.is_empty(): return fail("请先回到青茅山地表的安全位置再启程。")
+		if not game.world.on_surface() or not game.projectiles.is_empty(): return fail("请先回到地表的安全位置再启程。")
 		for e in game.active_enemies():
 			if not e.dead and e.position.distance_to(game.player.position)<350: return fail("附近有敌人，暂不能随商队出发。")
 		for person in game.active_npcs():
@@ -103,6 +104,7 @@ func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 	game.stop_gu_training("")
 	game.clear_impacts()
 	active=true
+	guide=""
 	visited=true
 	if offers.is_empty(): _restock()
 	visible=true
@@ -120,12 +122,12 @@ func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 	game._world_attack_held=false
 	game.player.position=ShangCityData.ORIGIN+ShangCityData.GATE
 	if resume and saved_pos.is_finite() and not collides(saved_pos,12): game.player.position=saved_pos
+	game.update_water_state(false)
 	game.camera.limit_left=int(ShangCityData.ORIGIN.x)
 	game.camera.limit_top=int(ShangCityData.ORIGIN.y)
 	game.camera.limit_right=int(ShangCityData.ORIGIN.x+ShangCityData.SIZE.x)
 	game.camera.limit_bottom=int(ShangCityData.ORIGIN.y+ShangCityData.SIZE.y)
-	game._update_camera(0)
-	game.camera.reset_smoothing()
+	game._snap_camera()
 	game.zone_banner_text="商家城 · 外城商区"
 	game.zone_banner_time=2.5
 	game.add_log("抵达商家城。E 交互，M 查看城镇指南；南门可随商队返程。",UIStyle.GOLD)
@@ -137,14 +139,33 @@ func enter(resume: bool = false, saved_pos: Vector2 = Vector2.ZERO) -> bool:
 func leave(persist: bool = true) -> bool:
 	if not active: return false
 	if bout: return fail("演武中不能离城；按 E 打开演武面板认输。")
+	var previous:Vector2=game.player.position
+	var last_guide:=guide
 	ui.close()
 	active=false
+	guide=""
 	visible=false
 	for prop in props: prop.visible=false
 	game.change_layer(0,return_pos,false)
 	game.fog.visible=true
-	if persist: game.save_game()
+	if persist and not game.save_game():
+		enter(true,previous)
+		guide=last_guide
+		return fail("返程存档失败，仍留在商家城。")
 	return true
+
+func return_title() -> String:
+	# 从商量山步入或在其他地表随商队前来，都返回出发地点。
+	if return_pos.distance_to(TerrainLayers.center(SouthTerrain.destination("shangliang")))<76: return "商量山山道"
+	if not GameData.MAP_RECT.has_point(TerrainLayers.cell_at(return_pos)): return "出发地"
+	return game.world.zone_name(game.world.surface_zone_at(return_pos))
+
+func near_gate() -> bool:
+	return active and game.player.position.distance_to(ShangCityData.ORIGIN+ShangCityData.GATE)<110
+
+func route() -> PackedVector2Array:
+	if not active or guide=="": return PackedVector2Array()
+	return streets.path(self,game.player.position,guide)
 
 func collides(point: Vector2, radius: float) -> bool:
 	if not Rect2(ShangCityData.ORIGIN+Vector2(40,340),ShangCityData.SIZE-Vector2(80,380)).grow(-radius).has_point(point): return true
@@ -173,19 +194,28 @@ func interact() -> bool:
 	if bout:
 		ui.open("arena")
 		return true
-	if game.player.position.distance_to(ShangCityData.ORIGIN+ShangCityData.GATE)<100:
+	if near_gate():
+		if guide=="gate": guide=""
 		ui.open("travel")
 		return true
 	var id:=nearest()
-	if id!="": ui.open(id)
+	if id!="":
+		if guide==id: guide=""
+		ui.open(id)
 	return true
 
 func prompt() -> String:
 	if bout: return "演武进行中 · E 查看战况 / 认输 · 伤亡真实结算"
-	if game.player.position.distance_to(ShangCityData.ORIGIN+ShangCityData.GATE)<100: return "E  商队驿站 · 返回青茅山"
 	var id:=nearest()
-	if id!="": return "E  "+String(ShangCityData.building(id).name)+( " · 已毁损，F 修缮" if game.world.destruction.broken("shang:"+id) else "")
-	if guide!="": return "前往 "+String(ShangCityData.building(guide).name)+" · 跟随金色路标"
+	var here:="gate" if near_gate() else id
+	var target:=ShangCityData.place_name(guide) if guide!="" and guide!=here else ""
+	if here!="":
+		var hint:="E  "+ShangCityData.place_name(here)
+		if here=="gate": hint+=" · 返回"+return_title()
+		elif game.world.destruction.broken("shang:"+id): hint+=" · 已毁损，F 修缮"
+		if target!="": hint+="　→ "+target
+		return hint
+	if target!="": return "前往 "+target+" · 跟随金色路标"
 	return "M  城镇指南 · 沿街寻找商楼与演武场"
 
 func fail(message: String) -> bool:
@@ -366,10 +396,12 @@ func tick(delta: float) -> void:
 	queue_redraw()
 
 func draw_map(canvas: CanvasItem, rect: Rect2) -> void:
-	canvas.draw_rect(rect,Color("243d3b"))
-	for b in ShangCityData.BUILDINGS:
-		canvas.draw_circle(rect.position+Vector2(b.pos)/ShangCityData.SIZE*rect.size,4,UIStyle.RED if game.world.destruction.broken("shang:"+b.id) else UIStyle.GOLD)
-	canvas.draw_circle(rect.position+(game.player.position-ShangCityData.ORIGIN)/ShangCityData.SIZE*rect.size,3,Color.WHITE)
+	ShangCityMap.miniature(canvas,self,rect)
+
+func _decoration(index:int,anchor:Vector2,width:float) -> void:
+	var art:=RegionArt.sprite(index)
+	var height:=width*art.get_height()/art.get_width()
+	draw_texture_rect(art,Rect2(ShangCityData.ORIGIN+anchor-Vector2(width/2,height),Vector2(width,height)),false)
 
 func _draw() -> void:
 	if not active: return
@@ -396,9 +428,13 @@ func _draw() -> void:
 		draw_line(center+Vector2.from_angle(angle)*158,center+Vector2.from_angle(angle)*178,Color("776b54"),3,true)
 	draw_string(ThemeDB.fallback_font,center+Vector2(-130,-170),"第五内城 · 演武坪",HORIZONTAL_ALIGNMENT_CENTER,260,19,Color("efe0b2"))
 	var gate:=origin+ShangCityData.GATE
-	draw_style_box(UIStyle.box(Color("203d37"),UIStyle.GOLD,10),Rect2(gate-Vector2(130,22),Vector2(260,56)))
-	draw_string(ThemeDB.fallback_font,gate+Vector2(-120,12),"南门驿站 · E 返程",HORIZONTAL_ALIGNMENT_CENTER,240,20,UIStyle.GOLD)
-	if guide!="":
-		var target:Vector2=origin+Vector2(ShangCityData.building(guide).pos)+Vector2(0,60)
-		draw_line(game.player.position,target,Color(UIStyle.GOLD,0.65),3,true)
-		draw_arc(target,22,0,TAU,24,UIStyle.GOLD,3,true)
+	_decoration(ShangCityData.GATE_ART,ShangCityData.GATE+Vector2(0,14),207)
+	for prop in ShangCityData.DECORATIONS: _decoration(prop[0],prop[1],prop[2])
+	draw_style_box(UIStyle.box(Color("142e2ce6"),Color("b79861"),6),Rect2(gate+Vector2(-96,47),Vector2(192,31)))
+	draw_string(ThemeDB.fallback_font,gate+Vector2(-90,69),"南门驿站 · E 返程",HORIZONTAL_ALIGNMENT_CENTER,180,16,UIStyle.GOLD)
+	var line:=route()
+	if line.size()>1 and line[0].distance_to(line[-1])>6:
+		draw_polyline(line,Color("593c28b5"),6,true)
+		draw_polyline(line,Color("ffdd88"),2.6,true)
+		for i in range(1,line.size()-1): draw_circle(line[i],5,UIStyle.GOLD)
+		draw_arc(line[-1],22,0,TAU,24,UIStyle.GOLD,3,true)
